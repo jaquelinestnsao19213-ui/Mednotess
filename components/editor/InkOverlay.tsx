@@ -158,7 +158,7 @@ export default function InkOverlay({
   // Converter escrita em texto digitado
   const [convOpen, setConvOpen] = useState(false);
   const [convSettings, setConvSettings] = useState(false);
-  const [convFont, setConvFont] = useState(4);
+  const [convFont, setConvFont] = useState(5);
   const [convBusy, setConvBusy] = useState(false);
   const [convErr, setConvErr] = useState<string | null>(null);
   const [convText, setConvText] = useState<string | null>(null);
