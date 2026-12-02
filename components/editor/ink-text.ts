@@ -79,12 +79,15 @@ export function unionBox(items: LayerItem[], sel: Set<string>, w: number): numbe
 }
 
 // Cria o texto digitado a partir de uma linha reconhecida (mesma posição, altura e cor da escrita).
+// Aproxima o GoodNotes: altura ~ da caixa da letra, baseline no centro vertical da linha manuscrita.
 export function textFromLine(l: { text: string; left: number; top: number; bottom: number; color: string }, w: number, font: string | null): TextItem {
   const h = Math.max(1, l.bottom - l.top);
-  let px = Math.max(16, Math.min(56, h * 0.95));
+  // Um pouco menor que a caixa bruta (ascender/descender), para não "estourar" a linha.
+  let px = Math.max(14, Math.min(64, h * 0.88));
   const width = textWidth(l.text, px, font);
   const room = w * 0.97 - l.left;
   if (width > room && width > 0 && room > 20) px = Math.max(10, (px * room) / width);
+  // Centro vertical da caixa manuscrita (textBaseline: "middle" no drawText).
   return { id: uid(), kind: "text", x: l.left / w, y: (l.top + l.bottom) / 2 / w, text: l.text, size: px / w, font, color: l.color };
 }
 
