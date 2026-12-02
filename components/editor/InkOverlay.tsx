@@ -41,8 +41,6 @@ const CONV_FONTS: { name: string; v: string | null }[] = [
   { name: "Kalam", v: 'Kalam, "Segoe Print", "Bradley Hand", cursive' },
 ];
 
-const FADE_MS = 320; // (não usado mais na conversão: o texto aparece na hora; fica só para o desenho antigo)
-const GHOST_A = 0.18; // (idem: a letra à mão não fica mais clarinha atrás do texto depois de converter)
 const HOVER_EXTRA_MS = 1500; // caneta parada pairando sobre a tela: a conversão sai depois da pausa mais esse tempo
 const PUSH_DELAY_MS = 1500; // espera antes de enviar a escrita ao editor (salvamento); sai na hora ao concluir
 const PREFETCH_MS = 2300; // pausa depois de um traço: a leitura da escrita começa em segundo plano, para "converter" sair na hora (mais pausa = menos chamadas à IA)
@@ -176,6 +174,9 @@ export default function InkOverlay({
   // (Não é mais usado na conversão: a letra à mão some na hora. Fica só para limpar o desenho antigo.)
   const ghostRef = useRef<Item[] | null>(null);
   const ghostTimerRef = useRef(0);
+  // Traços escondidos enquanto a conversão espera a resposta: não aparecem na tela, mas continuam sendo salvos
+  // junto com a página e voltam se a conversão falhar ou não reconhecer.
+  const hiddenRef = useRef<LayerItem[]>([]);
 
   // Conversão automática: depois de uma pausa (que você escolhe), a escrita recente vira texto na fonte escolhida, no mesmo lugar
   const [autoOn, setAutoOn] = useState(false);
@@ -198,7 +199,7 @@ export default function InkOverlay({
   const sessionInkRef = useRef<Set<string>>(new Set());
   // S Pen sobre a área de escrita (tocando ou pairando): a contagem da pausa só começa quando ela sai.
   const penHoverRef = useRef(false);
-  // Transição da conversão: a letra à mão some aos poucos enquanto o texto aparece.
+  // (Não é mais usado: a transição de fade foi removida. Fica só para limpar o estado antigo.)
   const fadeRef = useRef<{ t0: number; gone: Item[]; texts: Set<string> } | null>(null);
   const fadeLoopRef = useRef(0);
 
@@ -265,11 +266,13 @@ export default function InkOverlay({
 
   // Envia a escrita ao editor (que guarda a página). Durante a escrita isso espera uma pausa mais longa,
   // para não serializar a página inteira (e travar o próximo traço) a cada palavra; ao concluir, sair da página ou fechar o app, sai na hora.
+  // Os traços escondidos durante uma conversão vão junto, para nada se perder se a página fechar nesse meio-tempo.
   const pushNow = () => {
     window.clearTimeout(pushTimerRef.current);
     pushTimerRef.current = 0;
-    lastPushedRef.current = itemsRef.current;
-    onChangeRef.current({ items: itemsRef.current, smooth: smoothRef.current });
+    const all = hiddenRef.current.length ? [...itemsRef.current, ...hiddenRef.current] : itemsRef.current;
+    lastPushedRef.current = all;
+    onChangeRef.current({ items: all, smooth: smoothRef.current });
   };
   const queuePush = () => {
     window.clearTimeout(pushTimerRef.current);
@@ -359,48 +362,13 @@ export default function InkOverlay({
       mctx.clearRect(0, 0, w, h);
     }
 
-    // Transição da conversão: a escrita à mão some (até ficar clarinha) e o texto aparece, em poucos quadros.
-    const fade = fadeRef.current;
-    let k = 1;
-    if (fade) {
-      const t = Math.min(1, (performance.now() - fade.t0) / FADE_MS);
-      k = t * t * (3 - 2 * t);
-      if (t >= 1) {
-        fadeRef.current = null;
-      } else {
-        ctx.save();
-        ctx.globalAlpha = Math.max(ghostRef.current ? GHOST_A : 0, 1 - k);
-        for (const g of fade.gone) drawInkItem(ctx, smoothItemCached(g, smooth), w);
-        ctx.restore();
-      }
-    }
-    // A letra à mão que virou texto fica clarinha por alguns segundos, para você conferir se o app leu certo.
-    const ghost = ghostRef.current;
-    if (ghost && !fadeRef.current) {
-      ctx.save();
-      ctx.globalAlpha = GHOST_A;
-      for (const g of ghost) drawInkItem(ctx, smoothItemCached(g, smooth), w);
-      ctx.restore();
-    }
+    // Tudo é desenhado opaco: sem transição de fade e sem a "letra clarinha" atrás do texto convertido.
     for (const it of itemsRef.current) {
       if (it.kind === "text") {
-        if (fade && fade.texts.has(it.id)) {
-          ctx.save();
-          ctx.globalAlpha = k;
-          drawText(ctx, it, w);
-          ctx.restore();
-        } else {
-          drawText(ctx, it, w);
-        }
+        drawText(ctx, it, w);
       } else {
         drawInkItem(isMarker(it) && mctx ? mctx : ctx, smoothItemCached(it, smooth), w);
       }
-    }
-    if (fadeRef.current && !fadeLoopRef.current) {
-      fadeLoopRef.current = requestAnimationFrame(() => {
-        fadeLoopRef.current = 0;
-        paintRef.current();
-      });
     }
 
     const lasso = lassoRef.current;
@@ -919,6 +887,8 @@ export default function InkOverlay({
   // "only": converte só estes traços (a linha que ficou para trás, ou o que você mandou converter); sem ele, converte tudo o que está esperando.
   // O que não for convertido (falha de rede, linha não reconhecida) continua na fila para outra tentativa.
   // Setas, traços soltos, linhas longas e círculos não são letras: ficam como desenho e não entram na fila.
+  // No instante em que a conversão começa, os traços somem da tela (ficam guardados em "hiddenRef"); se falhar ou
+  // não reconhecer, eles voltam para o mesmo lugar e entram de novo na fila.
   const runAuto = async (only?: Set<string>, manual = false) => {
     if (autoBusyRef.current) {
       if (only) only.forEach((id) => pendingRef.current.add(id));
@@ -943,9 +913,15 @@ export default function InkOverlay({
     }
     autoBusyRef.current = true;
     setAutoMsg("Convertendo…");
+    // Esconde o desenho na hora: enquanto a leitura responde, não fica rastro da letra à mão na tela.
+    const workIds = new Set(work.map((it) => it.id));
+    hiddenRef.current = itemsRef.current.filter((it) => workIds.has(it.id));
+    itemsRef.current = itemsRef.current.filter((it) => !workIds.has(it.id));
+    schedule();
     try {
       const { lines, failed } = await recognizeInk(work, w, anchors);
       const font = CONV_FONTS[convFontRef.current].v;
+      // Estado atual, sem os traços escondidos (mas com tudo o que foi escrito ou digitado durante a espera).
       const base = itemsRef.current;
       const gone = new Set(lines.flatMap((l) => l.ids));
       const existing = base.filter((it): it is TextItem => it.kind === "text");
@@ -979,18 +955,24 @@ export default function InkOverlay({
         updated.set(joined.id, joined);
         gone.add(it.id);
       }
-      // Tudo o que não foi convertido continua na fila, disponível para uma nova tentativa.
-      const stillPresent = new Set(itemsRef.current.filter(isInkLike).map((it) => it.id));
-      const remaining = work.filter((it) => !gone.has(it.id) && stillPresent.has(it.id));
+      // Tudo o que não foi convertido volta para a página (estavam escondidos) e continua na fila para outra tentativa.
+      const remaining = work.filter((it) => !gone.has(it.id));
       remaining.forEach((it) => pendingRef.current.add(it.id));
+      hiddenRef.current = [];
       if (gone.size || fresh.length || updated.size) {
-        // O texto entra na hora e a letra à mão some junto: sem transição e sem a letra clarinha atrás.
+        // O texto entra na hora (a letra à mão já tinha sumido): sem transição e sem a letra clarinha atrás.
         fadeRef.current = null;
         ghostRef.current = null;
         window.clearTimeout(ghostTimerRef.current);
         const kept = base.filter((it) => !gone.has(it.id)).map((it): LayerItem => (it.kind === "text" ? (updated.get(it.id) ?? it) : it));
-        commit([...kept, ...fresh], base);
+        // O histórico (↶) volta ao estado de antes da conversão, com a escrita à mão no lugar.
+        commit([...kept, ...remaining, ...fresh], [...base, ...work]);
         schedule();
+      } else {
+        // Nada foi convertido: o desenho que tinha sumido volta, do jeito que estava.
+        itemsRef.current = [...base, ...remaining];
+        schedule();
+        setTick((t) => t + 1);
       }
       if (remaining.length) {
         setAutoMsg("Parte da escrita não foi reconhecida. Ela foi preservada para você tentar novamente.");
@@ -1004,11 +986,14 @@ export default function InkOverlay({
         setAutoMsg(null);
       }
     } catch (e) {
-      // Erro de rede ou do serviço: a escrita continua na página e volta para a fila.
-      const stillPresent = new Set(itemsRef.current.filter(isInkLike).map((it) => it.id));
-      work.forEach((it) => {
-        if (stillPresent.has(it.id)) pendingRef.current.add(it.id);
-      });
+      // Erro de rede ou do serviço: o desenho escondido volta para a página e a escrita volta para a fila.
+      if (hiddenRef.current.length) {
+        itemsRef.current = [...itemsRef.current, ...hiddenRef.current];
+        hiddenRef.current = [];
+        schedule();
+        setTick((t) => t + 1);
+      }
+      work.forEach((it) => pendingRef.current.add(it.id));
       setAutoMsg(e instanceof Error ? `${e.message} Sua escrita foi preservada.` : "Falha na conversão. Sua escrita foi preservada.");
     } finally {
       autoBusyRef.current = false;
@@ -1399,7 +1384,9 @@ export default function InkOverlay({
     if (autoOnRef.current && pendingRef.current.size) armAuto();
   };
 
+  // Enquanto a conversão espera a resposta, desfazer/refazer/limpar ficam parados: a escrita escondida voltaria duplicada.
   const undo = () => {
+    if (autoBusyRef.current) return;
     const prev = undoRef.current.pop();
     if (!prev) return;
     redoRef.current.push(itemsRef.current);
@@ -1414,6 +1401,7 @@ export default function InkOverlay({
   };
 
   const redo = () => {
+    if (autoBusyRef.current) return;
     const next = redoRef.current.pop();
     if (!next) return;
     undoRef.current.push(itemsRef.current);
@@ -1428,6 +1416,7 @@ export default function InkOverlay({
   };
 
   const clearAll = () => {
+    if (autoBusyRef.current) return;
     if (!itemsRef.current.length) return;
     if (!window.confirm("Apagar toda a escrita sobre esta página? O texto não será afetado.")) return;
     setSelection([]);
