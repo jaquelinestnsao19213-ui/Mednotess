@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, Ellipsis } from "lucide-react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Ellipsis, GripVertical } from "lucide-react";
+import "./row-reorder.css";
 
 export type RowMenuItem = { label: string; icon: ReactNode; onClick: () => void; danger?: boolean; hidden?: boolean };
 
-/** Subir/descer e menu "⋯" de uma linha (mover, subir um nível, excluir). O menu é fixo na tela para não ser cortado pela rolagem da tabela. */
-export default function PageRowMenu({ name, canUp, canDown, onUp, onDown, items }: { name: string; canUp: boolean; canDown: boolean; onUp: () => void; onDown: () => void; items: RowMenuItem[] }) {
+/** Grip de arrastar (seis pontos) e menu "⋯" de uma linha (mover, subir um nível, excluir). O menu é fixo na tela para não ser cortado pela rolagem da tabela. */
+export default function PageRowMenu({ name, dragHandleProps, items }: { name: string; /** Props do grip, vindas de useRowReorder().gripProps(index). Sem elas, o grip não aparece. */ dragHandleProps?: ButtonHTMLAttributes<HTMLButtonElement>; items: RowMenuItem[] }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 8 });
   const button = useRef<HTMLButtonElement>(null);
@@ -45,8 +46,9 @@ export default function PageRowMenu({ name, canUp, canDown, onUp, onDown, items 
 
   return (
     <div className="row-tools">
-      <button type="button" className="row-btn" disabled={!canUp} onClick={onUp} aria-label={`Subir ${name}`} title="Subir"><ChevronUp size={17} aria-hidden="true" /></button>
-      <button type="button" className="row-btn" disabled={!canDown} onClick={onDown} aria-label={`Descer ${name}`} title="Descer"><ChevronDown size={17} aria-hidden="true" /></button>
+      {dragHandleProps && (
+        <button type="button" className="row-btn drag-handle" aria-label={`Reordenar ${name}. Arraste, ou use as setas para cima e para baixo.`} title="Arraste para reordenar" {...dragHandleProps}><GripVertical size={17} aria-hidden="true" /></button>
+      )}
       <button type="button" ref={button} className="row-btn" aria-haspopup="menu" aria-expanded={open} onClick={toggle} aria-label={`Mais ações para ${name}`} title="Mais ações"><Ellipsis size={18} aria-hidden="true" /></button>
       {open && (
         <div className="row-menu" role="menu" ref={menu} style={pos}>

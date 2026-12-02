@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FolderInput, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { deletePages, deletionMessage, movePage, planDeletion, saveOrder } from "@/lib/page-ops";
-import { reorderIds } from "@/lib/page-tree";
+import { useRowReorder } from "@/lib/use-row-reorder";
 import type { PageRow } from "@/lib/types";
 import PageMovePicker from "@/components/PageMovePicker";
 import PageRowMenu from "@/components/PageRowMenu";
@@ -17,6 +17,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ mode: "move"; page: PageRow } | { mode: "bring" } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { gripProps, rowProps } = useRowReorder({ ids: (pages ?? []).map((p) => p.id), disabled: busy, onReorder: (ids) => void applyOrder(ids) });
 
   const load = useCallback(async () => {
     const { data, error: loadError } = await supabase.from("pages").select("*").is("parent_id", null).order("position").order("created_at");
@@ -35,10 +36,8 @@ export default function Home() {
     router.push(`/p/${data.id}`);
   }
 
-  async function reorder(index: number, direction: -1 | 1) {
+  async function applyOrder(ids: string[]) {
     if (!pages || busy) return;
-    const ids = reorderIds(pages.map((p) => p.id), index, direction);
-    if (!ids) return;
     const previous = pages;
     const byId = new Map(pages.map((p) => [p.id, p]));
     setPages(ids.map((id, position) => ({ ...byId.get(id)!, position })));
@@ -81,14 +80,11 @@ export default function Home() {
       )}
       <ul className="list list-actions">
         {pages?.map((p, index) => (
-          <li key={p.id}>
+          <li key={p.id} {...rowProps(index)}>
             <Link href={`/p/${p.id}`}>{p.icon ? `${p.icon} ` : ""}{p.title || "Sem título"}</Link>
             <PageRowMenu
               name={p.title || "Sem título"}
-              canUp={index > 0 && !busy}
-              canDown={index < pages.length - 1 && !busy}
-              onUp={() => void reorder(index, -1)}
-              onDown={() => void reorder(index, 1)}
+              dragHandleProps={gripProps(index)}
               items={[
                 { label: "Mover para dentro de…", icon: <FolderInput size={16} aria-hidden="true" />, onClick: () => setPicker({ mode: "move", page: p }) },
                 { label: "Excluir", icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onClick: () => void remove(p) },

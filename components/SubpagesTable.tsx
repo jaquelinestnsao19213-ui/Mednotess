@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CornerLeftUp, FolderInput, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { deletePages, deletionMessage, movePage, planDeletion, saveOrder } from "@/lib/page-ops";
-import { reorderIds } from "@/lib/page-tree";
+import { useRowReorder } from "@/lib/use-row-reorder";
 import type { PageRow } from "@/lib/types";
 import PageMovePicker from "@/components/PageMovePicker";
 import PageRowMenu from "@/components/PageRowMenu";
@@ -21,11 +21,12 @@ type Props = {
   onError: (message: string | null) => void;
 };
 
-/** Tabela "Aulas e páginas": editar título e data, subir/descer, mover, trazer de outro lugar e excluir. */
+/** Tabela "Aulas e páginas": editar título e data, reordenar arrastando, mover, trazer de outro lugar e excluir. */
 export default function SubpagesTable({ parent, grandparent, items, setItems, reload, onAdd, onError }: Props) {
   const isLesson = parent.type === "lesson";
   const [picker, setPicker] = useState<{ mode: "move"; page: PageRow } | { mode: "bring" } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { gripProps, rowProps } = useRowReorder({ ids: items.map((c) => c.id), disabled: busy, onReorder: (ids) => void applyOrder(ids) });
 
   async function updateChild(childId: string, patch: Partial<PageRow>) {
     const { error } = await supabase.from("pages").update(patch).eq("id", childId);
@@ -33,9 +34,8 @@ export default function SubpagesTable({ parent, grandparent, items, setItems, re
   }
   const editLocal = (childId: string, patch: Partial<PageRow>) => setItems((list) => list.map((c) => (c.id === childId ? { ...c, ...patch } : c)));
 
-  async function reorder(index: number, direction: -1 | 1) {
-    const ids = reorderIds(items.map((c) => c.id), index, direction);
-    if (!ids || busy) return;
+  async function applyOrder(ids: string[]) {
+    if (busy) return;
     const previous = items;
     const byId = new Map(items.map((c) => [c.id, c]));
     setItems(() => ids.map((id, position) => ({ ...byId.get(id)!, position })));
@@ -84,7 +84,7 @@ export default function SubpagesTable({ parent, grandparent, items, setItems, re
               {items.map((c, index) => {
                 const canLift = grandparent !== null || c.type === "notebook";
                 return (
-                  <tr key={c.id}>
+                  <tr key={c.id} {...rowProps(index)}>
                     <td><input value={c.title} aria-label="Título" onChange={(e) => editLocal(c.id, { title: e.target.value })} onBlur={(e) => updateChild(c.id, { title: e.target.value })} /></td>
                     <td>
                       <input type="date" value={c.props?.date ?? ""} aria-label="Data" onChange={(e) => { const props = { ...c.props, date: e.target.value }; editLocal(c.id, { props }); updateChild(c.id, { props }); }} />
@@ -93,10 +93,7 @@ export default function SubpagesTable({ parent, grandparent, items, setItems, re
                       <Link className="open" href={`/p/${c.id}`}>Abrir</Link>
                       <PageRowMenu
                         name={c.title || "Sem título"}
-                        canUp={index > 0 && !busy}
-                        canDown={index < items.length - 1 && !busy}
-                        onUp={() => void reorder(index, -1)}
-                        onDown={() => void reorder(index, 1)}
+                        dragHandleProps={gripProps(index)}
                         items={[
                           { label: "Mover para…", icon: <FolderInput size={16} aria-hidden="true" />, onClick: () => setPicker({ mode: "move", page: c }) },
                           { label: grandparent ? `Subir para "${grandparent.title || "Sem título"}"` : "Tornar caderno principal", icon: <CornerLeftUp size={16} aria-hidden="true" />, hidden: !canLift, onClick: () => void relocate(c.id, grandparent?.id ?? null, "ok") },

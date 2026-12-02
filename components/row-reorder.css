@@ -1,0 +1,8 @@
+/* Reordenar linhas pelo grip de seis pontos (arrastar com mouse, toque ou caneta) */
+.row-btn.drag-handle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.row-btn.drag-handle:active { cursor: grabbing; }
+[data-reorder-index][data-dragging="true"] { opacity: .5; }
+.data tr[data-drop="before"] > td { box-shadow: inset 0 3px 0 0 var(--accent); }
+.data tr[data-drop="after"] > td { box-shadow: inset 0 -3px 0 0 var(--accent); }
+.list-actions li[data-drop="before"] { box-shadow: inset 0 3px 0 0 var(--accent); }
+.list-actions li[data-drop="after"] { box-shadow: inset 0 -3px 0 0 var(--accent); }
