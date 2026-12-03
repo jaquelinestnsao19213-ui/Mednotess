@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Note, NoteClip } from "./types";
-import { extFromFile, mediaErrorMessage, uploadMedia } from "@/lib/media";
+import { uid, type Note, type NoteAudio, type NoteClip, readAudios } from "./types";
+import { extFromFile, extFromMime, formatTime, mediaErrorMessage, pickRecorderMime, uploadMedia } from "@/lib/media";
+import { putLocalAudio } from "@/lib/local-audio";
+import { isVisitorMode } from "@/lib/shared-view";
 import { looksLikeMarkdown, markdownToHtml } from "@/lib/markdown-paste";
+import { NoteAudioList } from "./NoteAudios";
 
 const ALLOWED = new Set([
   "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "H1", "H2", "H3", "H4", "H5", "H6", "MARK", "SPAN",
@@ -127,6 +130,14 @@ function textToHtml(text: string): string {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+// Texto simples do editor. Comentário só com imagem não pode ser tratado como vazio (comentário vazio é apagado ao fechar).
+function plainOf(el: HTMLElement): string {
+  return el.innerText.trim() === "" && el.querySelector("img") ? "[imagem]" : el.innerText;
+}
+
+// Limite de uma gravação: 10 minutos (a 32 kbps dá uns 2,5 MB). Ao chegar lá a gravação para e anexa sozinha.
+const MAX_AUDIO_SEC = 600;
+
 type Props = {
   note: Note;
   onPatch: (patch: Partial<Note>) => void;
@@ -136,7 +147,7 @@ type Props = {
   onDuplicate: () => void; // cria uma cópia ao lado
 };
 
-// Comentário do PDF: editor com negrito, título, marca-texto e lista; tamanho da letra e da caixa ajustáveis.
+// Comentário do PDF: editor com negrito, título, marca-texto e lista; tamanho da letra e da caixa ajustáveis; gravação de áudio.
 export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onDuplicate }: Props) {
   const ed = useRef<HTMLDivElement>(null);
   const patchRef = useRef(onPatch);
@@ -148,10 +159,27 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
   const savedRange = useRef<Range | null>(null);
   const fs = note.fs ?? 14;
 
+  // ---------- Áudio ----------
+  const [audios, setAudios] = useState<NoteAudio[]>(() => readAudios(note.audios));
+  const audiosRef = useRef<NoteAudio[]>(audios);
+  const [rec, setRec] = useState<number | null>(null); // segundos gravados; null = não está gravando
+  const [savingAudio, setSavingAudio] = useState(false);
+  const recRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const t0Ref = useRef(0);
+  const discardRef = useRef(false);
+  const aliveRef = useRef(true);
+  // Gravando ou enviando: o comentário conta como não vazio, para não ser apagado ao fechar antes de o áudio entrar.
+  const pendingRef = useRef(false);
+  const baseTextRef = useRef(note.text === "[áudio]" ? "" : note.text);
+
   useEffect(() => {
     const el = ed.current;
     if (!el) return;
-    el.innerHTML = note.html != null ? clean(note.html) : textToHtml(note.text);
+    el.innerHTML = note.html != null ? clean(note.html) : textToHtml(note.text === "[áudio]" ? "" : note.text);
+    baseTextRef.current = plainOf(el);
     el.focus();
     const sel = window.getSelection();
     const range = document.createRange();
@@ -172,12 +200,199 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [expandedImage]);
 
+  // Se o cartão fechar durante a gravação, ela termina e o áudio ainda é anexado ao comentário.
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      if (timerRef.current) clearInterval(timerRef.current);
+      const r = recRef.current;
+      if (r && r.state !== "inactive") {
+        try {
+          r.stop();
+        } catch {
+          /* já parado */
+        }
+      }
+    };
+  }, []);
+
+  // Texto simples do comentário: o escrito; senão "[áudio]" (comentário só com áudio ou com áudio a caminho não é vazio).
+  function finalText(): string {
+    const base = baseTextRef.current;
+    if (base.trim() !== "") return base;
+    return audiosRef.current.length > 0 || pendingRef.current ? "[áudio]" : base;
+  }
+
   function sync() {
     const el = ed.current;
     if (!el) return;
-    // Comentário só com imagem não pode ser tratado como vazio (comentário vazio é apagado ao fechar).
-    const text = el.innerText.trim() === "" && el.querySelector("img") ? "[imagem]" : el.innerText;
-    patchRef.current({ html: el.innerHTML, text });
+    baseTextRef.current = plainOf(el);
+    patchRef.current({
+      html: el.innerHTML,
+      text: finalText(),
+      audios: audiosRef.current.length ? audiosRef.current : undefined,
+    });
+  }
+
+  // Atualiza só o texto simples (liga/desliga o "[áudio]" quando começa ou termina uma gravação).
+  function commitText() {
+    const el = ed.current;
+    if (el) baseTextRef.current = plainOf(el);
+    patchRef.current({ text: finalText() });
+  }
+
+  function commitAudios(next: NoteAudio[]) {
+    audiosRef.current = next;
+    setAudios(next);
+    const el = ed.current;
+    if (el) baseTextRef.current = plainOf(el);
+    patchRef.current({
+      ...(el ? { html: el.innerHTML } : {}),
+      text: finalText(),
+      audios: next.length ? next : undefined,
+    });
+  }
+
+  function stopTracks() {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  }
+
+  // Guarda o áudio: a dona envia para o Storage (como as imagens); o visitante guarda só neste aparelho.
+  async function attachAudio(blob: Blob, dur: number) {
+    if (aliveRef.current) setSavingAudio(true);
+    try {
+      const id = uid();
+      let audio: NoteAudio;
+      if (isVisitorMode()) {
+        await putLocalAudio(id, blob);
+        audio = { id, dur, at: Date.now() };
+      } else {
+        const url = await uploadMedia(blob, extFromMime(blob.type) || "webm");
+        audio = { id, url, dur, at: Date.now() };
+      }
+      pendingRef.current = false;
+      commitAudios([...audiosRef.current, audio]);
+      if (aliveRef.current) setStatus(null);
+    } catch (cause) {
+      pendingRef.current = false;
+      commitText();
+      if (aliveRef.current) {
+        setStatus(
+          isVisitorMode() ? "Não foi possível guardar o áudio neste aparelho (sem espaço ou navegação anônima)." : mediaErrorMessage(cause)
+        );
+      }
+    } finally {
+      if (aliveRef.current) setSavingAudio(false);
+    }
+  }
+
+  async function startRecording() {
+    if (recRef.current || savingAudio) return;
+    setStatus(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setStatus("Este navegador não grava áudio aqui. Tente no Chrome ou no Safari atualizado.");
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (cause) {
+      const name = cause instanceof DOMException ? cause.name : "";
+      setStatus(
+        name === "NotAllowedError" || name === "SecurityError"
+          ? "O navegador não liberou o microfone. Permita o acesso nas configurações do site e tente de novo."
+          : name === "NotFoundError"
+            ? "Nenhum microfone foi encontrado neste aparelho."
+            : "Não foi possível iniciar a gravação."
+      );
+      return;
+    }
+    if (!aliveRef.current) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    streamRef.current = stream;
+    const mime = pickRecorderMime();
+    let r: MediaRecorder;
+    try {
+      // 32 kbps basta para voz e mantém o arquivo pequeno.
+      r = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
+    } catch {
+      try {
+        r = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      } catch {
+        stopTracks();
+        setStatus("Não foi possível iniciar a gravação.");
+        return;
+      }
+    }
+    chunksRef.current = [];
+    discardRef.current = false;
+    r.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
+    };
+    r.onerror = () => {
+      discardRef.current = true;
+      try {
+        if (r.state !== "inactive") r.stop();
+      } catch {
+        /* já parado */
+      }
+      if (aliveRef.current) setStatus("A gravação foi interrompida por um erro do navegador.");
+    };
+    r.onstop = () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      stopTracks();
+      recRef.current = null;
+      const seconds = Math.max(1, Math.round((Date.now() - t0Ref.current) / 1000));
+      const blob = new Blob(chunksRef.current, { type: r.mimeType || mime || "audio/webm" });
+      chunksRef.current = [];
+      if (aliveRef.current) setRec(null);
+      if (discardRef.current || blob.size === 0) {
+        pendingRef.current = false;
+        commitText();
+        if (!discardRef.current && aliveRef.current) setStatus("A gravação saiu vazia. Tente de novo.");
+        return;
+      }
+      void attachAudio(blob, seconds);
+    };
+    recRef.current = r;
+    pendingRef.current = true;
+    commitText();
+    t0Ref.current = Date.now();
+    r.start(1000);
+    setRec(0);
+    timerRef.current = setInterval(() => {
+      const s = (Date.now() - t0Ref.current) / 1000;
+      if (aliveRef.current) setRec(s);
+      if (s >= MAX_AUDIO_SEC && r.state === "recording") {
+        try {
+          r.stop();
+        } catch {
+          /* já parado */
+        }
+      }
+    }, 250);
+  }
+
+  function stopRecording() {
+    const r = recRef.current;
+    if (r && r.state !== "inactive") r.stop();
+  }
+
+  function cancelRecording() {
+    discardRef.current = true;
+    stopRecording();
+  }
+
+  function removeAudio(id: string) {
+    if (!window.confirm("Remover este áudio do comentário?")) return;
+    commitAudios(audiosRef.current.filter((a) => a.id !== id));
   }
 
   function cmd(name: string, value?: string) {
@@ -291,19 +506,21 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
     patchRef.current({ fs: clamp(fs + delta, 11, 28) });
   }
 
-  // Copia o comentário inteiro (com formatação) para a área de transferência e guarda para "Colar comentário" em outro ponto do PDF.
+  // Copia o comentário inteiro (com formatação e áudios) para a área de transferência e guarda para "Colar comentário" em outro ponto do PDF.
   async function copyAll() {
     const el = ed.current;
     if (!el) return;
     const html = el.innerHTML;
     const text = el.innerText;
+    baseTextRef.current = plainOf(el);
     onCopy({
-      text: el.innerText.trim() === "" && el.querySelector("img") ? "[imagem]" : text,
+      text: finalText(),
       html,
       color: note.color,
       w: size.w,
       h: size.h,
       fs,
+      audios: audiosRef.current.length ? audiosRef.current : undefined,
     });
     try {
       if (!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("sem suporte");
@@ -331,6 +548,7 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
   }
 
   const keep = (e: React.MouseEvent) => e.preventDefault();
+  const audioBusy = rec !== null || savingAudio;
 
   return (
     <div
@@ -352,6 +570,17 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={() => cmd("insertOrderedList")} aria-label="Lista numerada">1. Lista</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={addLink} aria-label="Link">🔗</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={pickImage} aria-label="Inserir imagem">🖼</button>
+        <button
+          type="button"
+          className={rec !== null ? "pdfnb-btn on" : "pdfnb-btn"}
+          onMouseDown={keep}
+          disabled={audioBusy}
+          onClick={() => void startRecording()}
+          aria-label="Gravar áudio"
+          title="Gravar áudio neste comentário"
+        >
+          🎙
+        </button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={() => cmd("removeFormat")} aria-label="Limpar formatação">Tx</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={() => setFont(-2)} aria-label="Diminuir letra">A−</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={() => setFont(2)} aria-label="Aumentar letra">A+</button>
@@ -416,6 +645,17 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
           }
         }}
       />
+      {rec !== null && (
+        <div className="pdfnote-rec" role="status">
+          <span className="pdfnote-rec-dot" aria-hidden="true" />
+          <b>{formatTime(rec)}</b>
+          <span>gravando…</span>
+          <button type="button" className="pdfnb-btn on" onClick={stopRecording}>■ Parar e anexar</button>
+          <button type="button" className="pdfnb-btn" onClick={cancelRecording}>Cancelar</button>
+        </div>
+      )}
+      {savingAudio && <p style={{ margin: "4px 0", fontSize: 13, color: "var(--muted)" }}>Anexando áudio…</p>}
+      <NoteAudioList audios={audios} onRemove={removeAudio} />
       {status && <p style={{ margin: "4px 0", fontSize: 13, color: "var(--muted)" }}>{status}</p>}
       <input
         ref={fileInput}
@@ -441,6 +681,9 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
         .pdfnote-edit th, .pdfnote-edit td { border: 1px solid var(--line, #d5dbe3); padding: 4px 8px; text-align: left; vertical-align: top; }
         .pdfnote-edit th { font-weight: 700; background: rgba(120,120,120,.1); }
         .pdfnote-edit hr { border: 0; border-top: 1px solid var(--line, #d5dbe3); margin: 8px 0; }
+        .pdfnote-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+        .pdfnote-rec-dot { width: 10px; height: 10px; border-radius: 999px; background: #dc2626; animation: pdfnote-rec-blink 1s infinite; }
+        @keyframes pdfnote-rec-blink { 50% { opacity: .25; } }
       `}</style>
       {expandedImage &&
         createPortal(
@@ -494,10 +737,22 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
       <div className="pdfnote-actions">
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={() => void copyAll()}>Copiar</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={onDuplicate}>Duplicar</button>
-        <button type="button" className="pdfnb-btn" onClick={onDelete}>Excluir</button>
+        <button
+          type="button"
+          className="pdfnb-btn"
+          onClick={() => {
+            // Excluir durante a gravação: a gravação é descartada.
+            if (recRef.current) discardRef.current = true;
+            onDelete();
+          }}
+        >
+          Excluir
+        </button>
         <button
           type="button"
           className="pdfnb-btn on"
+          disabled={audioBusy}
+          title={audioBusy ? "Pare a gravação e espere o áudio ser anexado" : undefined}
           onClick={() => {
             sync();
             onClose();
