@@ -26,7 +26,8 @@ export function readNotes(value: unknown): Note[] {
   );
 }
 
-const hasImage = (n: Note) => !!n.html && /<img/i.test(n.html);
+// Comentário só com imagem ou só com áudio não é vazio.
+const hasMedia = (n: Note) => (!!n.html && /<img/i.test(n.html)) || (Array.isArray(n.audios) && n.audios.length > 0);
 
 type Props = {
   notes: Note[];
@@ -40,7 +41,7 @@ type Props = {
 };
 
 // Camada de comentários por cima da folha. Usa o mesmo cartão de comentário dos PDFs (negrito, colar com formatação, imagens,
-// listas, link, copiar e duplicar). Fica fora da parte reduzida da folha, então o cartão mantém o tamanho legível.
+// listas, link, copiar, duplicar e gravação de áudio). Fica fora da parte reduzida da folha, então o cartão mantém o tamanho legível.
 export default function VisitorPageNotes({ notes, onChange, placing, clip, onCopy, onPlaced, sheet }: Props) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState(0);
@@ -68,7 +69,7 @@ export default function VisitorPageNotes({ notes, onChange, placing, clip, onCop
   // Comentário vazio é apagado ao fechar (como nos PDFs).
   function dropIfEmpty(id: string) {
     const n = notesRef.current.find((x) => x.id === id);
-    if (n && !n.text.trim() && !hasImage(n)) changeRef.current(notesRef.current.filter((x) => x.id !== id));
+    if (n && !n.text.trim() && !hasMedia(n)) changeRef.current(notesRef.current.filter((x) => x.id !== id));
   }
 
   function closeNote(id: string) {
@@ -109,7 +110,7 @@ export default function VisitorPageNotes({ notes, onChange, placing, clip, onCop
     const base: Note = { id: uid(), x: r4(x), y: r4(y), text: "", color: "#fde68a" };
     const note: Note =
       placing === "paste" && clip
-        ? { ...base, text: clip.text, html: clip.html, color: clip.color, w: clip.w, h: clip.h, fs: clip.fs }
+        ? { ...base, text: clip.text, html: clip.html, color: clip.color, w: clip.w, h: clip.h, fs: clip.fs, audios: clip.audios }
         : base;
     if (openId) dropIfEmpty(openId);
     changeRef.current([...notesRef.current, note]);
