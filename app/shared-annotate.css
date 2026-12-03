@@ -1,0 +1,213 @@
+/* Anotações do visitante no link compartilhado: barra flutuante, emblemas e cartões de comentário. */
+
+/* ---------- Barra flutuante (vidro fosco) ---------- */
+.vdock-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 55;
+  display: flex;
+  justify-content: center;
+  padding: 0 10px;
+  pointer-events: none;
+}
+
+.vdock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 6px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--surface, #fff) 76%, transparent);
+  -webkit-backdrop-filter: saturate(1.8) blur(22px);
+  backdrop-filter: saturate(1.8) blur(22px);
+  border: 1px solid color-mix(in srgb, var(--line, #e3e7ec) 70%, transparent);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 22px 44px -16px rgba(15, 23, 42, 0.38),
+    0 4px 14px rgba(15, 23, 42, 0.1);
+  animation: vdock-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+.vdock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--ink, #1b2430);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.vdock-btn:hover {
+  background: color-mix(in srgb, var(--accent, #0f766e) 11%, transparent);
+  color: var(--accent, #0f766e);
+}
+
+.vdock-btn:active {
+  transform: scale(0.94);
+}
+
+.vdock-btn:focus-visible {
+  outline: 2px solid var(--accent, #0f766e);
+  outline-offset: -2px;
+}
+
+.vdock-icon {
+  width: 46px;
+  padding: 0;
+  flex: 0 0 auto;
+}
+
+.vdock-div {
+  width: 1px;
+  height: 24px;
+  background: color-mix(in srgb, var(--line, #e3e7ec) 90%, transparent);
+}
+
+.vdock-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent, #0f766e);
+  color: var(--accent-ink, #fff);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.vdock-hint {
+  padding: 0 8px 0 14px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink, #1b2430);
+}
+
+@keyframes vdock-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 420px) {
+  .vdock-btn {
+    padding: 0 14px;
+    font-size: 0.9rem;
+  }
+  .vdock-hint {
+    font-size: 0.85rem;
+  }
+}
+
+/* ---------- Comentários sobre a página ---------- */
+.vnotes {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.vnotes .pdfnote-pin {
+  pointer-events: auto;
+  animation: vpin-pop 0.34s cubic-bezier(0.2, 1.25, 0.4, 1) both;
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.4), 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+
+.vnotes-card {
+  position: absolute;
+  height: 0;
+  z-index: 20;
+  pointer-events: auto;
+}
+
+.vnotes .pdfnote-card {
+  border-radius: 18px;
+  box-shadow: 0 28px 60px -14px rgba(15, 23, 42, 0.32), 0 3px 10px rgba(15, 23, 42, 0.1);
+  animation: vcard-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+/* Toque na folha para colocar o comentário */
+.vnotes-place {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: auto;
+  cursor: crosshair;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent, #0f766e) 5%, transparent);
+  outline: 2px dashed color-mix(in srgb, var(--accent, #0f766e) 50%, transparent);
+  outline-offset: -2px;
+  animation: vfade 0.2s ease both;
+}
+
+@keyframes vpin-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -100%) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+@keyframes vcard-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vdock,
+  .vnotes .pdfnote-pin,
+  .vnotes .pdfnote-card,
+  .vnotes-place {
+    animation: none;
+  }
+  .vdock-btn {
+    transition: none;
+  }
+}
+
+@media print {
+  .vdock-wrap,
+  .vnotes-place {
+    display: none;
+  }
+}
