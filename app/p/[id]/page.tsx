@@ -26,10 +26,11 @@ type SharedPageRow = PageRow & { share_token?: string | null };
 // Fica guardado na página (chave "inkRef") para o link compartilhado montar a folha do mesmo jeito e a escrita ficar no lugar.
 // "tops" e "h": topo de cada bloco do texto (e altura total) nesta tela, para o link compartilhado corrigir diferenças de altura
 // (imagens, vídeos, tabelas) e a escrita continuar ao lado do mesmo trecho do texto.
-type InkRef = { w: number; pg: "compact" | "normal" | "airy"; tops?: number[]; h?: number };
+// "sigs": assinatura de cada bloco (tipo + começo do texto ou endereço da mídia), para casar os blocos pelo conteúdo.
+type InkRef = { w: number; pg: "compact" | "normal" | "airy"; tops?: number[]; h?: number; sigs?: string[] };
 
 function readInkRef(value: unknown): InkRef | null {
-  const r = value as { w?: unknown; pg?: unknown; tops?: unknown; h?: unknown } | null | undefined;
+  const r = value as { w?: unknown; pg?: unknown; tops?: unknown; h?: unknown; sigs?: unknown } | null | undefined;
   if (!r || typeof r.w !== "number" || !Number.isFinite(r.w) || r.w < 200 || r.w > 4000) return null;
   const ref: InkRef = { w: Math.round(r.w), pg: r.pg === "compact" || r.pg === "airy" ? r.pg : "normal" };
   if (
@@ -43,6 +44,9 @@ function readInkRef(value: unknown): InkRef | null {
   ) {
     ref.tops = r.tops as number[];
     ref.h = r.h;
+    if (Array.isArray(r.sigs) && r.sigs.length === r.tops.length && r.sigs.every((s) => typeof s === "string")) {
+      ref.sigs = r.sigs as string[];
+    }
   }
   return ref;
 }
@@ -115,6 +119,7 @@ function PageView({ id }: { id: string }) {
     if (map && Math.abs(map.w - base.w) <= 2) {
       ref.tops = map.tops;
       ref.h = map.h;
+      ref.sigs = map.sigs;
     }
     inkRefRef.current = ref;
     return { ...doc, inkRef: ref };
@@ -230,7 +235,7 @@ function PageView({ id }: { id: string }) {
     })();
   }, [id, reloadKey]);
 
-  // Páginas com escrita à mão feitas antes desta correção não têm a referência guardada (largura da folha e topo de cada bloco):
+  // Páginas com escrita à mão feitas antes desta correção não têm a referência guardada (largura da folha, topo e assinatura de cada bloco):
   // ao abrir a página, o que esta tela mostra (onde a escrita aparece certinha) é guardado, e o link compartilhado passa a usar isso.
   // Espera as imagens carregarem para medir as alturas certas.
   useEffect(() => {
@@ -239,7 +244,7 @@ function PageView({ id }: { id: string }) {
     const iv = window.setInterval(() => {
       tries += 1;
       const cur = pageRef.current;
-      if (!cur || tries > 12 || inkRefRef.current?.tops) {
+      if (!cur || tries > 12 || (inkRefRef.current?.tops && inkRefRef.current?.sigs)) {
         window.clearInterval(iv);
         return;
       }
@@ -257,6 +262,7 @@ function PageView({ id }: { id: string }) {
       if (Math.abs(map.w - base.w) <= 2) {
         ref.tops = map.tops;
         ref.h = map.h;
+        ref.sigs = map.sigs;
       } else if (inkRefRef.current) {
         return;
       }
