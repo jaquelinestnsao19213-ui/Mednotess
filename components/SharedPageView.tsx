@@ -23,6 +23,7 @@ import type { Note, NoteClip } from "./pdf/types";
 import { toDoc } from "@/lib/doc";
 import { SharedViewContext, clearVisitorPage, loadVisitorPage, saveVisitorPage, setVisitorMode } from "@/lib/shared-view";
 import { buildAnchors, measureBlocks, warpItems, type BlockMap } from "@/lib/ink-anchors";
+import { copyNotes, noteHtml, sortNotes } from "@/lib/visitor-export";
 
 export type SharedPage = {
   id: string;
@@ -65,6 +66,7 @@ function readInkRef(value: unknown): InkRef | null {
 
 // Página publicada: mesmo visual da página original, mas somente leitura (sem barra de edição).
 // O visitante pode escrever à mão e comentar por cima da página; o que ele faz fica só neste aparelho (nunca altera o original).
+// Ele pode copiar os comentários e baixar a página em PDF com a escrita e os comentários.
 export default function SharedPageView({ page, token }: { page: SharedPage; token?: string }) {
   const doc = useMemo(() => toDoc(page.content), [page.content]);
   const layer = useMemo(() => readInkLayer(doc.inkLayer), [doc]);
@@ -89,8 +91,17 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
   const [annotating, setAnnotating] = useState(false);
   const [placing, setPlacing] = useState<null | "blank" | "paste">(null);
   const [clip, setClip] = useState<NoteClip | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef(0);
   const latestRef = useRef({ layer: vLayer, notes: vNotes, restored: false });
   latestRef.current = { layer: vLayer, notes: vNotes, restored };
+
+  const say = useCallback((text: string) => {
+    setToast(text);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 4200);
+  }, []);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   useEffect(() => {
     const saved = loadVisitorPage(storeToken, page.id);
@@ -136,6 +147,33 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
       window.setTimeout(flush, 0);
     };
   }, [storeToken, page.id]);
+
+  // Copiar todos os comentários (numerados, com formatação e imagens).
+  const copyAll = useCallback(async () => {
+    const ok = await copyNotes(vNotes, page.title);
+    say(ok ? "Comentários copiados." : "Não consegui copiar. Tente de novo.");
+  }, [vNotes, page.title, say]);
+
+  // Baixar em PDF: abre a impressão do aparelho com só esta página (texto, escrita da dona, a sua escrita, emblemas numerados
+  // e a lista dos seus comentários). Lá é só escolher "Salvar como PDF".
+  const savePdf = useCallback(() => {
+    say("Na tela de impressão, escolha “Salvar como PDF”.");
+    const before = document.title;
+    const restore = () => {
+      document.title = before;
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore);
+    document.title = page.title || "Página compartilhada";
+    window.setTimeout(() => {
+      try {
+        window.print();
+      } catch {
+        restore();
+        say("Não consegui abrir a impressão neste aparelho.");
+      }
+    }, 500);
+  }, [page.title, say]);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -251,97 +289,112 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
 
   return (
     <SharedViewContext.Provider value={view}>
-      <p className="muted small" style={{ margin: "0 0 8px" }}>
-        Página compartilhada · somente leitura. O que você escrever ou comentar fica só neste aparelho.
-      </p>
-      {fitW > 0 && scale < 0.98 && (
+      <div className="vprint-root">
         <p className="muted small" style={{ margin: "0 0 8px" }}>
-          A página foi ajustada à tela para a escrita à mão ficar no lugar. Use o zoom (pinça) para ler de perto.
+          Página compartilhada · somente leitura. O que você escrever ou comentar fica só neste aparelho.
         </p>
-      )}
+        {fitW > 0 && scale < 0.98 && (
+          <p className="muted small" style={{ margin: "0 0 8px" }}>
+            A página foi ajustada à tela para a escrita à mão ficar no lugar. Use o zoom (pinça) para ler de perto.
+          </p>
+        )}
 
-      {page.cover_url && <div className="cover" style={{ backgroundImage: `url(${page.cover_url})` }} />}
+        {page.cover_url && <div className="cover" style={{ backgroundImage: `url(${page.cover_url})` }} />}
 
-      <div className="titlebar">
-        {page.icon && <span className="icon-btn" aria-hidden="true">{page.icon}</span>}
-        <h1 className="display" style={{ margin: 0 }}>{page.title || "Sem título"}</h1>
-      </div>
+        <div className="titlebar">
+          {page.icon && <span className="icon-btn" aria-hidden="true">{page.icon}</span>}
+          <h1 className="display" style={{ margin: 0 }}>{page.title || "Sem título"}</h1>
+        </div>
 
-      {isLesson && (props.date || props.discipline || props.room) && (
-        <p className="muted">
-          {[props.date ? new Date(`${props.date}T12:00:00`).toLocaleDateString("pt-BR") : "", props.discipline, props.room].filter(Boolean).join(" · ")}
-        </p>
-      )}
+        {isLesson && (props.date || props.discipline || props.room) && (
+          <p className="muted">
+            {[props.date ? new Date(`${props.date}T12:00:00`).toLocaleDateString("pt-BR") : "", props.discipline, props.room].filter(Boolean).join(" · ")}
+          </p>
+        )}
 
-      {editor && fitW > 0 && (
-        <div className="editor">
-          <div style={{ position: "relative" }}>
-            <div
-              ref={slotRef}
-              style={{
-                position: "relative",
-                width: "100%",
-                height: innerH ? Math.ceil(innerH * scale) : undefined,
-                overflow: "hidden",
-                visibility: avail ? "visible" : "hidden",
-              }}
-            >
+        {editor && fitW > 0 && (
+          <div className="editor">
+            <div style={{ position: "relative" }}>
               <div
-                ref={innerRef}
+                ref={slotRef}
                 style={{
-                  position: "absolute",
-                  top: 0,
-                  left: Math.max(0, (avail - fitW * scale) / 2),
-                  width: fitW,
-                  transformOrigin: "0 0",
-                  transform: scale < 1 ? `scale(${scale})` : undefined,
+                  position: "relative",
+                  width: "100%",
+                  height: innerH ? Math.ceil(innerH * scale) : undefined,
+                  overflow: "hidden",
+                  visibility: avail ? "visible" : "hidden",
                 }}
               >
-                <EditorContent editor={editor} />
-                <InkOverlay layer={shownLayer} onChange={() => {}} active={false} onClose={() => {}} />
-                {visitorInk}
+                <div
+                  ref={innerRef}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: Math.max(0, (avail - fitW * scale) / 2),
+                    width: fitW,
+                    transformOrigin: "0 0",
+                    transform: scale < 1 ? `scale(${scale})` : undefined,
+                  }}
+                >
+                  <EditorContent editor={editor} />
+                  <InkOverlay layer={shownLayer} onChange={() => {}} active={false} onClose={() => {}} />
+                  {visitorInk}
+                </div>
               </div>
+              {/* Comentários ficam fora da parte reduzida, para o cartão manter o tamanho legível */}
+              <VisitorPageNotes
+                notes={vNotes}
+                onChange={saveNotes}
+                placing={placing}
+                clip={clip}
+                onCopy={setClip}
+                onPlaced={() => setPlacing(null)}
+                sheet={{ left: Math.max(0, (avail - fitW * scale) / 2), width: fitW * scale }}
+              />
             </div>
-            {/* Comentários ficam fora da parte reduzida, para o cartão manter o tamanho legível */}
-            <VisitorPageNotes
-              notes={vNotes}
-              onChange={saveNotes}
-              placing={placing}
-              clip={clip}
-              onCopy={setClip}
-              onPlaced={() => setPlacing(null)}
-              sheet={{ left: Math.max(0, (avail - fitW * scale) / 2), width: fitW * scale }}
-            />
           </div>
-        </div>
-      )}
+        )}
 
-      {editor && fitW === 0 && (
-        <div className="editor">
-          <div style={{ position: "relative" }}>
-            <EditorContent editor={editor} />
-            <InkOverlay layer={layer} onChange={() => {}} active={false} onClose={() => {}} />
-            {visitorInk}
-            <VisitorPageNotes
-              notes={vNotes}
-              onChange={saveNotes}
-              placing={placing}
-              clip={clip}
-              onCopy={setClip}
-              onPlaced={() => setPlacing(null)}
-            />
+        {editor && fitW === 0 && (
+          <div className="editor">
+            <div style={{ position: "relative" }}>
+              <EditorContent editor={editor} />
+              <InkOverlay layer={layer} onChange={() => {}} active={false} onClose={() => {}} />
+              {visitorInk}
+              <VisitorPageNotes
+                notes={vNotes}
+                onChange={saveNotes}
+                placing={placing}
+                clip={clip}
+                onCopy={setClip}
+                onPlaced={() => setPlacing(null)}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* espaço para a barra flutuante não cobrir o fim da página */}
-      <div style={{ height: 110 }} aria-hidden="true" />
+        {/* Lista dos comentários: só aparece no PDF (os números são os dos emblemas na página) */}
+        {vNotes.length > 0 && (
+          <section className="vprint-comments" aria-hidden="true">
+            <h2>Meus comentários</h2>
+            <ol>
+              {sortNotes(vNotes).map((n) => (
+                <li key={n.id} dangerouslySetInnerHTML={{ __html: noteHtml(n) }} />
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {/* espaço para a barra flutuante não cobrir o fim da página */}
+        <div style={{ height: 110 }} aria-hidden="true" />
+      </div>
 
       {editor && !annotating && (
         <VisitorDock
           placing={placing}
           hasClip={!!clip}
           commentCount={vNotes.length}
+          toast={toast}
           onInk={() => {
             setPlacing(null);
             setAnnotating(true);
@@ -349,6 +402,8 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
           onComment={() => setPlacing("blank")}
           onPaste={() => setPlacing("paste")}
           onCancel={() => setPlacing(null)}
+          onCopyAll={() => void copyAll()}
+          onPdf={savePdf}
         />
       )}
     </SharedViewContext.Provider>

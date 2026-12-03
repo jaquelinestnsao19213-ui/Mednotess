@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import NoteCard from "./pdf/NoteCard";
 import { uid, type Note, type NoteClip } from "./pdf/types";
+import { sortNotes } from "@/lib/visitor-export";
 import "@/app/shared-annotate.css";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -26,8 +27,7 @@ export function readNotes(value: unknown): Note[] {
   );
 }
 
-// Comentário só com imagem ou só com áudio não é vazio.
-const hasMedia = (n: Note) => (!!n.html && /<img/i.test(n.html)) || (Array.isArray(n.audios) && n.audios.length > 0);
+const hasImage = (n: Note) => !!n.html && /<img/i.test(n.html);
 
 type Props = {
   notes: Note[];
@@ -41,7 +41,7 @@ type Props = {
 };
 
 // Camada de comentários por cima da folha. Usa o mesmo cartão de comentário dos PDFs (negrito, colar com formatação, imagens,
-// listas, link, copiar, duplicar e gravação de áudio). Fica fora da parte reduzida da folha, então o cartão mantém o tamanho legível.
+// listas, link, copiar e duplicar). Fica fora da parte reduzida da folha, então o cartão mantém o tamanho legível.
 export default function VisitorPageNotes({ notes, onChange, placing, clip, onCopy, onPlaced, sheet }: Props) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState(0);
@@ -66,10 +66,13 @@ export default function VisitorPageNotes({ notes, onChange, placing, clip, onCop
   const left = sheet?.left ?? 0;
   const W = sheet?.width ?? measured;
 
+  // Número de cada comentário (de cima para baixo): o mesmo da lista que vai no PDF e na cópia.
+  const order = new Map(sortNotes(notes).map((n, i) => [n.id, i + 1] as const));
+
   // Comentário vazio é apagado ao fechar (como nos PDFs).
   function dropIfEmpty(id: string) {
     const n = notesRef.current.find((x) => x.id === id);
-    if (n && !n.text.trim() && !hasMedia(n)) changeRef.current(notesRef.current.filter((x) => x.id !== id));
+    if (n && !n.text.trim() && !hasImage(n)) changeRef.current(notesRef.current.filter((x) => x.id !== id));
   }
 
   function closeNote(id: string) {
@@ -110,7 +113,7 @@ export default function VisitorPageNotes({ notes, onChange, placing, clip, onCop
     const base: Note = { id: uid(), x: r4(x), y: r4(y), text: "", color: "#fde68a" };
     const note: Note =
       placing === "paste" && clip
-        ? { ...base, text: clip.text, html: clip.html, color: clip.color, w: clip.w, h: clip.h, fs: clip.fs, audios: clip.audios }
+        ? { ...base, text: clip.text, html: clip.html, color: clip.color, w: clip.w, h: clip.h, fs: clip.fs }
         : base;
     if (openId) dropIfEmpty(openId);
     changeRef.current([...notesRef.current, note]);
@@ -157,7 +160,7 @@ export default function VisitorPageNotes({ notes, onChange, placing, clip, onCop
                 type="button"
                 className="pdfnote-pin"
                 style={{ left: left + n.x * W, top: n.y * W, background: n.color }}
-                aria-label="Abrir comentário (arraste para mover)"
+                aria-label={`Comentário ${order.get(n.id)}: abrir (arraste para mover)`}
                 title="Toque para abrir • arraste para mover"
                 onPointerDown={(e) => onPinDown(e, n)}
                 onPointerMove={onPinMove}
@@ -168,7 +171,8 @@ export default function VisitorPageNotes({ notes, onChange, placing, clip, onCop
                   toggle(n.id);
                 }}
               >
-                💬
+                <span aria-hidden="true">💬</span>
+                <i className="vpin-n" aria-hidden="true">{order.get(n.id)}</i>
               </button>
               {open && (
                 <div className="vnotes-card" style={{ left, top: n.y * W, width: W }} onPointerDown={(e) => e.stopPropagation()}>
