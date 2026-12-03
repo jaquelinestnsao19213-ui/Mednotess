@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Eraser, Hand, Highlighter, LassoSelect, Pause, Pen, PenLine, Redo2, Shapes, Sparkles, Trash2, Type, Undo2, Zap } from "lucide-react";
 import { INK_COLORS, MARK_COLORS, MARK_WIDTHS, PEN_WIDTHS, uid, type InkItem, type Item } from "../pdf/types";
 import { hitItem, isMarker } from "../pdf/draw";
 import { smoothItemCached } from "./ink-smooth";
@@ -29,6 +30,37 @@ export function readInkLayer(value: unknown): InkLayer {
 }
 
 type Tool = "pen" | "highlighter" | "eraser" | "lasso";
+
+// Estilo da barra de escrita (flutuante, com grupos) e posição do botão "Agente":
+// o botão sobe acima da barra de escrita e da barra de digitação, para nunca ficar em cima de Concluir/Pausar.
+// As variáveis --dock-h (barra de digitação) e --ink-h (barra de escrita) são medidas em tempo real.
+const INK_CSS = `
+.pa-root .pa-fab{bottom:calc(var(--kb,0px) + max(58px, var(--dock-h,0px) + 12px, var(--dock-h,0px) + var(--ink-h,0px)))}
+.ink-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--kb,0px) + var(--dock-h,0px) + 8px + env(safe-area-inset-bottom,0px));z-index:60;box-sizing:border-box;width:min(780px,calc(100vw - 16px));display:grid;gap:4px;padding:7px 8px;border-radius:17px;border:1px solid color-mix(in srgb,var(--line,#e3e7ec) 88%,transparent);background:color-mix(in srgb,var(--surface,#fff) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 8px 28px rgb(20 35 50 / .16);user-select:none;-webkit-user-select:none;max-height:min(48vh,440px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ink-main{display:flex;align-items:center;gap:6px}
+.ink-scroll{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.ink-scroll::-webkit-scrollbar,.ink-colors::-webkit-scrollbar{display:none}
+.ink-bar .ink-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;min-width:40px;height:40px;padding:0 10px;border:0;border-radius:11px;background:transparent;color:var(--ink,#1b2430);font:inherit;font-size:.9rem;font-weight:600;transition:background .15s ease,color .15s ease,transform .15s ease}
+.ink-bar .ink-btn.on{background:color-mix(in srgb,var(--accent,#0f766e) 14%,transparent);color:var(--accent,#0f766e)}
+.ink-bar .ink-btn:disabled{opacity:.28;cursor:default}
+.ink-bar .ink-btn:active:not(:disabled){transform:scale(.94)}
+.ink-bar .ink-btn:focus-visible,.ink-bar .ink-done:focus-visible{outline:2px solid var(--accent,#0f766e);outline-offset:-2px}
+.ink-div{width:1px;height:25px;flex:0 0 1px;margin:0 3px;background:var(--line,#e3e7ec)}
+.ink-bar .ink-done{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;height:40px;padding:0 14px;border:0;border-radius:11px;background:var(--accent,#0f766e);color:var(--accent-ink,#fff);font:inherit;font-size:.92rem;font-weight:700;transition:filter .15s ease,transform .15s ease}
+.ink-bar .ink-done:hover{filter:brightness(1.06)}
+.ink-bar .ink-done:active{transform:scale(.96)}
+.ink-colors{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 4px 3px}
+.ink-bar .ink-sw{flex:0 0 auto;display:block;position:relative;overflow:hidden;width:28px;height:28px;min-width:28px;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line,#e3e7ec)}
+.ink-bar .ink-sw.on{box-shadow:0 0 0 2px var(--surface,#fff),0 0 0 4px var(--ink,#1b2430)}
+.ink-dot{display:block;border-radius:50%;background:currentColor}
+.ink-mini{position:fixed;right:12px;bottom:calc(var(--kb,0px) + var(--dock-h,0px) + 12px + env(safe-area-inset-bottom,0px));z-index:60;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line,#e3e7ec);background:var(--surface,#fff);color:var(--ink,#1b2430);box-shadow:0 8px 28px rgb(20 35 50 / .2)}
+@media (max-width:520px){
+  .ink-bar{width:calc(100vw - 12px);padding:6px;border-radius:15px}
+  .ink-bar .ink-btn{min-width:38px;padding:0 8px}
+  .ink-lbl{display:none}
+  .ink-bar .ink-done{padding:0 12px}
+}
+`;
 
 // Fontes para o texto convertido (as quatro primeiras são as do seletor de fonte do editor).
 const CONV_FONTS: { name: string; v: string | null }[] = [
@@ -123,6 +155,7 @@ export default function InkOverlay({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const markRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [tool, setTool] = useState<Tool>("pen");
   const [colorIdx, setColorIdx] = useState(0); // -1 = cor personalizada
@@ -1547,15 +1580,16 @@ export default function InkOverlay({
     setConvOpen(false);
   };
 
+  // Botões dos painéis internos (conversão, correção, suavização, seleção): mesmo visual da barra principal.
   const btn = (on = false, disabled = false): React.CSSProperties => ({
     flex: "0 0 auto",
     minWidth: 38,
     height: 38,
-    padding: "0 8px",
-    borderRadius: 8,
-    border: "1px solid var(--line, #d5dbe3)",
-    background: on ? "var(--ink, #1b2430)" : "transparent",
-    color: on ? "#fff" : "inherit",
+    padding: "0 10px",
+    borderRadius: 10,
+    border: "1px solid var(--line, #e3e7ec)",
+    background: on ? "var(--accent, #0f766e)" : "transparent",
+    color: on ? "var(--accent-ink, #fff)" : "inherit",
     fontSize: 16,
     opacity: disabled ? 0.35 : 1,
   });
@@ -1584,10 +1618,38 @@ export default function InkOverlay({
   const barVisible =
     !auto || barOn || convOpen || enhance || selIds.length > 0 || (!!autoMsg && autoMsg !== "Convertido.") || convBusy || !!editIds;
 
-  if (!show) return null;
+  // Mede a barra de escrita e avisa o resto do app (--ink-h): o botão "Agente" sobe acima dela e não cobre Concluir.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!active) {
+      root.style.setProperty("--ink-h", "0px");
+      return;
+    }
+    const el = barRef.current;
+    if (!barVisible || !el) {
+      root.style.setProperty("--ink-h", "66px"); // só o botão pequeno da caneta (44px + folga)
+      return;
+    }
+    const set = () => root.style.setProperty("--ink-h", `${el.offsetHeight + 18}px`);
+    set();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(set) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [active, barVisible]);
+
+  useEffect(
+    () => () => {
+      document.documentElement.style.setProperty("--ink-h", "0px");
+    },
+    []
+  );
+
+  // O estilo vai junto mesmo com a camada vazia: ele também posiciona o botão "Agente" acima da barra de digitação.
+  if (!show) return <style>{INK_CSS}</style>;
 
   return (
     <>
+      <style>{INK_CSS}</style>
       <canvas
         ref={canvasRef}
         aria-label="Escrita sobre a página"
@@ -1644,17 +1706,17 @@ export default function InkOverlay({
           role="status"
           style={{
             position: "fixed",
-            right: 12,
-            bottom: `calc(var(--kb, 0px) + var(--dock-h, 0px) + ${barVisible ? 170 : 68}px + env(safe-area-inset-bottom, 0px))`,
+            left: 12,
+            bottom: "calc(var(--kb, 0px) + var(--dock-h, 0px) + var(--ink-h, 0px) + env(safe-area-inset-bottom, 0px))",
             zIndex: 61,
             display: "flex",
             gap: 8,
             alignItems: "center",
             padding: "6px 8px 6px 12px",
             borderRadius: 999,
-            border: "1px solid var(--line, #d5dbe3)",
-            background: "var(--card, #fff)",
-            boxShadow: "0 4px 16px rgba(0,0,0,.18)",
+            border: "1px solid var(--line, #e3e7ec)",
+            background: "var(--surface, #fff)",
+            boxShadow: "0 8px 28px rgba(20,35,50,.18)",
             fontSize: 14,
           }}
         >
@@ -1665,29 +1727,14 @@ export default function InkOverlay({
         </div>
       )}
       {active && !barVisible && (
-        <button
-          type="button"
-          aria-label="Mostrar as ferramentas de escrita à mão"
-          onClick={showBar}
-          style={{
-            position: "fixed",
-            right: 12,
-            bottom: "calc(var(--kb, 0px) + var(--dock-h, 0px) + 12px + env(safe-area-inset-bottom, 0px))",
-            zIndex: 60,
-            width: 44,
-            height: 44,
-            borderRadius: "50%",
-            border: "1px solid var(--line, #d5dbe3)",
-            background: "var(--card, #fff)",
-            boxShadow: "0 4px 16px rgba(0,0,0,.18)",
-            fontSize: 20,
-          }}
-        >
-          ✍
+        <button type="button" className="ink-mini" aria-label="Mostrar as ferramentas de escrita à mão" title="Mostrar as ferramentas de escrita" onClick={showBar}>
+          <PenLine size={20} />
         </button>
       )}
       {active && barVisible && (
         <div
+          ref={barRef}
+          className="ink-bar"
           role="toolbar"
           aria-label="Escrita sobre a página"
           onPointerDown={() => {
@@ -1696,26 +1743,6 @@ export default function InkOverlay({
           onMouseDown={(e) => {
             // No modo automático, tocar nas ferramentas não tira o cursor (nem fecha o teclado) do texto.
             if (auto && !(e.target as HTMLElement).closest("textarea,input,select")) e.preventDefault();
-          }}
-          style={{
-            position: "fixed",
-            left: 8,
-            right: 8,
-            bottom: "calc(var(--kb, 0px) + var(--dock-h, 0px) + 8px + env(safe-area-inset-bottom, 0px))",
-            zIndex: 60,
-            display: "grid",
-            gap: 4,
-            padding: 8,
-            borderRadius: 12,
-            border: "1px solid var(--line, #d5dbe3)",
-            background: "var(--card, #fff)",
-            boxShadow: "0 6px 24px rgba(0,0,0,.18)",
-            userSelect: "none",
-            WebkitUserSelect: "none",
-            maxHeight: "min(48vh, 440px)",
-            overflowY: "auto",
-            overscrollBehavior: "contain",
-            WebkitOverflowScrolling: "touch",
           }}
         >
           {autoMsg && autoMsg !== "Convertido." && (
@@ -1728,8 +1755,8 @@ export default function InkOverlay({
                 justifyContent: "space-between",
                 gap: 8,
                 padding: "8px 10px",
-                borderRadius: 9,
-                background: "var(--bg, #f1f5f9)",
+                borderRadius: 10,
+                background: "var(--bg, #f7f8fa)",
                 fontSize: 13,
               }}
             >
@@ -1770,8 +1797,8 @@ export default function InkOverlay({
                       boxSizing: "border-box",
                       height: 42,
                       padding: "0 10px",
-                      borderRadius: 8,
-                      border: "1px solid var(--line, #d5dbe3)",
+                      borderRadius: 10,
+                      border: "1px solid var(--line, #e3e7ec)",
                       fontSize: 17,
                       fontFamily: t.font ?? undefined,
                       userSelect: "text",
@@ -1857,7 +1884,7 @@ export default function InkOverlay({
                     </>
                   )}
                   <p style={{ margin: 0, fontSize: 12, opacity: 0.75 }}>
-                    A letra vira texto no mesmo lugar e na mesma cor. Depois de converter, toque em Corrigir (ou toque no texto com o ⬚ Laço) para ajustar qualquer palavra. Para escolher só um trecho, use o ⬚ Laço. Precisa de internet.
+                    A letra vira texto no mesmo lugar e na mesma cor. Depois de converter, toque em Corrigir (ou toque no texto com o Laço) para ajustar qualquer palavra. Para escolher só um trecho, use o Laço. Precisa de internet.
                   </p>
                   {convErr && <p style={{ margin: 0, fontSize: 13, color: "#b91c1c" }}>{convErr}</p>}
                 </>
@@ -1873,8 +1900,8 @@ export default function InkOverlay({
                       boxSizing: "border-box",
                       minHeight: 72,
                       padding: 8,
-                      borderRadius: 8,
-                      border: "1px solid var(--line, #d5dbe3)",
+                      borderRadius: 10,
+                      border: "1px solid var(--line, #e3e7ec)",
                       fontSize: 16,
                       fontFamily: CONV_FONTS[convFont].v ?? undefined,
                       userSelect: "text",
@@ -1974,109 +2001,144 @@ export default function InkOverlay({
               <button type="button" style={btn()} onClick={() => setSelection([])}>Soltar</button>
             </div>
           )}
-          <div style={row}>
-            <button
-              type="button"
-              aria-label={writing ? "Parar de escrever e rolar a página" : "Voltar a escrever"}
-              style={btn(writing)}
-              onClick={() => {
-                penSeenRef.current = false;
-                setWriting((v) => !v);
-              }}
-            >
-              {writing ? "✍ Escrevendo" : "✋ Rolando"}
-            </button>
-            {onAutoChange && (
+
+          {/* Linha principal: ferramentas em grupos, com o botão Concluir/Pausar sempre visível à direita. */}
+          <div className="ink-main">
+            <div className="ink-scroll">
               <button
                 type="button"
-                aria-label={
-                  auto
-                    ? "Caneta automática ligada: a caneta escreve direto; dedo e teclado digitam; dois toques da caneta colocam o cursor; o botão da caneta apaga. Toque para desligar"
-                    : "Ligar a caneta automática: a caneta escreve direto; dedo e teclado digitam"
-                }
-                style={btn(auto)}
-                onClick={() => onAutoChange(!auto)}
+                className={writing ? "ink-btn on" : "ink-btn"}
+                aria-label={writing ? "Parar de escrever e rolar a página" : "Voltar a escrever"}
+                aria-pressed={writing}
+                title={writing ? "Escrevendo: toque para rolar a página" : "Rolando: toque para voltar a escrever"}
+                onClick={() => {
+                  penSeenRef.current = false;
+                  setWriting((v) => !v);
+                }}
               >
-                {auto ? "⚡ Auto" : "⚡"}
+                {writing ? <PenLine size={18} /> : <Hand size={18} />}
+                <span className="ink-lbl">{writing ? "Escrevendo" : "Rolando"}</span>
               </button>
-            )}
-            <button type="button" aria-label="Caneta" style={btn(tool === "pen")} onClick={() => pickTool("pen")}>✎</button>
-            <button type="button" aria-label="Marca-texto" style={btn(tool === "highlighter")} onClick={() => pickTool("highlighter")}>▮</button>
-            <button type="button" aria-label="Borracha" style={btn(tool === "eraser")} onClick={() => pickTool("eraser")}>⌫</button>
-            <button type="button" aria-label="Laço: selecionar, mover, aumentar com dois dedos, corrigir texto convertido e apagar traços" style={btn(tool === "lasso")} onClick={() => pickTool("lasso")}>⬚ Laço</button>
+              {onAutoChange && (
+                <button
+                  type="button"
+                  className={auto ? "ink-btn on" : "ink-btn"}
+                  aria-pressed={auto}
+                  title="Caneta automática"
+                  aria-label={
+                    auto
+                      ? "Caneta automática ligada: a caneta escreve direto; dedo e teclado digitam; dois toques da caneta colocam o cursor; o botão da caneta apaga. Toque para desligar"
+                      : "Ligar a caneta automática: a caneta escreve direto; dedo e teclado digitam"
+                  }
+                  onClick={() => onAutoChange(!auto)}
+                >
+                  <Zap size={18} />
+                  {auto && <span className="ink-lbl">Auto</span>}
+                </button>
+              )}
+
+              <span className="ink-div" aria-hidden="true" />
+
+              <button type="button" className={tool === "pen" ? "ink-btn on" : "ink-btn"} aria-label="Caneta" aria-pressed={tool === "pen"} title="Caneta" onClick={() => pickTool("pen")}>
+                <Pen size={18} />
+              </button>
+              <button type="button" className={tool === "highlighter" ? "ink-btn on" : "ink-btn"} aria-label="Marca-texto" aria-pressed={tool === "highlighter"} title="Marca-texto" onClick={() => pickTool("highlighter")}>
+                <Highlighter size={18} />
+              </button>
+              <button type="button" className={tool === "eraser" ? "ink-btn on" : "ink-btn"} aria-label="Borracha" aria-pressed={tool === "eraser"} title="Borracha" onClick={() => pickTool("eraser")}>
+                <Eraser size={18} />
+              </button>
+              <button
+                type="button"
+                className={tool === "lasso" ? "ink-btn on" : "ink-btn"}
+                aria-label="Laço: selecionar, mover, aumentar com dois dedos, corrigir texto convertido e apagar traços"
+                aria-pressed={tool === "lasso"}
+                title="Laço: selecionar e mover"
+                onClick={() => pickTool("lasso")}
+              >
+                <LassoSelect size={18} />
+              </button>
+
+              <span className="ink-div" aria-hidden="true" />
+
+              <button
+                type="button"
+                className={shapesOn ? "ink-btn on" : "ink-btn"}
+                aria-pressed={shapesOn}
+                title="Formas automáticas"
+                aria-label={
+                  shapesOn
+                    ? "Formas automáticas ligadas: segure a caneta parada no fim do traço para endireitar retas, setas e retângulos. Toque para desligar"
+                    : "Ligar as formas automáticas: segure a caneta parada no fim do traço para endireitar retas, setas e retângulos"
+                }
+                onClick={() => setShapesOn((v) => !v)}
+              >
+                <Shapes size={18} />
+              </button>
+              <button type="button" className={enhance ? "ink-btn on" : "ink-btn"} aria-label="Aperfeiçoar escrita" aria-pressed={enhance} title="Aperfeiçoar escrita" onClick={() => setEnhance((v) => !v)}>
+                <Sparkles size={18} />
+              </button>
+              <button
+                type="button"
+                className={convOpen || autoOn ? "ink-btn on" : "ink-btn"}
+                aria-label="Converter escrita em texto digitado"
+                aria-pressed={convOpen || autoOn}
+                title={autoOn ? "Converter em texto (automático ligado)" : "Converter em texto"}
+                onClick={() => {
+                  setConvOpen((v) => !v);
+                  setConvText(null);
+                  setConvErr(null);
+                }}
+              >
+                <Type size={18} />
+                {autoOn && <span className="ink-lbl">Auto</span>}
+              </button>
+
+              <span className="ink-div" aria-hidden="true" />
+
+              <button type="button" className="ink-btn" aria-label="Desfazer" title="Desfazer" disabled={!undoRef.current.length} onClick={undo}>
+                <Undo2 size={18} />
+              </button>
+              <button type="button" className="ink-btn" aria-label="Refazer" title="Refazer" disabled={!redoRef.current.length} onClick={redo}>
+                <Redo2 size={18} />
+              </button>
+              <button type="button" className="ink-btn" aria-label="Apagar toda a escrita sobre a página" title="Limpar tudo" onClick={clearAll}>
+                <Trash2 size={18} />
+              </button>
+            </div>
+
             <button
               type="button"
-              aria-label={
-                shapesOn
-                  ? "Formas automáticas ligadas: segure a caneta parada no fim do traço para endireitar retas, setas e retângulos. Toque para desligar"
-                  : "Ligar as formas automáticas: segure a caneta parada no fim do traço para endireitar retas, setas e retângulos"
-              }
-              style={btn(shapesOn)}
-              onClick={() => setShapesOn((v) => !v)}
-            >
-              ▭
-            </button>
-            <button type="button" aria-label="Aperfeiçoar escrita" style={btn(enhance)} onClick={() => setEnhance((v) => !v)}>✨</button>
-            <button
-              type="button"
-              aria-label="Converter escrita em texto digitado"
-              style={btn(convOpen || autoOn)}
-              onClick={() => {
-                setConvOpen((v) => !v);
-                setConvText(null);
-                setConvErr(null);
-              }}
-            >
-              {autoOn ? "Aa ●" : "Aa"}
-            </button>
-            <button type="button" aria-label="Desfazer" disabled={!undoRef.current.length} style={btn(false, !undoRef.current.length)} onClick={undo}>↶</button>
-            <button type="button" aria-label="Refazer" disabled={!redoRef.current.length} style={btn(false, !redoRef.current.length)} onClick={redo}>↷</button>
-            <button type="button" aria-label="Apagar toda a escrita sobre a página" style={btn()} onClick={clearAll}>Limpar</button>
-            <button
-              type="button"
+              className="ink-done"
               aria-label={auto ? "Pausar a caneta e voltar só ao texto" : "Concluir e voltar a editar o texto"}
-              style={{ ...btn(), fontWeight: 700 }}
               onClick={() => {
                 if (editIds) closeEdit();
                 flushPush();
                 onClose();
               }}
             >
-              {auto ? "Pausar" : "Concluir"}
+              {auto ? <Pause size={18} /> : <Check size={18} />}
+              <span>{auto ? "Pausar" : "Concluir"}</span>
             </button>
           </div>
+
           {drawing && (
-            <div style={row}>
+            <div className="ink-colors" role="group" aria-label="Cor e espessura">
               {palette.map((c, i) => (
                 <button
                   type="button"
                   key={c}
+                  className={colorIdx === i ? "ink-sw on" : "ink-sw"}
                   aria-label={`Cor ${i + 1}`}
+                  aria-pressed={colorIdx === i}
                   onClick={() => setColorIdx(i)}
-                  style={{
-                    flex: "0 0 auto",
-                    width: 28,
-                    height: 28,
-                    borderRadius: "50%",
-                    background: c,
-                    border: colorIdx === i ? "3px solid var(--ink, #1b2430)" : "2px solid #fff",
-                    boxShadow: "0 0 0 1px var(--line, #d5dbe3)",
-                  }}
+                  style={{ background: c }}
                 />
               ))}
               <label
                 aria-label="Escolher outra cor"
-                style={{
-                  flex: "0 0 auto",
-                  width: 28,
-                  height: 28,
-                  borderRadius: "50%",
-                  overflow: "hidden",
-                  position: "relative",
-                  background: "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)",
-                  border: colorIdx === -1 ? "3px solid var(--ink, #1b2430)" : "2px solid #fff",
-                  boxShadow: "0 0 0 1px var(--line, #d5dbe3)",
-                }}
+                className={colorIdx === -1 ? "ink-sw on" : "ink-sw"}
+                style={{ background: "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}
               >
                 <input
                   type="color"
@@ -2088,9 +2150,17 @@ export default function InkOverlay({
                   style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }}
                 />
               </label>
+              <span className="ink-div" aria-hidden="true" />
               {[4, 8, 13].map((d, i) => (
-                <button type="button" key={d} aria-label={`Espessura ${i + 1}`} style={{ ...btn(sizeIdx === i), display: "grid", placeItems: "center" }} onClick={() => setSizeIdx(i)}>
-                  <span style={{ width: d, height: d, borderRadius: "50%", background: sizeIdx === i ? "#fff" : "currentColor", display: "block" }} />
+                <button
+                  type="button"
+                  key={d}
+                  className={sizeIdx === i ? "ink-btn on" : "ink-btn"}
+                  aria-label={`Espessura ${i + 1}`}
+                  aria-pressed={sizeIdx === i}
+                  onClick={() => setSizeIdx(i)}
+                >
+                  <span className="ink-dot" style={{ width: d, height: d }} />
                 </button>
               ))}
             </div>
