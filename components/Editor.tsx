@@ -15,6 +15,10 @@ import TableRow from "@tiptap/extension-table-row";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
+import {
+  Plus, Type, Bold, Italic, Highlighter, List, ListTodo,
+  ImagePlus, PenLine, Mic, FileDown, Undo2, Redo2, ChevronDown,
+} from "lucide-react";
 import { Callout, FileCard, FontSize, ResizableImage, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
 import { FontFamily, StyledTableCell, StyledTableHeader } from "./editor/format-extensions";
 import { FontFamilyPicker, TableFormatting } from "./editor/FormatExtras";
@@ -460,10 +464,11 @@ export default function Editor({
   }, [editor]);
 
   // As ferramentas da escrita à mão ficam acima da barra de digitação (sem uma cobrir a outra).
+  // A barra agora é flutuante (10px acima da borda), então soma-se essa folga à altura.
   useEffect(() => {
     const root = document.documentElement;
     const el = dockRef.current;
-    root.style.setProperty("--dock-h", el ? `${el.offsetHeight}px` : "0px");
+    root.style.setProperty("--dock-h", el ? `${el.offsetHeight + 12}px` : "0px");
     return () => {
       root.style.setProperty("--dock-h", "0px");
     };
@@ -885,21 +890,137 @@ export default function Editor({
             </div>
           )}
 
-          <div ref={dockRef} className="dock" onMouseDown={keep} role="toolbar" aria-label="Ferramentas de escrita">
-            <button type="button" aria-label="Inserir bloco" className={sheet === "insert" ? "on" : ""} onClick={() => setSheet(sheet === "insert" ? null : "insert")}>＋</button>
-            <button type="button" aria-label="Formatação do texto" className={sheet === "format" ? "on" : ""} onClick={() => setSheet(sheet === "format" ? null : "format")}>Aa</button>
-            <button type="button" aria-label="Negrito" className={editor.isActive("bold") ? "on" : ""} onClick={() => chain().toggleBold().run()}><b>B</b></button>
-            <button type="button" aria-label="Itálico" className={editor.isActive("italic") ? "on" : ""} onClick={() => chain().toggleItalic().run()}><i>I</i></button>
-            <button type="button" aria-label="Marca-texto" className={editor.isActive("highlight") ? "on" : ""} onClick={() => chain().toggleHighlight({ color: MARKERS[0].v }).run()}>▮</button>
-            <button type="button" aria-label="Lista com marcadores" className={editor.isActive("bulletList") ? "on" : ""} onClick={() => chain().toggleBulletList().run()}>•</button>
-            <button type="button" aria-label="Lista de tarefas" className={editor.isActive("taskList") ? "on" : ""} onClick={() => chain().toggleTaskList().run()}>☑</button>
-            <button type="button" aria-label="Inserir imagem" onClick={() => imageInput.current?.click()}>Img</button>
-            <button type="button" aria-label="Escrever à mão sobre a página inteira" onClick={startOverlay}>✍</button>
-            <button type="button" aria-label="Gravar áudio" onClick={() => setRecorder(true)}>🎙</button>
-            <button type="button" aria-label="Baixar PDF" className="pdf-export-btn" onClick={exportPdf}>PDF</button>
-            <button type="button" aria-label="Desfazer" disabled={!editor.can().undo()} onClick={() => chain().undo().run()}>↶</button>
-            <button type="button" aria-label="Refazer" disabled={!editor.can().redo()} onClick={() => chain().redo().run()}>↷</button>
-            <button type="button" aria-label="Fechar teclado" onClick={() => editor.commands.blur()}>⌄</button>
+          <div
+            ref={dockRef}
+            className="dock"
+            onMouseDown={keep}
+            role="toolbar"
+            aria-label="Ferramentas de escrita"
+          >
+            <div className="dock-group" aria-label="Inserção e formatação">
+              <button
+                type="button"
+                title="Inserir bloco"
+                aria-label="Inserir bloco"
+                className={sheet === "insert" ? "on" : ""}
+                aria-pressed={sheet === "insert"}
+                onClick={() => setSheet(sheet === "insert" ? null : "insert")}
+              >
+                <Plus size={19} />
+              </button>
+
+              <button
+                type="button"
+                title="Mais opções de formatação"
+                aria-label="Formatação do texto"
+                className={sheet === "format" ? "on" : ""}
+                aria-pressed={sheet === "format"}
+                onClick={() => setSheet(sheet === "format" ? null : "format")}
+              >
+                <Type size={19} />
+              </button>
+            </div>
+
+            <span className="dock-divider" aria-hidden="true" />
+
+            <div className="dock-group" aria-label="Formatação rápida">
+              <button
+                type="button"
+                title="Negrito"
+                aria-label="Negrito"
+                className={editor.isActive("bold") ? "on" : ""}
+                aria-pressed={editor.isActive("bold")}
+                onClick={() => chain().toggleBold().run()}
+              >
+                <Bold size={18} />
+              </button>
+
+              <button
+                type="button"
+                title="Itálico"
+                aria-label="Itálico"
+                className={editor.isActive("italic") ? "on" : ""}
+                aria-pressed={editor.isActive("italic")}
+                onClick={() => chain().toggleItalic().run()}
+              >
+                <Italic size={18} />
+              </button>
+
+              <button
+                type="button"
+                title="Marca-texto"
+                aria-label="Marca-texto amarelo"
+                className={editor.isActive("highlight") ? "on" : ""}
+                aria-pressed={editor.isActive("highlight")}
+                onClick={() => chain().toggleHighlight({ color: MARKERS[0].v }).run()}
+              >
+                <Highlighter size={18} />
+              </button>
+
+              <button
+                type="button"
+                title="Lista com marcadores"
+                aria-label="Lista com marcadores"
+                className={editor.isActive("bulletList") ? "on" : ""}
+                aria-pressed={editor.isActive("bulletList")}
+                onClick={() => chain().toggleBulletList().run()}
+              >
+                <List size={18} />
+              </button>
+
+              <button
+                type="button"
+                title="Lista de tarefas"
+                aria-label="Lista de tarefas"
+                className={editor.isActive("taskList") ? "on" : ""}
+                aria-pressed={editor.isActive("taskList")}
+                onClick={() => chain().toggleTaskList().run()}
+              >
+                <ListTodo size={18} />
+              </button>
+            </div>
+
+            <span className="dock-divider" aria-hidden="true" />
+
+            <div className="dock-group" aria-label="Mídia e escrita manual">
+              <button type="button" title="Inserir imagem" aria-label="Inserir imagem" onClick={() => imageInput.current?.click()}>
+                <ImagePlus size={18} />
+              </button>
+
+              <button type="button" title="Escrever à mão" aria-label="Escrever à mão sobre a página inteira" onClick={startOverlay}>
+                <PenLine size={18} />
+              </button>
+
+              <button type="button" title="Gravar áudio" aria-label="Gravar áudio" onClick={() => setRecorder(true)}>
+                <Mic size={18} />
+              </button>
+
+              <button type="button" title="Baixar PDF" aria-label="Baixar PDF" className="pdf-export-btn" onClick={exportPdf}>
+                <FileDown size={18} />
+              </button>
+            </div>
+
+            <span className="dock-divider" aria-hidden="true" />
+
+            <div className="dock-group" aria-label="Histórico de edição">
+              <button type="button" title="Desfazer" aria-label="Desfazer" disabled={!editor.can().undo()} onClick={() => chain().undo().run()}>
+                <Undo2 size={18} />
+              </button>
+
+              <button type="button" title="Refazer" aria-label="Refazer" disabled={!editor.can().redo()} onClick={() => chain().redo().run()}>
+                <Redo2 size={18} />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="dock-close"
+              title="Fechar teclado"
+              aria-label="Fechar teclado"
+              onClick={() => editor.commands.blur()}
+            >
+              <ChevronDown size={19} />
+            </button>
           </div>
         </>
       )}
