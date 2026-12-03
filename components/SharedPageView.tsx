@@ -35,11 +35,11 @@ export type SharedPage = {
 // em que a dona do caderno escreveu. A escrita à mão é posicionada em cima do texto, então o texto precisa
 // quebrar as linhas do mesmo jeito para cada traço ficar no lugar certo.
 // "tops" e "h": topo de cada bloco do texto (e altura total) na tela da dona, para corrigir diferenças de altura
-// (imagens, vídeos, tabelas) no link do visitante.
-type InkRef = { w: number; pg: "compact" | "normal" | "airy"; tops?: number[]; h?: number };
+// (imagens, vídeos, tabelas) no link do visitante. "sigs": assinatura de cada bloco, para casar os blocos pelo conteúdo.
+type InkRef = { w: number; pg: "compact" | "normal" | "airy"; tops?: number[]; h?: number; sigs?: string[] };
 
 function readInkRef(value: unknown): InkRef | null {
-  const r = value as { w?: unknown; pg?: unknown; tops?: unknown; h?: unknown } | null | undefined;
+  const r = value as { w?: unknown; pg?: unknown; tops?: unknown; h?: unknown; sigs?: unknown } | null | undefined;
   if (!r || typeof r.w !== "number" || !Number.isFinite(r.w) || r.w < 200 || r.w > 4000) return null;
   const ref: InkRef = { w: Math.round(r.w), pg: r.pg === "compact" || r.pg === "airy" ? r.pg : "normal" };
   if (
@@ -53,6 +53,9 @@ function readInkRef(value: unknown): InkRef | null {
   ) {
     ref.tops = r.tops as number[];
     ref.h = r.h;
+    if (Array.isArray(r.sigs) && r.sigs.length === r.tops.length && r.sigs.every((s) => typeof s === "string")) {
+      ref.sigs = r.sigs as string[];
+    }
   }
   return ref;
 }
@@ -140,7 +143,9 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
       setAvail(slot.clientWidth);
       setInnerH(inner.offsetHeight);
       const m = measureBlocks(inner.querySelector<HTMLElement>(".tiptap"), inner, false);
-      setVis((prev) => (prev && m && prev.h === m.h && prev.tops.join() === m.tops.join() ? prev : m));
+      setVis((prev) =>
+        prev && m && prev.h === m.h && prev.tops.join() === m.tops.join() && prev.sigs.join() === m.sigs.join() ? prev : m
+      );
     };
     update();
     // Imagens, vídeos e fontes terminam de carregar depois: mede de novo para a escrita acompanhar.
@@ -170,7 +175,7 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
   // mesmo que imagens, vídeos ou tabelas acima tenham altura diferente aqui.
   const anchors = useMemo(() => {
     if (!fitW || !inkRef?.tops || !inkRef.h || !vis) return null;
-    return buildAnchors(inkRef.tops, inkRef.h, vis.tops, vis.h);
+    return buildAnchors(inkRef.tops, inkRef.h, vis.tops, vis.h, inkRef.sigs, vis.sigs);
   }, [fitW, inkRef, vis]);
   const shownLayer = useMemo(
     () => (anchors && fitW ? { ...layer, items: warpItems(layer.items, fitW, anchors) } : layer),
