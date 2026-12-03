@@ -484,10 +484,10 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
       const r = hit.getBoundingClientRect();
       const x = Math.round(clamp((clientX - r.left) / r.width, 0, 1) * 10000) / 10000;
       const y = Math.round(clamp((clientY - r.top) / r.height, 0, 1) * 10000) / 10000;
-      // Modo "Colar comentário": cria uma cópia do comentário copiado no ponto tocado.
+      // Modo "Colar comentário": cria uma cópia do comentário copiado (com os áudios) no ponto tocado.
       const clip = pasteRef.current ? clipRef.current : null;
       const note: Note = clip
-        ? { id: uid(), x, y, text: clip.text, html: clip.html, color: clip.color, w: clip.w, h: clip.h, fs: clip.fs }
+        ? { id: uid(), x, y, text: clip.text, html: clip.html, color: clip.color, w: clip.w, h: clip.h, fs: clip.fs, audios: clip.audios }
         : { id: uid(), x, y, text: "", color: colors.note };
       const a = get(page);
       apply(page, { ...a, notes: [...a.notes, note] });
@@ -714,7 +714,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   }
 
   // Gera uma cópia do PDF com traços, marca-texto, círculos e comentários gravados nela.
-  // O PDF original e as anotações salvas no caderno não mudam.
+  // O PDF original e as anotações salvas no caderno não mudam. Áudios dos comentários não vão junto (fica só o aviso).
   async function exportPdf(how: "save" | "share") {
     if (exporting || !doc) return;
     setExporting(true);
@@ -830,7 +830,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
           type="button"
           className="pdfnb-btn"
           disabled={!doc || !ann.loaded || ann.loadError || exporting}
-          title="Baixa uma cópia do PDF com seus traços, marca-texto, círculos e comentários"
+          title="Baixa uma cópia do PDF com seus traços, marca-texto, círculos e comentários (os áudios não vão junto)"
           onClick={() => void exportPdf("save")}
         >
           {exporting ? "Gerando…" : "⬇ Salvar com anotações"}
