@@ -28,12 +28,39 @@ export type EllipseItem = {
 
 export type Item = InkItem | EllipseItem;
 
+// Áudio gravado dentro de um comentário. dur = segundos; at = quando foi gravado (ms).
+// Com url: está no Storage da dona do caderno. Sem url: foi gravado por um visitante e fica só no aparelho dele (IndexedDB, pelo id).
+export type NoteAudio = { id: string; url?: string; dur: number; at: number };
+
 // text = texto simples (busca e comentário vazio); html = texto formatado; w/h = tamanho da caixa (px); fs = tamanho da letra (px)
 // ro = comentário da dona do caderno (link publicado) visto por um visitante (só leitura; nunca é salvo)
-export type Note = { id: string; x: number; y: number; text: string; color: string; html?: string; w?: number; h?: number; fs?: number; ro?: boolean };
+// audios = áudios gravados no comentário (o PDF exportado não leva o áudio, só um aviso de onde ele estava)
+export type Note = {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  html?: string;
+  w?: number;
+  h?: number;
+  fs?: number;
+  ro?: boolean;
+  audios?: NoteAudio[];
+};
 
 // Comentário copiado (para colar em outro lugar do PDF)
-export type NoteClip = Pick<Note, "text" | "html" | "color" | "w" | "h" | "fs">;
+export type NoteClip = Pick<Note, "text" | "html" | "color" | "w" | "h" | "fs" | "audios">;
+
+// Aceita só áudios bem formados (os dados vêm do banco ou do aparelho e podem estar incompletos).
+export function readAudios(value: unknown): NoteAudio[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((a): a is NoteAudio => {
+    if (!a || typeof a !== "object") return false;
+    const x = a as Partial<NoteAudio>;
+    return typeof x.id === "string" && x.id !== "" && (x.url === undefined || typeof x.url === "string") && typeof x.dur === "number" && Number.isFinite(x.dur);
+  });
+}
 
 // texts = escrita à mão convertida em fonte. Mesmo formato do caderno: x, y e size divididos pela LARGURA da página.
 export type PageAnn = { items: Item[]; notes: Note[]; texts?: TextItem[] };
