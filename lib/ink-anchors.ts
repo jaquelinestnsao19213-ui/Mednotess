@@ -5,8 +5,11 @@ import { unionBox, type LayerItem } from "@/components/editor/ink-text";
 // (imagem, vídeo, tabela, fonte) ocupar uma altura diferente no link do visitante, tudo o que está abaixo desce ou sobe
 // e a escrita fica fora do lugar. Por isso, ao salvar, guardamos o topo de cada bloco do texto; no link do visitante
 // medimos os mesmos blocos e deslocamos cada traço pelo mesmo tanto que o bloco ao lado dele se deslocou.
+//
+// Cada bloco também guarda uma "assinatura" curta (tipo + começo do texto, ou o endereço da imagem/vídeo). Assim os blocos
+// são casados pelo conteúdo: se a tela do visitante tiver um bloco a mais ou a menos, o resto continua alinhado.
 
-export type BlockMap = { tops: number[]; h: number; w: number };
+export type BlockMap = { tops: number[]; sigs: string[]; h: number; w: number };
 export type Anchors = { o: number[]; v: number[] };
 
 const SKIP = ["ProseMirror-gapcursor", "ProseMirror-widget", "ProseMirror-separator", "ProseMirror-trailingBreak"];
@@ -16,6 +19,16 @@ export function blockElements(root: HTMLElement): HTMLElement[] {
   return Array.from(root.children).filter(
     (el): el is HTMLElement => el instanceof HTMLElement && el.tagName !== "BR" && !SKIP.some((c) => el.classList.contains(c))
   );
+}
+
+// Assinatura curta do bloco: igual na tela da dona e na do visitante, desde que o conteúdo seja o mesmo.
+function sigOf(el: HTMLElement): string {
+  const media = el.matches("img,iframe,video,audio") ? el : el.querySelector<HTMLElement>("img,iframe,video,audio,source");
+  if (media) {
+    const src = media.getAttribute("src") || media.getAttribute("data-src") || "";
+    return `${media.tagName.toLowerCase()}:${src.slice(-32)}`;
+  }
+  return `${el.tagName.toLowerCase()}:${(el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 24)}`;
 }
 
 // Topo de cada bloco, em pixels da folha (já descontando a redução da tela, se houver), a contar do topo da folha.
@@ -29,7 +42,8 @@ export function measureBlocks(root: HTMLElement | null, wrap: HTMLElement | null
   const els = blockElements(root);
   if (!els.length || els.length > 5000) return null;
   const tops = els.map((el) => Math.round((el.getBoundingClientRect().top - wr.top) / k));
-  return { tops, h: Math.round(wr.height / k), w: Math.round(cw) };
+  const sigs = els.map(sigOf);
+  return { tops, sigs, h: Math.round(wr.height / k), w: Math.round(cw) };
 }
 
 // Mede a folha do editor aberta pela dona do caderno (a mesma área sobre a qual a escrita é desenhada).
@@ -39,15 +53,54 @@ export function measureOwnerBlocks(): BlockMap | null {
   return measureBlocks(tip ?? null, wrap, true);
 }
 
-// Pares (altura na folha da dona → altura na folha do visitante). Nulo quando não dá para comparar ou nada mudou.
-export function buildAnchors(ownerTops: number[], ownerH: number, visTops: number[], visH: number): Anchors | null {
-  if (!ownerTops.length || ownerTops.length !== visTops.length) return null;
-  const o = [...ownerTops, ownerH];
-  const v = [...visTops, visH];
-  for (let i = 0; i < o.length; i++) {
-    if (!Number.isFinite(o[i]) || !Number.isFinite(v[i])) return null;
-    if (i > 0 && (o[i] < o[i - 1] || v[i] < v[i - 1])) return null;
+// Casa os blocos da dona com os do visitante pela assinatura, na ordem, olhando só um pouco à frente.
+function alignBlocks(ot: number[], vt: number[], os: string[], vs: string[]): [number, number][] {
+  const pairs: [number, number][] = [];
+  const WINDOW = 12;
+  let j = 0;
+  for (let i = 0; i < os.length; i++) {
+    const end = Math.min(vs.length, j + WINDOW + 1);
+    for (let k = j; k < end; k++) {
+      if (vs[k] === os[i]) {
+        pairs.push([ot[i], vt[k]]);
+        j = k + 1;
+        break;
+      }
+    }
   }
+  return pairs;
+}
+
+// Pares (altura na folha da dona → altura na folha do visitante). Nulo quando não dá para comparar ou nada mudou.
+export function buildAnchors(
+  ownerTops: number[],
+  ownerH: number,
+  visTops: number[],
+  visH: number,
+  ownerSigs?: string[],
+  visSigs?: string[]
+): Anchors | null {
+  if (!ownerTops.length || !visTops.length) return null;
+  let pairs: [number, number][];
+  if (ownerSigs && visSigs && ownerSigs.length === ownerTops.length && visSigs.length === visTops.length) {
+    pairs = alignBlocks(ownerTops, visTops, ownerSigs, visSigs);
+    // Quase nada casou: melhor não mexer na escrita do que deslocar errado.
+    if (pairs.length < Math.min(2, ownerTops.length)) return null;
+  } else {
+    // Referência antiga (sem assinaturas): só dá para comparar por posição quando a quantidade de blocos é a mesma.
+    if (ownerTops.length !== visTops.length) return null;
+    pairs = ownerTops.map((t, i): [number, number] => [t, visTops[i]]);
+  }
+  pairs.push([ownerH, visH]);
+  const o: number[] = [];
+  const v: number[] = [];
+  for (const [a, b] of pairs) {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    if (o.length && (a < o[o.length - 1] || b < v[v.length - 1])) continue;
+    o.push(a);
+    v.push(b);
+  }
+  if (o.length < 2) return null;
   if (o.every((x, i) => Math.abs(v[i] - x) < 1.5)) return null;
   return { o, v };
 }
