@@ -338,10 +338,26 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
                 >
                   <EditorContent editor={editor} />
                   <InkOverlay layer={shownLayer} onChange={() => {}} active={false} onClose={() => {}} />
-                  {visitorInk}
                 </div>
               </div>
-              {/* Comentários ficam fora da parte reduzida, para o cartão manter o tamanho legível */}
+              {/* Escrita do visitante: fica FORA da parte reduzida (transform). Dentro dela, a barra de ferramentas
+                  (posição fixa) sairia da tela no celular. Esta caixa cobre exatamente a folha já reduzida. */}
+              <div
+                className="vink-box"
+                style={{
+                  position: "absolute",
+                  left: Math.max(0, (avail - fitW * scale) / 2),
+                  top: 0,
+                  width: fitW * scale,
+                  height: innerH ? Math.ceil(innerH * scale) : 0,
+                  pointerEvents: "none",
+                  zIndex: 6,
+                }}
+              >
+                <style>{`.vink-box .ink-bar,.vink-box .ink-mini,.vink-box [role="status"]{pointer-events:auto}`}</style>
+                {visitorInk}
+              </div>
+              {/* Comentários também ficam fora da parte reduzida, para o cartão manter o tamanho legível */}
               <VisitorPageNotes
                 notes={vNotes}
                 onChange={saveNotes}
