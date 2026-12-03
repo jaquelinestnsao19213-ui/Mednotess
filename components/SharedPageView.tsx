@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -16,9 +16,12 @@ import { Callout, FileCard, FontSize, ResizableImage, Toggle, WebEmbed } from ".
 import { FontFamily, StyledTableCell, StyledTableHeader } from "./editor/format-extensions";
 import { AudioNote, VideoNote } from "./editor/media-extensions";
 import { InkBlock } from "./editor/ink-extension";
-import InkOverlay, { readInkLayer } from "./editor/InkOverlay";
+import InkOverlay, { readInkLayer, type InkLayer } from "./editor/InkOverlay";
+import VisitorPageNotes, { readNotes } from "./VisitorPageNotes";
+import VisitorDock from "./VisitorDock";
+import type { Note, NoteClip } from "./pdf/types";
 import { toDoc } from "@/lib/doc";
-import { SharedViewContext, setVisitorMode } from "@/lib/shared-view";
+import { SharedViewContext, clearVisitorPage, loadVisitorPage, saveVisitorPage, setVisitorMode } from "@/lib/shared-view";
 import { buildAnchors, measureBlocks, warpItems, type BlockMap } from "@/lib/ink-anchors";
 
 export type SharedPage = {
@@ -61,7 +64,7 @@ function readInkRef(value: unknown): InkRef | null {
 }
 
 // Página publicada: mesmo visual da página original, mas somente leitura (sem barra de edição).
-// Nos PDFs, o visitante vê os comentários da dona e pode fazer os próprios (ficam só neste aparelho).
+// O visitante pode escrever à mão e comentar por cima da página; o que ele faz fica só neste aparelho (nunca altera o original).
 export default function SharedPageView({ page, token }: { page: SharedPage; token?: string }) {
   const doc = useMemo(() => toDoc(page.content), [page.content]);
   const layer = useMemo(() => readInkLayer(doc.inkLayer), [doc]);
@@ -77,6 +80,62 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
     setVisitorMode(true);
     return () => setVisitorMode(false);
   }, []);
+
+  // ---------- Anotações do visitante (escrita à mão e comentários), guardadas só neste aparelho ----------
+  const storeToken = token ?? "local";
+  const [vLayer, setVLayer] = useState<InkLayer>({ items: [], smooth: 0.35 });
+  const [vNotes, setVNotes] = useState<Note[]>([]);
+  const [restored, setRestored] = useState(false);
+  const [annotating, setAnnotating] = useState(false);
+  const [placing, setPlacing] = useState<null | "blank" | "paste">(null);
+  const [clip, setClip] = useState<NoteClip | null>(null);
+  const latestRef = useRef({ layer: vLayer, notes: vNotes, restored: false });
+  latestRef.current = { layer: vLayer, notes: vNotes, restored };
+
+  useEffect(() => {
+    const saved = loadVisitorPage(storeToken, page.id);
+    if (saved) {
+      setVLayer(readInkLayer(saved.layer));
+      setVNotes(readNotes(saved.notes));
+    }
+    setRestored(true);
+  }, [storeToken, page.id]);
+
+  const saveLayer = useCallback((next: InkLayer) => {
+    latestRef.current = { ...latestRef.current, layer: next };
+    setVLayer(next);
+  }, []);
+
+  const saveNotes = useCallback((next: Note[]) => {
+    latestRef.current = { ...latestRef.current, notes: next };
+    setVNotes(next);
+  }, []);
+
+  // Guarda no aparelho pouco depois de cada mudança, e na hora ao sair da página.
+  useEffect(() => {
+    if (!restored) return;
+    const t = window.setTimeout(() => {
+      if (vLayer.items.length || vNotes.length) saveVisitorPage(storeToken, page.id, { layer: vLayer, notes: vNotes });
+      else clearVisitorPage(storeToken, page.id);
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [vLayer, vNotes, restored, storeToken, page.id]);
+
+  useEffect(() => {
+    const flush = () => {
+      const l = latestRef.current;
+      if (!l.restored) return;
+      if (l.layer.items.length || l.notes.length) saveVisitorPage(storeToken, page.id, { layer: l.layer, notes: l.notes });
+      else clearVisitorPage(storeToken, page.id);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+      // a camada de escrita envia o último traço ao ser fechada: guarda de novo logo depois
+      window.setTimeout(flush, 0);
+    };
+  }, [storeToken, page.id]);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -185,10 +244,15 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
   const props = page.props ?? {};
   const isLesson = page.type === "lesson";
 
+  // Camada de escrita do visitante (por cima da escrita da dona). Fica ativa só quando ele toca em "Escrever".
+  const visitorInk = (
+    <InkOverlay layer={vLayer} onChange={saveLayer} active={annotating} onClose={() => setAnnotating(false)} />
+  );
+
   return (
     <SharedViewContext.Provider value={view}>
       <p className="muted small" style={{ margin: "0 0 8px" }}>
-        Página compartilhada · somente leitura. Os seus comentários e marcações nos PDFs ficam só neste aparelho.
+        Página compartilhada · somente leitura. O que você escrever ou comentar fica só neste aparelho.
       </p>
       {fitW > 0 && scale < 0.98 && (
         <p className="muted small" style={{ margin: "0 0 8px" }}>
@@ -211,30 +275,43 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
 
       {editor && fitW > 0 && (
         <div className="editor">
-          <div
-            ref={slotRef}
-            style={{
-              position: "relative",
-              width: "100%",
-              height: innerH ? Math.ceil(innerH * scale) : undefined,
-              overflow: "hidden",
-              visibility: avail ? "visible" : "hidden",
-            }}
-          >
+          <div style={{ position: "relative" }}>
             <div
-              ref={innerRef}
+              ref={slotRef}
               style={{
-                position: "absolute",
-                top: 0,
-                left: Math.max(0, (avail - fitW * scale) / 2),
-                width: fitW,
-                transformOrigin: "0 0",
-                transform: scale < 1 ? `scale(${scale})` : undefined,
+                position: "relative",
+                width: "100%",
+                height: innerH ? Math.ceil(innerH * scale) : undefined,
+                overflow: "hidden",
+                visibility: avail ? "visible" : "hidden",
               }}
             >
-              <EditorContent editor={editor} />
-              <InkOverlay layer={shownLayer} onChange={() => {}} active={false} onClose={() => {}} />
+              <div
+                ref={innerRef}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: Math.max(0, (avail - fitW * scale) / 2),
+                  width: fitW,
+                  transformOrigin: "0 0",
+                  transform: scale < 1 ? `scale(${scale})` : undefined,
+                }}
+              >
+                <EditorContent editor={editor} />
+                <InkOverlay layer={shownLayer} onChange={() => {}} active={false} onClose={() => {}} />
+                {visitorInk}
+              </div>
             </div>
+            {/* Comentários ficam fora da parte reduzida, para o cartão manter o tamanho legível */}
+            <VisitorPageNotes
+              notes={vNotes}
+              onChange={saveNotes}
+              placing={placing}
+              clip={clip}
+              onCopy={setClip}
+              onPlaced={() => setPlacing(null)}
+              sheet={{ left: Math.max(0, (avail - fitW * scale) / 2), width: fitW * scale }}
+            />
           </div>
         </div>
       )}
@@ -244,8 +321,35 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
           <div style={{ position: "relative" }}>
             <EditorContent editor={editor} />
             <InkOverlay layer={layer} onChange={() => {}} active={false} onClose={() => {}} />
+            {visitorInk}
+            <VisitorPageNotes
+              notes={vNotes}
+              onChange={saveNotes}
+              placing={placing}
+              clip={clip}
+              onCopy={setClip}
+              onPlaced={() => setPlacing(null)}
+            />
           </div>
         </div>
+      )}
+
+      {/* espaço para a barra flutuante não cobrir o fim da página */}
+      <div style={{ height: 110 }} aria-hidden="true" />
+
+      {editor && !annotating && (
+        <VisitorDock
+          placing={placing}
+          hasClip={!!clip}
+          commentCount={vNotes.length}
+          onInk={() => {
+            setPlacing(null);
+            setAnnotating(true);
+          }}
+          onComment={() => setPlacing("blank")}
+          onPaste={() => setPlacing("paste")}
+          onCancel={() => setPlacing(null)}
+        />
       )}
     </SharedViewContext.Provider>
   );
