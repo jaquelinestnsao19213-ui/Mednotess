@@ -5,6 +5,7 @@
 // - Textos convertidos são gravados em Helvetica (as fontes manuscritas da tela não vão dentro do PDF).
 // - Cada comentário vira um emblema numerado na posição dele; o texto completo (com título, negrito, listas e imagens)
 //   vai em páginas "Comentários" no final, com o mesmo número.
+// - Áudios dos comentários NÃO vão dentro do PDF: o emblema ganha a palavra "áudio" e a página de comentários avisa onde ele estava.
 import type { PageAnn, Note } from "@/components/pdf/types";
 import { ellipsePath, hexToRgb01, inkPath, normRot, toUser, viewSize, type Box } from "./pdf-export-geom";
 
@@ -102,6 +103,12 @@ function sniffImage(b: Uint8Array): "png" | "jpg" | null {
   if (b.length > 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
   return null;
+}
+
+// 95 s -> "1:35"
+function fmtDur(total: number): string {
+  const s = Math.max(0, Math.round(Number.isFinite(total) ? total : 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export async function buildAnnotatedPdf(
@@ -217,6 +224,10 @@ export async function buildAnnotatedPdf(
       const fsz = radius * (label.length > 2 ? 0.8 : 1.05);
       const tw = helvB.widthOfTextAtSize(label, fsz);
       page.drawText(label, { x: x - tw / 2, y: y - fsz * 0.35, size: fsz, font: helvB, color: rgb(0.1, 0.14, 0.19) });
+      // Comentário com áudio: o áudio não vem junto, então fica a marca de onde ele estava.
+      if ((note.audios?.length ?? 0) > 0) {
+        page.drawText(clean("áudio"), { x: x + radius + 3, y: y - 2.5, size: 7, font: helvI, color: rgb(0.35, 0.4, 0.46) });
+      }
     }
   }
 
@@ -252,7 +263,8 @@ export async function buildAnnotatedPdf(
       pg.drawText(`Página ${pageNo}`, { x: M + 26, y: y - 11, size: 9, font: helv, color: rgb(0.4, 0.45, 0.5) });
       y -= 24;
 
-      const blocks = htmlToBlocks(note.html, note.text);
+      // Comentário só com áudio guarda "[áudio]" como texto simples: não precisa aparecer, o aviso abaixo já diz.
+      const blocks = htmlToBlocks(note.html, note.text === "[áudio]" ? "" : note.text);
       for (const bl of blocks) {
         if (bl.kind === "image") {
           try {
@@ -328,6 +340,15 @@ export async function buildAnnotatedPdf(
         }
         y -= bl.head ? 3 : 2;
       }
+
+      // Áudios do comentário: não vão dentro do PDF, só o aviso de que estavam aqui.
+      const auds = note.audios ?? [];
+      auds.forEach((a, idx) => {
+        const msg = clean(`[Áudio${auds.length > 1 ? ` ${idx + 1} de ${auds.length}` : ""} (${fmtDur(a.dur)}) – estava neste comentário; não vem junto no PDF]`);
+        need(base * 1.6);
+        pg.drawText(msg, { x: M, y: y - base, size: base, font: helvI, color: rgb(0.45, 0.5, 0.55) });
+        y -= base * 1.6;
+      });
       y -= 12;
     }
   }
