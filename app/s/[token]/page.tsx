@@ -14,6 +14,8 @@ type TreeRow = { id: string; parent_id: string | null; type: string; title: stri
 type Tree = { root: string | null; title?: string | null; pages: TreeRow[] };
 
 const TOP = "__top__";
+// Lembra, neste aparelho, que o visitante escondeu a lista de páginas.
+const NAV_HIDDEN_KEY = "mednotes:shared-nav-hidden";
 
 function defaultIcon(type: string): string {
   if (type === "notebook") return "📓";
@@ -74,7 +76,28 @@ export default function SharedRoute() {
   const [pageState, setPageState] = useState<"loading" | "ok" | "error">("loading");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [navOpen, setNavOpen] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
   const cache = useRef<Map<string, SharedPage>>(new Map());
+
+  // Lista de páginas escondida: lembra a escolha do visitante até ele mostrar de novo.
+  useEffect(() => {
+    try {
+      setNavHidden(window.localStorage.getItem(NAV_HIDDEN_KEY) === "1");
+    } catch {
+      // sem armazenamento: vale só nesta visita
+    }
+  }, []);
+
+  const hideNav = useCallback((hidden: boolean) => {
+    setNavHidden(hidden);
+    setNavOpen(false);
+    try {
+      if (hidden) window.localStorage.setItem(NAV_HIDDEN_KEY, "1");
+      else window.localStorage.removeItem(NAV_HIDDEN_KEY);
+    } catch {
+      // sem armazenamento: vale só nesta visita
+    }
+  }, []);
 
   // 1) Índice de tudo que foi publicado.
   useEffect(() => {
@@ -204,19 +227,28 @@ export default function SharedRoute() {
 
   const multi = tree.pages.length > 1;
   const inside = selected ? kids.get(selected) ?? [] : [];
+  const showNav = multi && !navHidden;
 
   return (
-    <div className={multi ? "shared-shell" : "shared-shell single"}>
-      {multi && (
+    <div className={multi ? "shared-shell" : "shared-shell single"} style={multi && navHidden ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}>
+      {showNav && (
         <aside className={navOpen ? "shared-nav open" : "shared-nav"} aria-label="Cadernos e páginas">
+          <button type="button" className="chip" style={{ margin: "0 0 8px" }} onClick={() => hideNav(true)} aria-label="Ocultar a lista de páginas" title="Ocultar a lista de páginas (a página ocupa a tela toda)">
+            ◀ Ocultar lista
+          </button>
           {tree.title && <p className="muted small" style={{ margin: "0 0 8px", fontWeight: 600 }}>📁 {tree.title}</p>}
           <NavTree parentKey={TOP} kids={kids} selected={selected} expanded={expanded} onToggle={toggle} onPick={go} />
         </aside>
       )}
       <main className="shared-main">
-        {multi && (
+        {showNav && (
           <button type="button" className="chip shared-nav-toggle" aria-expanded={navOpen} onClick={() => setNavOpen((v) => !v)}>
             ☰ Cadernos e páginas
+          </button>
+        )}
+        {multi && navHidden && (
+          <button type="button" className="chip" style={{ margin: "0 0 8px" }} onClick={() => hideNav(false)} aria-label="Mostrar a lista de páginas">
+            ☰ Mostrar lista de páginas
           </button>
         )}
         {pageState === "loading" && <p className="muted">Carregando…</p>}
