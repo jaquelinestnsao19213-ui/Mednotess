@@ -7,6 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { LESSON_TEMPLATE } from "@/lib/doc";
 import type { Subject, Topic, TopicLink } from "@/lib/types";
 import { ColorPicker, IconPicker } from "@/components/SubjectBits";
+import { ART } from "@/components/notebook-covers";
+import { CoverArt, MiniCalendar, type CoverVisual } from "@/components/NotebookCover";
 import PageMovePicker from "@/components/PageMovePicker";
 import ImportToTopic, { NEW_TOPIC } from "@/components/ImportToTopic";
 import { loadTreePages, movePage } from "@/lib/page-ops";
@@ -26,6 +28,9 @@ export default function SubjectRoute() {
 function SubjectView({ id }: { id: string }) {
   const router = useRouter();
   const [subject, setSubject] = useState<Subject | null>(null);
+  const [notebookVisual, setNotebookVisual] = useState<CoverVisual & { calendar?: { enabled?: boolean; color?: string; title?: string } }>({});
+  const [notebookPhoto, setNotebookPhoto] = useState<string | null>(null);
+  const [calendarMarks, setCalendarMarks] = useState<string[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [freeNotebooks, setFreeNotebooks] = useState<RootPage[]>([]);
   const [notFound, setNotFound] = useState(false);
@@ -49,6 +54,16 @@ function SubjectView({ id }: { id: string }) {
     const { data: s } = await supabase.from("subjects").select("*").eq("id", id).maybeSingle();
     if (!s) return setNotFound(true);
     setSubject(s as Subject);
+    if (s.notebook_page_id) {
+      const { data: book } = await supabase.from("pages").select("cover_url,props").eq("id", s.notebook_page_id).maybeSingle();
+      const visual = (book?.props?.visual ?? {}) as CoverVisual & { calendar?: { enabled?: boolean; color?: string; title?: string } };
+      setNotebookVisual(visual);
+      setNotebookPhoto(book?.cover_url ?? null);
+      const { data: datedPages } = await supabase.from("pages").select("props").eq("parent_id", s.notebook_page_id);
+      setCalendarMarks((datedPages ?? []).map((p) => p.props?.date).filter((d): d is string => typeof d === "string"));
+    } else {
+      setNotebookVisual({}); setNotebookPhoto(null); setCalendarMarks([]);
+    }
     const { data: t } = await supabase.from("topics").select("*").eq("subject_id", id).order("position").order("created_at");
     setTopics(cleanParents((t ?? []) as Topic[]));
 
@@ -73,6 +88,14 @@ function SubjectView({ id }: { id: string }) {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function updateNotebookVisual(next: typeof notebookVisual) {
+    setNotebookVisual(next);
+    if (!subject?.notebook_page_id) return;
+    const { data: book } = await supabase.from("pages").select("props").eq("id", subject.notebook_page_id).maybeSingle();
+    const { error } = await supabase.from("pages").update({ props: { ...(book?.props ?? {}), visual: next } }).eq("id", subject.notebook_page_id);
+    if (error) setError("Não foi possível salvar a personalização da capa.");
+  }
 
   async function updateSubject(patch: Partial<Subject>) {
     setSubject((s) => (s ? { ...s, ...patch } : s));
@@ -370,10 +393,22 @@ function SubjectView({ id }: { id: string }) {
         <Link href="/disciplinas">Disciplinas</Link>
       </nav>
 
-      <div className="subject-head">
-        <span className="dicon big" aria-hidden>{subject.icon || "📘"}</span>
-        <h1 className="display">{subject.name}</h1>
-      </div>
+      <section className="subject-hero" style={{ ["--subject-color" as string]: subject.color }}>
+        <div className="subject-hero-cover">
+          <CoverArt id={subject.notebook_page_id ?? subject.id} visual={notebookVisual} name={subject.name} photo={notebookPhoto} />
+        </div>
+        <div className="subject-hero-content">
+          <div className="subject-head">
+            <span className="dicon big" aria-hidden>{subject.icon || "📘"}</span>
+            <h1 className="display">{subject.name}</h1>
+          </div>
+          {(notebookVisual.calendar?.enabled ?? false) && (
+            <div className="subject-hero-calendar">
+              <MiniCalendar title={notebookVisual.calendar?.title || "Meu calendário"} color={notebookVisual.calendar?.color || subject.color} marks={calendarMarks} />
+            </div>
+          )}
+        </div>
+      </section>
       {error && <p className="notice">{error}</p>}
       {notice && <p className="notice ok" role="status">{notice}</p>}
 
@@ -414,6 +449,35 @@ function SubjectView({ id }: { id: string }) {
           <ColorPicker value={subject.color} onChange={(c) => updateSubject({ color: c })} />
           <p className="sheet-label">Ícone</p>
           <IconPicker value={subject.icon ?? ""} onChange={(i) => updateSubject({ icon: i || null })} />
+          <p className="sheet-label">Capa ilustrada da disciplina</p>
+          <div className="subject-cover-choices">
+            {ART.map((art) => (
+              <button type="button" key={art.id} className="subject-cover-choice" aria-pressed={(notebookVisual.coverStyle ?? "") === art.id}
+                onClick={() => updateNotebookVisual({ ...notebookVisual, coverStyle: art.id, coverVariant: notebookVisual.coverStyle === art.id ? (notebookVisual.coverVariant ?? 0) : 0 })}>
+                <CoverArt id={subject.notebook_page_id ?? subject.id} visual={{ ...notebookVisual, coverStyle: art.id }} name={subject.name} />
+                <span>{art.label}</span>
+              </button>
+            ))}
+          </div>
+          {(ART.find((art) => art.id === notebookVisual.coverStyle) ?? ART[0]).v.length > 1 && (
+            <div className="subject-cover-variants" aria-label="Variações de cor da capa">
+              {(ART.find((art) => art.id === notebookVisual.coverStyle) ?? ART[0]).v.map((variant, index) => (
+                <button type="button" key={index} aria-label={`Variação ${index + 1}`} aria-pressed={(notebookVisual.coverVariant ?? 0) === index}
+                  style={{ background: `linear-gradient(135deg,${variant[0]},${variant[1]})` }}
+                  onClick={() => updateNotebookVisual({ ...notebookVisual, coverVariant: index })} />
+              ))}
+            </div>
+          )}
+          <label className="subject-calendar-toggle">
+            <input type="checkbox" checked={notebookVisual.calendar?.enabled ?? false}
+              onChange={(e) => updateNotebookVisual({ ...notebookVisual, calendar: { ...notebookVisual.calendar, enabled: e.target.checked } })} />
+            Mostrar calendário ao lado da capa
+          </label>
+          {(notebookVisual.calendar?.enabled ?? false) && (
+            <label className="subject-calendar-title">Título do calendário
+              <input value={notebookVisual.calendar?.title ?? "Meu calendário"} onChange={(e) => updateNotebookVisual({ ...notebookVisual, calendar: { ...notebookVisual.calendar, title: e.target.value } })} />
+            </label>
+          )}
         </div>
       )}
 
