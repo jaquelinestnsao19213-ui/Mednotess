@@ -78,5 +78,5 @@ export function coverSvg(id: string, variant: number, title: string, year: strin
   const text = k === "xadrez" ? "#4a3d45" : ink;
   const t = title.length > 22 ? ' textLength="210" lengthAdjust="spacingAndGlyphs"' : "";
   b += `<text x="150" y="326" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="18" fill="${text}"${t}>${esc(title)}</text><text x="150" y="360" text-anchor="middle" font-family="Georgia,serif" font-size="18" letter-spacing="4" fill="${text}">${esc(year)}</text>`;
-  return `<svg viewBox="0 0 300 400" width="100%" style="display:block" xmlns="http://www.w3.org/2000/svg"><defs>${d}</defs><g clip-path="url(#c${uid})">${b}</g></svg>`;
+  return `<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" width="100%" style="display:block" xmlns="http://www.w3.org/2000/svg"><defs>${d}</defs><g clip-path="url(#c${uid})">${b}</g></svg>`;
 }
