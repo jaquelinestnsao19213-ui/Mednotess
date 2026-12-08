@@ -1,0 +1,42 @@
+/* Identidade visual inspirada em planners editoriais: temas, cartelas e adesivos */
+.nb-theme-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nb-theme-card{display:grid;gap:7px;justify-items:center;padding:8px 7px 10px;border:1px solid #eee8e1;border-radius:15px;background:#fffdfa;color:#574b48;font:inherit;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.nb-theme-card[aria-pressed=true]{border:2px solid #8fa78b;box-shadow:0 4px 14px #71866e20;transform:translateY(-2px)}
+.nb-theme-card>strong{font-family:Georgia,serif;font-size:.96rem;font-weight:600}
+.nb-theme-cover{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;width:100%;aspect-ratio:3/4;border-radius:12px;background:linear-gradient(145deg,var(--theme-tone),color-mix(in srgb,var(--theme-tone),#fff 35%));box-shadow:inset 0 0 0 1px #ffffff80}
+.nb-theme-cover:before{content:"";position:absolute;inset:8px;border:1px solid #ffffff75;border-radius:8px}
+.nb-theme-cover-band{position:absolute;left:0;right:0;top:52%;height:2px;background:#7c655c80}
+.nb-theme-cover-mark{position:relative;z-index:1;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff9;font-size:1.5rem;box-shadow:0 4px 12px #3b302b18}
+.nb-theme-cover small{position:absolute;bottom:13px;color:#66584e99;font-size:.48rem;letter-spacing:.2em}
+.nb-theme-cover-girly{background:linear-gradient(140deg,#f7dbe4,#eab9c9)}
+.nb-theme-cover-girly:before{border-style:dotted;border-width:2px}
+.nb-theme-cover-classic{background:radial-gradient(#8e817344 1px,transparent 1.5px),linear-gradient(145deg,#f5efe2,#ddd2c0);background-size:12px 12px,auto}
+.nb-theme-cover-dreamy{background:linear-gradient(145deg,#e6dcec,#bcaecb)}
+.nb-theme-cover-elegant{background:linear-gradient(145deg,#7d3c50,#4a2635)}
+.nb-theme-cover-elegant .nb-theme-cover-mark{background:#ffffff12;color:#f4d9dc}
+.nb-theme-cover-elegant small{color:#fff9}
+.nb-theme-cover-wellness{background:linear-gradient(145deg,#d8e6d9,#a9c4ad)}
+.nb-theme-cover-cozy{background:linear-gradient(145deg,#74605f,#463a3e)}
+.nb-theme-cover-cozy .nb-theme-cover-mark{background:#ffffff14;color:#f5dce4}
+.nb-theme-cover-cozy small{color:#fff9}
+.nb-theme-detail{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:16px;padding:16px;border:1px solid #eee8e1;border-radius:18px;background:#fffdfa}
+.nb-theme-detail-cover{width:112px;aspect-ratio:3/4;border-radius:10px}
+.nb-theme-detail h3{margin:0 0 5px;color:#493c3c;font-family:Georgia,serif;font-size:1.35rem}
+.nb-theme-detail p{margin:0;color:#82756d;font-family:Georgia,serif;font-size:.98rem;line-height:1.4}
+.nb-theme-swatches{display:flex;gap:8px;margin-top:12px}
+.nb-theme-swatches i{width:25px;height:25px;border:1px solid #00000012;border-radius:50%}
+.nb-cover-variants{display:flex;gap:10px;flex-wrap:wrap}
+.nb-cover-variants button{width:31px;height:31px;border:2px solid #fff;outline:1px solid #d9d1c8;border-radius:50%;cursor:pointer}
+.nb-cover-variants button[aria-pressed=true]{outline:2px solid #829b7e}
+.nb-sticker-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.nb-sticker-choice{display:grid;gap:5px;justify-items:center;min-width:0;padding:9px 5px 8px;border:1px solid #eee9e2;border-radius:13px;background:#fffdfa;color:#625650;cursor:pointer}
+.nb-sticker-choice[aria-pressed=true]{border-color:#8fa78b;background:#f0f4ed;box-shadow:0 3px 10px #71866e18}
+.nb-sticker-choice>span{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:9px;background:linear-gradient(145deg,#faf8f3,#f1eee8);font-size:clamp(1.45rem,4vw,2rem)}
+.nb-sticker-choice small{font-size:.68rem}
+.nb-sticker-shelf{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border:1px solid #eee8df;border-radius:16px;background:#fffdfa}
+.nb-sticker-shelf-heading{display:grid;gap:3px;flex:0 0 auto}
+.nb-sticker-shelf-heading>span{color:#8d9a85;font-size:.61rem;font-weight:750;letter-spacing:.13em}
+.nb-sticker-shelf-heading small{color:#8a7e75;font-family:Georgia,serif;font-size:.82rem}
+.nb-sticker-shelf-items{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.nb-decor-sticker{display:grid;place-items:center;width:42px;height:42px;border:1px solid #eee9e2;border-radius:12px;background:#fff;box-shadow:0 3px 9px #473d3210;font-size:1.45rem;transform:rotate(var(--tilt,0deg))}
+@media(max-width:600px){.nb-theme-gallery{gap:8px}.nb-theme-card{padding:6px 5px 8px;border-radius:12px}.nb-theme-card>strong{font-size:.86rem}.nb-theme-detail{grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px}.nb-theme-detail-cover{width:92px}.nb-theme-detail h3{font-size:1.18rem}.nb-theme-detail p{font-size:.88rem}.nb-sticker-picker{gap:7px}.nb-sticker-choice{padding:7px 4px}.nb-sticker-shelf{align-items:flex-start;flex-direction:column}.nb-sticker-shelf-items{justify-content:flex-start}}
