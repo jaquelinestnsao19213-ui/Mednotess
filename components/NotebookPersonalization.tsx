@@ -36,7 +36,7 @@ const widgetOptions = [
 export default function NotebookPersonalization({ value, onChange }: { value: Settings; onChange: (next: Settings) => void }) {
   const [open, setOpen] = useState(false);
   const calendar = value.calendar ?? {};
-  const selectedWidgets = value.widgets ?? ["calendar", "checklist"];
+  const selectedWidgets = value.widgets ?? (calendar.enabled === false ? ["checklist"] : ["calendar", "checklist"]);
   useEffect(() => {
     document.documentElement.dataset.notebookTheme = value.theme === "midnight" ? "midnight" : "light";
     return () => { delete document.documentElement.dataset.notebookTheme; };
