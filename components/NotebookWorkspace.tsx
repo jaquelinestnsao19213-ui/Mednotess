@@ -29,6 +29,7 @@ export default function NotebookWorkspace({
   calendarColor = "#8b9b82",
   calendarTitle = "Calendário",
   widgets = ["calendar", "checklist"],
+  accentColor = "#526d62",
   children,
 }: {
   pageId: string;
@@ -38,6 +39,7 @@ export default function NotebookWorkspace({
   calendarColor?: string;
   calendarTitle?: string;
   widgets?: string[];
+  accentColor?: string;
   children: ReactNode;
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(todayISO);
@@ -85,7 +87,7 @@ export default function NotebookWorkspace({
     : "Escolha uma data";
 
   return (
-    <section className="nb-workspace">
+    <section className="nb-workspace" style={{ "--nb-widget-accent": accentColor } as React.CSSProperties}>
       <header className="nb-workspace-banner">
         <div className="nb-workspace-banner-art" aria-hidden="true">
           <span className="nb-art-orbit nb-art-orbit-one" />
