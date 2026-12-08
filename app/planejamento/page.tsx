@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Check, ChevronRight, Clock, FileText, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Clock, FileText, ListChecks, Pencil, Plus, Trash2, Sparkles } from "lucide-react";
 import HomeChat, { type OpenTaskRequest } from "@/components/HomeChat";
 import NotesEditor from "@/components/NotesEditor";
 import StepsEditor, { type FormStep } from "@/components/StepsEditor";
@@ -278,7 +278,7 @@ export default function WeeklyPlanningPage() {
     <div className="planner-page">
       <section className="planner-hero">
         <div><span className="eyebrow">UM PLANO QUE CABE NA SUA ROTINA</span><h1 className="display">Planejamento semanal</h1><p>Organize seus estudos com leveza. Cada pequena tarefa concluída conta.</p></div>
-        <button className="planner-add-button" type="button" onClick={startCreate}><Plus size={16} aria-hidden /> Nova atividade</button>
+        <div className="planner-hero-actions"><Link href="/rotina" className="planner-routine-link">Rotina &amp; metas <Sparkles size={15} aria-hidden /></Link><button className="planner-add-button" type="button" onClick={startCreate}><Plus size={16} aria-hidden /> Nova atividade</button></div>
       </section>
 
       <section className="planner-progress-card" aria-label="Progresso semanal">
