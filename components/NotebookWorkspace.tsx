@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays, NotebookPen, Sparkles, StickyNote, Target, Plus, X } from "lucide-react";
+import { CalendarDays, NotebookPen, Sparkles, StickyNote, Target, Plus, X, Sticker, Move, Check } from "lucide-react";
 import { MiniCalendar, PlannerChecklist } from "@/components/NotebookCover";
 import "./notebook-stickers.css";
 
@@ -32,11 +32,15 @@ export default function NotebookWorkspace({
   const [habits,setHabits] = useState<{id:string;label:string;done:boolean}[]>([]);
   const [habitDraft,setHabitDraft] = useState("");
   const [storageReady,setStorageReady] = useState(false);
+  const [stickerDrawer,setStickerDrawer] = useState(false);
+  const [editStickers,setEditStickers] = useState(false);
+  const [placed,setPlaced] = useState<{id:string;x:number;y:number;rotate:number}[]>([]);
   const storageKey = "mednotes:notebook-widgets:" + pageId;
+  const stickerStorageKey = "mednotes:placed-stickers:" + pageId;
   const hasWidget = (id:string) => widgets.includes(id);
   const visibleStickers = useMemo(() => {
     const catalog = stickerCatalog[stickerPack] ?? stickerCatalog.wellness;
-    return stickers.map((id) => catalog.find((item) => item.id === id)).filter((item): item is {id:string;emoji:string;label:string} => Boolean(item));
+    return stickers.slice(0,3).map((id) => catalog.find((item) => item.id === id)).filter((item): item is {id:string;emoji:string;label:string} => Boolean(item));
   }, [stickers,stickerPack]);
 
   useEffect(() => {
@@ -48,50 +52,30 @@ export default function NotebookWorkspace({
     if(!storageReady)return;
     try { window.localStorage.setItem(storageKey,JSON.stringify({note:quickNote,habits})); } catch { /* armazenamento local indisponível */ }
   },[storageKey,quickNote,habits,storageReady]);
-  function addHabit(event:FormEvent<HTMLFormElement>) { event.preventDefault(); const label=habitDraft.trim(); if(!label)return; setHabits((current)=>[...current,{id:Date.now()+"-"+label,label,done:false}]); setHabitDraft(""); }
+  function addSticker(id:string) { setPlaced((current)=>current.length>=3?current:[...current,{id,x:18+current.length*28,y:12+current.length*18,rotate:current.length%2===0?-5:4}]); }\n  function moveSticker(id:string,event:React.PointerEvent<HTMLButtonElement>) { const canvas=event.currentTarget.parentElement; if(!canvas)return; const rect=canvas.getBoundingClientRect(); const x=Math.max(2,Math.min(94,((event.clientX-rect.left)/rect.width)*100)); const y=Math.max(2,Math.min(94,((event.clientY-rect.top)/rect.height)*100)); setPlaced((current)=>current.map((item)=>item.id===id?{...item,x,y}:item)); }\n  useEffect(()=>{try{window.localStorage.setItem(stickerStorageKey,JSON.stringify(placed));}catch{/* armazenamento local indisponível */}},[stickerStorageKey,placed]);\n  function addHabit(event:FormEvent<HTMLFormElement>) { event.preventDefault(); const label=habitDraft.trim(); if(!label)return; setHabits((current)=>[...current,{id:Date.now()+"-"+label,label,done:false}]); setHabitDraft(""); }
   const events = useMemo(()=>items.flatMap((item)=>{const date=item.props?.date;return validDate(date)?[{...item,date}]:[];}),[items]);
   const selectedEvents = selectedDate?events.filter((item)=>item.date===selectedDate):[];
   const dateLabel = selectedDate?new Date(`${selectedDate}T12:00:00`).toLocaleDateString("pt-BR",{day:"numeric",month:"long"}):"Escolha uma data";
 
-  return <section className="nb-workspace" style={{"--nb-widget-accent":accentColor} as React.CSSProperties}>
-    <header className="nb-workspace-banner">
-      <div className="nb-workspace-banner-art" aria-hidden="true"><span className="nb-art-orbit nb-art-orbit-one"/><span className="nb-art-orbit nb-art-orbit-two"/><span className="nb-art-sun"/><span className="nb-art-leaf">✳</span></div>
-      <div className="nb-workspace-banner-copy">
-        <span className="nb-workspace-kicker"><Sparkles size={13}/> SEU ESPAÇO DE ESTUDO</span>
-        <h2>Um lugar para aprender com calma.</h2>
-        <p>Organize suas aulas, acompanhe suas prioridades e mantenha suas anotações por perto.</p>
-      </div>
-      <div className="nb-workspace-banner-stamp"><NotebookPen size={18}/><span>MEDNOTES</span></div>
-    </header>
-
-    {visibleStickers.length>0 && <section className="nb-sticker-shelf" aria-label="Adesivos escolhidos">
-      <div className="nb-sticker-shelf-heading"><span>SEUS DETALHES</span><small>Adesivos do seu estilo</small></div>
-      <div className="nb-sticker-shelf-items">{visibleStickers.map((sticker)=><span className="nb-decor-sticker" key={sticker.id} title={sticker.label} aria-label={sticker.label}>{sticker.emoji}</span>)}</div>
+  return <section className="nb-workspace notebook-paper" style={{"--nb-widget-accent":accentColor} as React.CSSProperties}>
+    <div className="nb-workspace-topline">
+      <span><Sparkles size={13}/> {title || "MEU CADERNO"}</span>
+      <button type="button" className="nb-sticker-drawer-toggle" onClick={()=>setStickerDrawer((v)=>!v)} aria-expanded={stickerDrawer}><Sticker size={15}/> Adesivos</button>
+    </div>
+    {stickerDrawer&&<section className="nb-sticker-drawer" aria-label="Escolher adesivos">
+      <div><strong>Adesivos do seu estilo</strong><small>Escolha até três e posicione sobre a página.</small></div>
+      <div className="nb-sticker-drawer-grid">{visibleStickers.map((sticker)=><button type="button" key={sticker.id} onClick={()=>addSticker(sticker.id)} disabled={placed.length>=3} title={"Adicionar "+sticker.label}><span>{sticker.emoji}</span><small>{sticker.label}</small></button>)}</div>
+      <button type="button" className="nb-sticker-drawer-close" onClick={()=>setStickerDrawer(false)}>Concluir</button>
     </section>}
-
     <div className="nb-workspace-grid">
       <main className="nb-workspace-main">
-        <div className="nb-workspace-section-heading"><div><span>ÁREA DE ESTUDO</span><h3>{title||"Meu caderno"}</h3></div><span className="nb-workspace-count">{items.length} {items.length===1?"página":"páginas"}</span></div>
-        {children}
+        <div className="nb-workspace-section-heading"><div><span>SEU ESPAÇO DE ESTUDO</span><h3>{title||"Meu caderno"}</h3></div><span className="nb-workspace-count">{items.length} {items.length===1?"página":"páginas"}</span></div>
+        <div className="nb-sticker-canvas">
+          {children}
+          {placed.map((item)=>{const sticker=visibleStickers.find((entry)=>entry.id===item.id);if(!sticker)return null;return <button type="button" key={item.id} className={"nb-placed-sticker"+(editStickers?" is-editing":"")} style={{left:item.x+"%",top:item.y+"%",transform:"translate(-50%,-50%) rotate("+item.rotate+"deg)"}} onPointerUp={(event)=>{if(editStickers)moveSticker(item.id,event);}} onPointerDown={(event)=>{if(editStickers)event.currentTarget.setPointerCapture(event.pointerId);}} aria-label={editStickers?"Arraste para reposicionar "+sticker.label:sticker.label} title={sticker.label}>{sticker.emoji}</button>;})}
+        </div>
+        {placed.length>0&&<div className="nb-sticker-controls"><button type="button" onClick={()=>setEditStickers((v)=>!v)}>{editStickers?<Check size={14}/>:<Move size={14}/>} {editStickers?"Concluir posição":"Editar posições"}</button>{placed.map((item)=><button type="button" key={item.id} onClick={()=>setPlaced((current)=>current.filter((s)=>s.id!==item.id))} aria-label={"Remover adesivo "+item.id}><X size={13}/></button>)}</div>}
       </main>
-      <aside className="nb-workspace-sidebar">
-        {calendarEnabled&&hasWidget("calendar")&&<section className="nb-workspace-widget nb-workspace-calendar">
-          <div className="nb-workspace-widget-heading"><span>PLANEJAMENTO</span><h3>Minha agenda</h3></div>
-          <MiniCalendar title={calendarTitle} color={calendarColor} marks={events.map((item)=>item.date)} selectedDate={selectedDate} onSelect={setSelectedDate}/>
-          <div className="nb-workspace-events"><div className="nb-workspace-events-title"><strong>{dateLabel}</strong><span>{selectedEvents.length}</span></div>
-            {selectedEvents.length?<ul>{selectedEvents.map((item)=><li key={item.id}><Link href={`/p/${item.id}`}><span className="nb-event-dot"/>{item.title||"Sem título"}</Link></li>)}</ul>:<p>{selectedDate?"Nenhuma aula ou atividade cadastrada para este dia.":"Selecione um dia para ver suas atividades."}</p>}
-          </div>
-        </section>}
-        {hasWidget("checklist")&&<PlannerChecklist subjectId={pageId}/>}
-        {hasWidget("habits")&&<section className="nb-workspace-widget nb-workspace-habits">
-          <div className="nb-workspace-widget-heading"><span>ROTINA</span><h3><Target size={17}/> Meus hábitos</h3></div>
-          <form className="nb-widget-add" onSubmit={addHabit}><input value={habitDraft} onChange={(event)=>setHabitDraft(event.target.value)} placeholder="Adicionar um hábito..." aria-label="Novo hábito"/><button type="submit" disabled={!habitDraft.trim()} aria-label="Adicionar hábito"><Plus size={16}/></button></form>
-          {habits.length?<ul>{habits.map((habit)=><li key={habit.id}><label><input type="checkbox" checked={habit.done} onChange={(event)=>setHabits((current)=>current.map((item)=>item.id===habit.id?{...item,done:event.target.checked}:item))}/><span className={habit.done?"done":""}>{habit.label}</span></label><button type="button" aria-label={"Remover hábito "+habit.label} onClick={()=>setHabits((current)=>current.filter((item)=>item.id!==habit.id))}><X size={14}/></button></li>)}</ul>:<p className="nb-widget-empty">Adicione pequenos hábitos para acompanhar sua rotina.</p>}
-        </section>}
-        {hasWidget("notes")&&<section className="nb-workspace-widget nb-workspace-quicknote"><div className="nb-workspace-widget-heading"><span>LEMBRETES</span><h3><StickyNote size={17}/> Notas rápidas</h3></div><textarea value={quickNote} onChange={(event)=>setQuickNote(event.target.value)} placeholder="Anote uma ideia, lembrete ou algo para revisar..." aria-label="Notas rápidas do caderno"/><small>Salvo automaticamente neste dispositivo.</small></section>}
-        {hasWidget("quote")&&<div className="nb-workspace-quote"><Sparkles size={16}/><p>Um passo de cada vez também é progresso.</p><span>LEMBRETE DO DIA</span></div>}
-        <div className="nb-workspace-note"><CalendarDays size={16}/><p>Seu espaço, seu ritmo. Os widgets podem ser personalizados a qualquer momento.</p></div>
-      </aside>
     </div>
   </section>;
 }
