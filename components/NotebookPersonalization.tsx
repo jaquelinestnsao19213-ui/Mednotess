@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Palette, SunMoon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CalendarDays, Palette, SunMoon } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useParams } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 import { ART, coverSvg } from "./notebook-covers";
+import { CoverArt, MiniCalendar, defaultStyle } from "./NotebookCover";
 
 type Settings = {
   coverStyle?: string;
@@ -22,21 +26,30 @@ const covers = [
 const colors = ["#526d62", "#7b8fa8", "#a87562", "#a18a55", "#776b91", "#bd7180"];
 export default function NotebookPersonalization({ value, onChange }: { value: Settings; onChange: (next: Settings) => void }) {
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const calendar = value.calendar ?? {};
   useEffect(() => {
     document.documentElement.dataset.notebookTheme = value.theme === "midnight" ? "midnight" : "light";
     return () => { delete document.documentElement.dataset.notebookTheme; };
   }, [value.theme]);
-  const days = useMemo(() => {
-    const first = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
-    const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    return [...Array(first).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
-  }, [month]);
-  const cover = covers.find((c) => c.id === value.coverStyle) ?? covers[0];
-  const art = ART.find((a) => a.id === value.coverStyle);
+  const { id } = useParams<{ id: string }>();
+  // Capa e calendário ao lado do título: só nos cadernos (páginas principais).
+  const [head, setHead] = useState<{ el: Element; name: string; marks: string[] } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data: page } = await supabase.from("pages").select("title,type,parent_id").eq("id", id).maybeSingle();
+      if (!page || page.parent_id || (page.type !== "notebook" && page.type !== "page")) return;
+      const { data: kids } = await supabase.from("pages").select("props").eq("parent_id", id);
+      const el = document.querySelector(".titlebar");
+      if (alive && el) setHead({ el, name: page.title, marks: (kids ?? []).map((k) => k.props?.date).filter(Boolean) as string[] });
+    })();
+    return () => { alive = false; };
+  }, [id]);
+  const style = value.coverStyle ?? (head ? defaultStyle(id) : "paper");
+  const cover = covers.find((c) => c.id === style) ?? covers[0];
+  const art = ART.find((a) => a.id === style);
   const variant = value.coverVariant ?? 0;
-  const title = value.coverTitle ?? "Meu caderno";
+  const title = value.coverTitle ?? head?.name ?? "Meu caderno";
   const year = value.coverYear ?? String(new Date().getFullYear());
   return <section className="nb-custom">
     <div className="nb-custom-head">
@@ -63,17 +76,16 @@ export default function NotebookPersonalization({ value, onChange }: { value: Se
         <button type="button" aria-pressed={value.theme === "midnight"} onClick={() => onChange({ ...value, theme: "midnight" })}>Midnight editorial</button>
       </div>
       <div className="nb-custom-label"><CalendarDays size={15}/> Calendário dentro do caderno</div>
-      <label className="nb-calendar-toggle"><input type="checkbox" checked={calendar.enabled ?? false} onChange={(e) => onChange({ ...value, calendar: { ...calendar, enabled: e.target.checked } })}/> Mostrar calendário mensal</label>
-      {calendar.enabled && <div className="nb-calendar-config">
+      <label className="nb-calendar-toggle"><input type="checkbox" checked={calendar.enabled ?? !!head} onChange={(e) => onChange({ ...value, calendar: { ...calendar, enabled: e.target.checked } })}/> Mostrar calendário mensal</label>
+      {(calendar.enabled ?? !!head) && <div className="nb-calendar-config">
         <label>Nome do calendário<input value={calendar.title ?? "Meu calendário"} onChange={(e) => onChange({ ...value, calendar: { ...calendar, title: e.target.value } })}/></label>
         <div className="nb-calendar-colors">{colors.map((c) => <button type="button" key={c} aria-label={`Cor ${c}`} aria-pressed={(calendar.color ?? colors[0]) === c} style={{ background: c }} onClick={() => onChange({ ...value, calendar: { ...calendar, color: c } })}/>)}</div>
-        <div className="nb-calendar" style={{ "--nb-cal": calendar.color ?? colors[0] } as React.CSSProperties}>
-          <header><strong>{calendar.title || "Meu calendário"}</strong><span><button type="button" aria-label="Mês anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={16}/></button><b>{month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</b><button type="button" aria-label="Próximo mês" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={16}/></button></span></header>
-          <div className="nb-calendar-grid">{["D","S","T","Q","Q","S","S"].map((d,i)=><b key={i}>{d}</b>)}{days.map((d,i)=><span key={i} className={d === new Date().getDate() && month.getMonth() === new Date().getMonth() && month.getFullYear() === new Date().getFullYear() ? "today" : ""}>{d ?? ""}</span>)}</div>
-        </div>
       </div>}
     </div>}
-    {art
+    {head ? <>
+      {createPortal(<div className="nbc-side cover-side"><CoverArt id={id} visual={value} name={head.name} /></div>, head.el)}
+      {(calendar.enabled ?? true) && createPortal(<div className="nbc-side cal-side"><MiniCalendar title={calendar.title || "Meu calendário"} color={calendar.color ?? colors[0]} marks={head.marks} /></div>, head.el)}
+    </> : art
       ? <div role="img" aria-label={`Capa ${art.label}: ${title} ${year}`} style={{ width: "min(220px, 70%)", margin: "12px auto" }} dangerouslySetInnerHTML={{ __html: coverSvg(art.id, variant, title, year, "preview") }}/>
       : <div className={`nb-cover-preview ${value.theme === "midnight" ? "midnight" : ""}`} style={{ background: cover.css }}><span>MEDNOTES · CADERNO</span><strong>{cover.label}</strong></div>}
   </section>;

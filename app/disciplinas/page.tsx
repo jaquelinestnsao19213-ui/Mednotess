@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { CoverArt, type CoverVisual } from "@/components/NotebookCover";
 import type { Subject } from "@/lib/types";
 import { COLORS, ColorPicker, ICONS, IconPicker } from "@/components/SubjectBits";
 
 export default function Subjects() {
   const router = useRouter();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
+  const [books, setBooks] = useState<Record<string, { cover_url: string | null; props: { visual?: CoverVisual } | null }>>({});
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,7 +27,13 @@ export default function Subjects() {
       .order("created_at")
       .then(({ data, error }) => {
         if (error) setError("Não foi possível carregar as disciplinas. Confira se rodou o schema4.sql no Supabase.");
-        else setSubjects((data ?? []) as Subject[]);
+        else {
+          const list = (data ?? []) as Subject[];
+          setSubjects(list);
+          const ids = list.map((s) => s.notebook_page_id).filter(Boolean) as string[];
+          if (ids.length) supabase.from("pages").select("id,cover_url,props").in("id", ids)
+            .then(({ data }) => setBooks(Object.fromEntries((data ?? []).map((p) => [p.id, p]))));
+        }
       });
   }, []);
 
@@ -87,13 +95,16 @@ export default function Subjects() {
       {subjects?.length === 0 && !creating && (
         <p className="empty">Nenhuma disciplina ainda. Cada uma ganha o seu caderno digital e os seus assuntos.</p>
       )}
-      <div className="cards">
-        {subjects?.map((s) => (
-          <Link key={s.id} href={`/disciplinas/${s.id}`} className="dcard link" style={{ ["--c" as string]: s.color }}>
-            <span className="dicon" aria-hidden>{s.icon || "📘"}</span>
-            <strong>{s.name}</strong>
-          </Link>
-        ))}
+      <div className="nbc-shelf">
+        {subjects?.map((s) => {
+          const book = books[s.notebook_page_id ?? ""];
+          return (
+            <Link key={s.id} href={`/disciplinas/${s.id}`} className="nbc-book">
+              <CoverArt id={s.notebook_page_id ?? s.id} visual={book?.props?.visual} name={s.name} photo={book?.cover_url} />
+              <strong>{s.name}</strong>
+            </Link>
+          );
+        })}
       </div>
     </>
   );

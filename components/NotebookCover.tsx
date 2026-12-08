@@ -1,0 +1,44 @@
+"use client";
+
+import { useState } from "react";
+import { ART, coverSvg } from "./notebook-covers";
+import "./notebook-cover.css";
+
+export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string };
+
+const SIMPLE: Record<string, string> = { paper: "#e9e1d3,#c9bba6", olive: "#d7ddce,#879681", ink: "#263849,#536879", clay: "#e6c9b8,#b87962", midnight: "#172433,#34485d" };
+
+// Sem capa escolhida: cada caderno ganha sempre a mesma capa ilustrada.
+export const defaultStyle = (id: string) => ART[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % ART.length].id;
+
+export function CoverArt({ id, visual, name, photo }: { id: string; visual?: CoverVisual; name: string; photo?: string | null }) {
+  const style = visual?.coverStyle;
+  if (!style && photo) return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} style={{ backgroundImage: `url("${photo}")` }} />;
+  if (style && SIMPLE[style]) return <div className="nbc-art" style={{ background: `linear-gradient(135deg,${SIMPLE[style]})` }} />;
+  const svg = coverSvg(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), `n${id}`);
+  return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+export function MiniCalendar({ title, color, marks }: { title: string; color: string; marks: string[] }) {
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const y = month.getFullYear(), m = month.getMonth();
+  const days = [...Array(month.getDay()).fill(null), ...Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => i + 1)];
+  const iso = (d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const today = new Date().toDateString();
+  return (
+    <div className="nbc-cal" style={{ "--nb-cal": color } as React.CSSProperties}>
+      <strong>{title}</strong>
+      <header>
+        <button type="button" aria-label="Mês anterior" onClick={() => setMonth(new Date(y, m - 1, 1))}>‹</button>
+        <b>{month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</b>
+        <button type="button" aria-label="Próximo mês" onClick={() => setMonth(new Date(y, m + 1, 1))}>›</button>
+      </header>
+      <div className="nbc-grid">
+        {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => <b key={i}>{d}</b>)}
+        {days.map((d, i) => (
+          <span key={`${m}-${i}`} className={d ? `${new Date(y, m, d).toDateString() === today ? "today" : ""} ${marks.includes(iso(d)) ? "mark" : ""}` : ""}>{d}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
