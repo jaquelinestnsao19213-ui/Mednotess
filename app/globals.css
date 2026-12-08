@@ -1152,3 +1152,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .img-box.sticker-frame-polaroid { display: inline-block; padding: 9px 9px 30px; background: #fff; box-shadow: 0 3px 12px rgba(31,41,55,.14); }
 .img-box.sticker-frame-polaroid img { display: block; }
 .img-box.sticker-frame-white .img-handle, .img-box.sticker-frame-polaroid .img-handle { right: -7px; bottom: -7px; }
+
+
+/* Stickers textuais editáveis, inseridos no fluxo do documento. */
+.sticker-label { display: table; max-width: 100%; margin: 12px 0; padding: 7px 13px; font-weight: 650; line-height: 1.35; }
+.sticker-label[data-sticker-variant="label"] { border-radius: 7px 7px 7px 2px; }
+.sticker-label[data-sticker-variant="pill"] { border-radius: 999px; padding: 6px 14px; font-size: .88em; }
+.sticker-label[data-sticker-variant="washi"] { border-radius: 2px; padding: 5px 16px; transform: rotate(-1deg); font-weight: 600; }
+.sticker-label[data-sticker-color="rose"] { background: rgba(242,185,200,.58); color: #68404c; }
+.sticker-label[data-sticker-color="lilac"] { background: rgba(213,196,239,.62); color: #55446d; }
+.sticker-label[data-sticker-color="sage"] { background: rgba(197,216,194,.68); color: #405b43; }
+.sticker-label[data-sticker-color="butter"] { background: rgba(241,225,169,.72); color: #66572d; }
