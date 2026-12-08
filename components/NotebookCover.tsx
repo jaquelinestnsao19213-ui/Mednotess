@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ART, coverSvg } from "./notebook-covers";
 import "./notebook-cover.css";
 
@@ -48,12 +48,9 @@ export function PlannerChecklist({ subjectId }: { subjectId: string }) {
   const [items, setItems] = useState<{ id: string; text: string; done: boolean }[]>([]);
   const [draft, setDraft] = useState("");
   const storageKey = `mednotes:planner-checklist:${subjectId}`;
-  useState(() => {
-    if (typeof window !== "undefined") {
-      try { setItems(JSON.parse(window.localStorage.getItem(storageKey) || "[]")); } catch { setItems([]); }
-    }
-    return null;
-  });
+  useEffect(() => {
+    try { setItems(JSON.parse(window.localStorage.getItem(storageKey) || "[]")); } catch { setItems([]); }
+  }, [storageKey]);
   const save = (next: typeof items) => {
     setItems(next);
     try { window.localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* armazenamento local indisponível */ }
