@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import HomeChat from "@/components/HomeChat";
 import { supabase } from "@/lib/supabase";
-import type { PageRow, StudyTask, Subject } from "@/lib/types";
+import type { PageRow, StudyExam, StudyTask, Subject } from "@/lib/types";
 
 function dateKey(date: Date) {
   const year = date.getFullYear();
@@ -12,6 +12,10 @@ function dateKey(date: Date) {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+function monthStart(date: Date) { return new Date(date.getFullYear(), date.getMonth(), 1); }
+
+function monthEnd(date: Date) { return new Date(date.getFullYear(), date.getMonth() + 1, 0); }
 
 function mondayOf(date: Date) {
   const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -25,6 +29,10 @@ export default function Dashboard() {
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [dueCount, setDueCount] = useState<number | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() => monthStart(new Date()));
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => dateKey(new Date()));
+  const [monthTasks, setMonthTasks] = useState<StudyTask[]>([]);
+  const [exams, setExams] = useState<StudyExam[]>([]);
 
   useEffect(() => {
     const weekStart = mondayOf(new Date());
@@ -69,12 +77,41 @@ export default function Dashboard() {
     })();
   }, []);
 
+  useEffect(() => {
+    const start = monthStart(calendarMonth);
+    const end = monthEnd(calendarMonth);
+    const startKey = dateKey(start);
+    const endKey = dateKey(end);
+    let active = true;
+    void Promise.all([
+      supabase.from("study_tasks").select("*").gte("scheduled_date", startKey).lte("scheduled_date", endKey).order("time_label"),
+      supabase.from("study_exams").select("*").gte("exam_date", startKey).lte("exam_date", endKey).order("exam_date"),
+    ]).then(([taskResult, examResult]) => {
+      if (!active) return;
+      setMonthTasks(taskResult.error ? [] : (taskResult.data ?? []) as StudyTask[]);
+      setExams(examResult.error ? [] : (examResult.data ?? []) as StudyExam[]);
+    });
+    return () => { active = false; };
+  }, [calendarMonth]);
+
   const today = dateKey(new Date());
   const todaysTasks = tasks
     .filter((task) => task.scheduled_date === today)
     .sort((a, b) => a.time_label.localeCompare(b.time_label));
-  const done = tasks.filter((task) => task.completed).length;
-  const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const weekStart = mondayOf(new Date());
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  const weekTasks = tasks.filter((task) => task.scheduled_date >= dateKey(weekStart) && task.scheduled_date <= dateKey(weekEnd));
+  const done = weekTasks.filter((task) => task.completed).length;
+  const progress = weekTasks.length ? Math.round((done / weekTasks.length) * 100) : 0;
+  const calendarOffset = (monthStart(calendarMonth).getDay() + 6) % 7;
+  const calendarCells = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1 - calendarOffset + index);
+    return dateKey(date);
+  });
+  const selectedDayTasks = monthTasks.filter((task) => task.scheduled_date === selectedCalendarDate).sort((a, b) => a.time_label.localeCompare(b.time_label));
+  const selectedDayExams = exams.filter((exam) => exam.exam_date === selectedCalendarDate);
+  const upcomingExams = exams.filter((exam) => exam.exam_date >= today).slice(0, 4);
   const subjectNames = new Map((subjects ?? []).map((subject) => [subject.id, subject.name]));
 
   return (
@@ -97,6 +134,33 @@ export default function Dashboard() {
 
       <HomeChat />
       {error && <p className="notice">{error}</p>}
+
+      <section className="calendar-overview" aria-label="Calendário acadêmico">
+        <div className="calendar-main-panel">
+          <div className="calendar-panel-heading">
+            <div><span className="eyebrow">VISÃO GERAL</span><h2>Seu calendário</h2><p>Um olhar sobre tarefas e avaliações do mês.</p></div>
+            <div className="calendar-month-controls"><button type="button" aria-label="Mês anterior" onClick={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(calendarMonth)}</strong><button type="button" aria-label="Próximo mês" onClick={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button><button type="button" className="calendar-today-button" onClick={() => { setCalendarMonth(monthStart(new Date())); setSelectedCalendarDate(today); }}>Hoje</button></div>
+          </div>
+          <div className="calendar-grid" role="grid" aria-label="Dias do mês">
+            {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((day) => <span className="calendar-weekday" key={day}>{day}</span>)}
+            {calendarCells.map((day) => {
+              const dayDate = new Date(`${day}T12:00:00`);
+              const inMonth = dayDate.getMonth() === calendarMonth.getMonth();
+              const dayTasks = monthTasks.filter((task) => task.scheduled_date === day);
+              const dayExams = exams.filter((exam) => exam.exam_date === day);
+              const isToday = day === today;
+              return <button type="button" role="gridcell" key={day} aria-pressed={selectedCalendarDate === day} aria-label={`${dayDate.getDate()} de ${new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(dayDate)}${dayTasks.length ? `, ${dayTasks.length} atividades` : ""}${dayExams.length ? `, ${dayExams.length} avaliações` : ""}`} className={`calendar-day${inMonth ? "" : " outside"}${isToday ? " today" : ""}${selectedCalendarDate === day ? " selected" : ""}`} onClick={() => { setSelectedCalendarDate(day); if (!inMonth) setCalendarMonth(monthStart(dayDate)); }}><span>{dayDate.getDate()}</span><i className="calendar-markers" aria-hidden="true">{dayTasks.length > 0 && <b className="task-marker" />}{dayExams.length > 0 && <b className="exam-marker" />}</i></button>;
+            })}
+          </div>
+          <div className="calendar-legend"><span><i className="task-marker" /> Atividades</span><span><i className="exam-marker" /> Avaliações</span></div>
+        </div>
+        <aside className="calendar-side-panel">
+          <div className="calendar-selected-heading"><span className="eyebrow">DIA SELECIONADO</span><h3>{new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedCalendarDate}T12:00:00`))}</h3></div>
+          {selectedDayTasks.length || selectedDayExams.length ? <ul className="calendar-event-list">{selectedDayExams.map((exam) => <li key={exam.id} className="calendar-event exam-event"><span className="event-kind">AVALIAÇÃO</span><strong>{exam.title}</strong><small>{exam.kind}</small></li>)}{selectedDayTasks.slice(0, 4).map((task) => <li key={task.id} className="calendar-event"><span className="event-kind">ATIVIDADE · {task.time_label}</span><strong>{task.title}</strong><small>{subjectNames.get(task.subject_id ?? "") ?? "Estudo"}</small></li>)}</ul> : <p className="calendar-no-events">Nenhum compromisso registrado neste dia.</p>}
+          <Link href="/planejamento" className="calendar-open-planner">Abrir planejamento <span aria-hidden="true">→</span></Link>
+          <div className="calendar-upcoming"><span className="eyebrow">PRÓXIMAS AVALIAÇÕES</span>{upcomingExams.length ? upcomingExams.map((exam) => <div className="upcoming-exam" key={exam.id}><span>{new Date(`${exam.exam_date}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</span><strong>{exam.title}</strong></div>) : <p>Nenhuma avaliação cadastrada neste mês.</p>}</div>
+        </aside>
+      </section>
 
       <section className="workspace-section" aria-labelledby="workspace-title">
         <div className="section-heading">
@@ -222,7 +286,7 @@ export default function Dashboard() {
           <h2>Um passo de cada vez.</h2>
           <div className="progress-number">
             <strong>{done}</strong>
-            <span>de {tasks.length} atividades concluídas</span>
+            <span>de {weekTasks.length} atividades concluídas</span>
           </div>
           <div
             className="progress-track"
@@ -235,7 +299,7 @@ export default function Dashboard() {
             <span style={{ width: `${progress}%` }} />
           </div>
           <p>
-            {tasks.length
+            {weekTasks.length
               ? `${progress}% da sua semana de estudos concluída`
               : "Seu progresso aparece aqui quando planejar atividades."}
           </p>
