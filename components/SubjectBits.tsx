@@ -1,7 +1,7 @@
 "use client";
 
-export const COLORS = ["#0f766e", "#2563eb", "#7c3aed", "#db2777", "#ea580c", "#16a34a", "#475569", "#b45309"];
-export const ICONS = ["📚", "🩺", "💊", "🧬", "🧠", "❤️", "🔬", "📝"];
+export const COLORS = ["#526d62", "#7b8fa8", "#a87562", "#a18a55", "#776b91", "#bd7180", "#0f766e", "#2563eb", "#7c3aed", "#db2777", "#ea580c", "#475569", "#334155", "#8b7355"];
+export const ICONS = ["📚", "🩺", "💊", "🧬", "🧠", "❤️", "🔬", "📝", "🫀", "🦴", "🧫", "🩻", "🧪", "🧑‍⚕️", "📖", "✦"];
 
 export function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (

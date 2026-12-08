@@ -3,6 +3,7 @@ import AuthGate from "@/components/AuthGate";
 import { PageLayoutApply } from "@/components/editor/PageLayout";
 import "./globals.css";
 import "./dashboard.css";
+import "./rotina/rotina.css";
 import "./resource-library.css";
 import "./home-chat.css";
 import "./media.css";
@@ -10,6 +11,7 @@ import "./attach-picker.css";
 import "./tables.css";
 import "./topics.css";
 import "./notebook-ux.css";
+import "./notebook-personalization.css";
 import "./pdf-select.css";
 import "./page-layout.css";
 

@@ -10,6 +10,7 @@ import { uploadFile } from "@/lib/upload";
 import { LESSON_TEMPLATE, toDoc } from "@/lib/doc";
 import type { PageRow } from "@/lib/types";
 import PageAssistant from "@/components/PageAssistant";
+import NotebookPersonalization from "@/components/NotebookPersonalization";
 import SubpagesTable from "@/components/SubpagesTable";
 import PageMovePicker from "@/components/PageMovePicker";
 import SharePanel from "@/components/SharePanel";
@@ -399,6 +400,10 @@ function PageView({ id }: { id: string }) {
   />
 </div>
       <p className="muted small">{status === "saving" ? "Salvando…" : "Salvo"}</p>
+      <NotebookPersonalization
+        value={(page.props?.visual as { coverStyle?: string; theme?: "light" | "midnight"; calendar?: { enabled?: boolean; color?: string; title?: string } } | undefined) ?? {}}
+        onChange={(visual) => update({ props: { ...page.props, visual } })}
+      />
       <SharePanel
         pageId={page.id}
         pageTitle={page.title}
