@@ -42,13 +42,13 @@ export default function NotebookPersonalization({ value, onChange }: { value: Se
     return () => { delete document.documentElement.dataset.notebookTheme; };
   }, [value.theme]);
   const { id } = useParams<{ id: string }>();
-  // Capa e calendário ao lado do título: só nos cadernos (páginas principais).
+  // Capa e calendário ao lado do título em cadernos e páginas internas.
   const [head, setHead] = useState<{ el: Element; name: string; marks: string[] } | null>(null);
   useEffect(() => {
     let alive = true;
     (async () => {
       const { data: page } = await supabase.from("pages").select("title,type,parent_id").eq("id", id).maybeSingle();
-      if (!page || page.parent_id || (page.type !== "notebook" && page.type !== "page")) return;
+      if (!page || (page.type !== "notebook" && page.type !== "page")) return;
       const { data: kids } = await supabase.from("pages").select("props").eq("parent_id", id);
       const el = document.querySelector(".titlebar");
       if (alive && el) setHead({ el, name: page.title, marks: (kids ?? []).map((k) => k.props?.date).filter(Boolean) as string[] });
