@@ -36,7 +36,7 @@ export default function NotebookWorkspace({
   const hasWidget = (id:string) => widgets.includes(id);
   const visibleStickers = useMemo(() => {
     const catalog = stickerCatalog[stickerPack] ?? stickerCatalog.wellness;
-    return stickers.map((id) => catalog.find((item) => item.id === id)).filter(Boolean) as {emoji:string;label:string}[];
+    return stickers.map((id) => catalog.find((item) => item.id === id)).filter((item): item is {id:string;emoji:string;label:string} => Boolean(item));
   }, [stickers,stickerPack]);
 
   useEffect(() => {
