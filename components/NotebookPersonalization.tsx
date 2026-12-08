@@ -14,6 +14,8 @@ type Settings = {
   coverTitle?: string;
   coverYear?: string;
   theme?: "light" | "midnight";
+  widgets?: string[];
+  widgetColor?: string;
   calendar?: { enabled?: boolean; color?: string; title?: string };
 };
 const covers = [
@@ -24,21 +26,29 @@ const covers = [
   { id: "midnight", label: "Midnight", css: "linear-gradient(135deg,#172433,#34485d)" },
 ];
 const colors = ["#526d62", "#7b8fa8", "#a87562", "#a18a55", "#776b91", "#bd7180"];
+const widgetOptions = [
+  { id: "calendar", label: "Calendário", detail: "Visualize aulas e datas importantes." },
+  { id: "checklist", label: "Foco da semana", detail: "Checklist de prioridades." },
+  { id: "habits", label: "Meus hábitos", detail: "Acompanhe pequenas rotinas." },
+  { id: "notes", label: "Notas rápidas", detail: "Um bloco livre para lembretes." },
+  { id: "quote", label: "Frase inspiradora", detail: "Um detalhe decorativo no seu caderno." },
+];
 export default function NotebookPersonalization({ value, onChange }: { value: Settings; onChange: (next: Settings) => void }) {
   const [open, setOpen] = useState(false);
   const calendar = value.calendar ?? {};
+  const selectedWidgets = value.widgets ?? (calendar.enabled === false ? ["checklist"] : ["calendar", "checklist"]);
   useEffect(() => {
     document.documentElement.dataset.notebookTheme = value.theme === "midnight" ? "midnight" : "light";
     return () => { delete document.documentElement.dataset.notebookTheme; };
   }, [value.theme]);
   const { id } = useParams<{ id: string }>();
-  // Capa e calendário ao lado do título: só nos cadernos (páginas principais).
+  // Capa e calendário ao lado do título em cadernos e páginas internas.
   const [head, setHead] = useState<{ el: Element; name: string; marks: string[] } | null>(null);
   useEffect(() => {
     let alive = true;
     (async () => {
       const { data: page } = await supabase.from("pages").select("title,type,parent_id").eq("id", id).maybeSingle();
-      if (!page || page.parent_id || (page.type !== "notebook" && page.type !== "page")) return;
+      if (!page || (page.type !== "notebook" && page.type !== "page")) return;
       const { data: kids } = await supabase.from("pages").select("props").eq("parent_id", id);
       const el = document.querySelector(".titlebar");
       if (alive && el) setHead({ el, name: page.title, marks: (kids ?? []).map((k) => k.props?.date).filter(Boolean) as string[] });
@@ -75,16 +85,29 @@ export default function NotebookPersonalization({ value, onChange }: { value: Se
         <button type="button" aria-pressed={(value.theme ?? "light") === "light"} onClick={() => onChange({ ...value, theme: "light" })}>Claro</button>
         <button type="button" aria-pressed={value.theme === "midnight"} onClick={() => onChange({ ...value, theme: "midnight" })}>Midnight editorial</button>
       </div>
-      <div className="nb-custom-label"><CalendarDays size={15}/> Calendário dentro do caderno</div>
-      <label className="nb-calendar-toggle"><input type="checkbox" checked={calendar.enabled ?? !!head} onChange={(e) => onChange({ ...value, calendar: { ...calendar, enabled: e.target.checked } })}/> Mostrar calendário mensal</label>
-      {(calendar.enabled ?? !!head) && <div className="nb-calendar-config">
+      <div className="nb-custom-label"><CalendarDays size={15}/> Widgets do caderno</div>
+      <p className="nb-widget-settings-hint">Escolha o que deseja deixar visível na lateral. Você pode mudar quando quiser.</p>
+      <div className="nb-widget-choices">
+        {widgetOptions.map((widget) => <label key={widget.id} className="nb-widget-choice">
+          <input type="checkbox" checked={selectedWidgets.includes(widget.id)} onChange={(event) => {
+            const next = event.target.checked ? [...selectedWidgets, widget.id] : selectedWidgets.filter((item) => item !== widget.id);
+            onChange({ ...value, widgets: next, calendar: widget.id === "calendar" ? { ...calendar, enabled: event.target.checked } : calendar });
+          }}/>
+          <span><strong>{widget.label}</strong><small>{widget.detail}</small></span>
+        </label>)}
+      </div>
+      <div className="nb-custom-label"><Palette size={15}/> Cor dos widgets</div>
+      <div className="nb-calendar-colors">{colors.map((color) => <button type="button" key={color} aria-label={"Cor " + color} aria-pressed={(value.widgetColor ?? colors[0]) === color} style={{ background: color }} onClick={() => onChange({ ...value, widgetColor: color })}/>)}</div>
+      <div className="nb-custom-label"><CalendarDays size={15}/> Aparência do calendário</div>
+      <label className="nb-calendar-toggle"><input type="checkbox" checked={calendar.enabled ?? true} onChange={(e) => onChange({ ...value, calendar: { ...calendar, enabled: e.target.checked }, widgets: e.target.checked ? [...new Set([...selectedWidgets, "calendar"])] : selectedWidgets.filter((item) => item !== "calendar") })}/> Mostrar calendário mensal</label>
+      {(calendar.enabled ?? true) && <div className="nb-calendar-config">
         <label>Nome do calendário<input value={calendar.title ?? "Meu calendário"} onChange={(e) => onChange({ ...value, calendar: { ...calendar, title: e.target.value } })}/></label>
         <div className="nb-calendar-colors">{colors.map((c) => <button type="button" key={c} aria-label={`Cor ${c}`} aria-pressed={(calendar.color ?? colors[0]) === c} style={{ background: c }} onClick={() => onChange({ ...value, calendar: { ...calendar, color: c } })}/>)}</div>
       </div>}
     </div>}
     {head ? <>
       {createPortal(<div className="nbc-side cover-side"><CoverArt id={id} visual={value} name={head.name} /></div>, head.el)}
-      {(calendar.enabled ?? true) && createPortal(<div className="nbc-side cal-side"><MiniCalendar title={calendar.title || "Meu calendário"} color={calendar.color ?? colors[0]} marks={head.marks} /></div>, head.el)}
+      {(calendar.enabled ?? true) && selectedWidgets.includes("calendar") && createPortal(<div className="nbc-side cal-side"><MiniCalendar title={calendar.title || "Meu calendário"} color={calendar.color ?? colors[0]} marks={head.marks} /></div>, head.el)}
     </> : art
       ? <div role="img" aria-label={`Capa ${art.label}: ${title} ${year}`} style={{ width: "min(220px, 70%)", margin: "12px auto" }} dangerouslySetInnerHTML={{ __html: coverSvg(art.id, variant, title, year, "preview") }}/>
       : <div className={`nb-cover-preview ${value.theme === "midnight" ? "midnight" : ""}`} style={{ background: cover.css }}><span>MEDNOTES · CADERNO</span><strong>{cover.label}</strong></div>}
