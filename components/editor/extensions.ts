@@ -302,6 +302,49 @@ export const WebEmbed = Node.create({
   },
 });
 
+ 
+// Marca estrutural pastel na margem: atributo persistido no próprio nó Tiptap.
+export const MarginMarker = Extension.create({
+  name: "marginMarker",
+  addGlobalAttributes() {
+    return [{
+      types: ["paragraph", "heading", "listItem"],
+      attributes: {
+        marginMarker: {
+          default: null,
+          parseHTML: (el: HTMLElement) => el.getAttribute("data-margin-marker") || null,
+          renderHTML: (attrs: Record<string, unknown>) =>
+            attrs.marginMarker ? { "data-margin-marker": String(attrs.marginMarker) } : {},
+        },
+      },
+    }];
+  },
+});
+
+// Layout real de duas colunas. Cada coluna mantém seu próprio conteúdo editável no fluxo ProseMirror.
+export const StudyColumns = Node.create({
+  name: "studyColumns",
+  group: "block",
+  content: "studyColumn studyColumn",
+  defining: true,
+  isolating: true,
+  parseHTML() { return [{ tag: "section[data-study-columns]" }]; },
+  renderHTML({ HTMLAttributes }) {
+    return ["section", mergeAttributes(HTMLAttributes, { "data-study-columns": "", class: "study-columns" }), 0];
+  },
+});
+
+export const StudyColumn = Node.create({
+  name: "studyColumn",
+  content: "block+",
+  defining: true,
+  isolating: true,
+  parseHTML() { return [{ tag: "div[data-study-column]" }]; },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-study-column": "", class: "study-column" }), 0];
+  },
+});
+
 // Garante sempre uma linha livre no fim da página, para continuar escrevendo depois de tabelas, imagens etc.
 export const TrailingNode = Extension.create({
   name: "trailingNode",
