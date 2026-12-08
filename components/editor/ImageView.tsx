@@ -425,9 +425,9 @@ export default function ImageView({ node, updateAttributes, selected, editor, ge
       data-wrap={wrap ?? undefined}
       style={{ textAlign: span || wrap ? undefined : ((node.attrs.align as Align | null) ?? undefined) }}
     >
-      <div ref={box} className={`img-box sticker-frame-${stickerFrame}`} style={{ width: !span && !wrap && node.attrs.width ? `${node.attrs.width}px` : undefined, transform: rotation ? `rotate(${rotation}deg)` : undefined }}>
+      <div ref={box} className={`img-box sticker-frame-${stickerFrame}`} style={{ width: !span && !wrap && node.attrs.width ? `${node.attrs.width}px` : undefined }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={img} src={src} alt={node.attrs.alt ?? ""} draggable={false} onPointerDown={startDrag} onDoubleClick={() => setModal("zoom")} />
+        <img ref={img} src={src} alt={node.attrs.alt ?? ""} draggable={false} style={{ transform: rotation ? `rotate(${rotation}deg)` : undefined }} onPointerDown={startDrag} onDoubleClick={() => setModal("zoom")} />
         {strokes.length > 0 && <StrokeCanvas items={strokes} />}
         <span className="img-handle" onPointerDown={startResize} aria-label="Redimensionar imagem" />
         {selected && (
