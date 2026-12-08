@@ -427,7 +427,7 @@ function PageView({ id }: { id: string }) {
         </div>
       )}
 
-      {isLesson ? <>{editor}{table}</> : !page.parent_id && (page.type === "notebook" || page.type === "page") ? <NotebookWorkspace pageId={page.id} title={page.title} items={children} calendarEnabled={(page.props?.visual as { calendar?: { enabled?: boolean } } | undefined)?.calendar?.enabled ?? true} calendarColor={(page.props?.visual as { calendar?: { color?: string } } | undefined)?.calendar?.color ?? "#8b9b82"} calendarTitle={(page.props?.visual as { calendar?: { title?: string } } | undefined)?.calendar?.title ?? "Calendário"}>{table}{editor}</NotebookWorkspace> : <>{table}{editor}</>}
+      {isLesson ? <>{editor}{table}</> : (page.type === "notebook" || page.type === "page") ? <NotebookWorkspace pageId={page.id} title={page.title} items={children} calendarEnabled={(page.props?.visual as { calendar?: { enabled?: boolean } } | undefined)?.calendar?.enabled ?? true} calendarColor={(page.props?.visual as { calendar?: { color?: string } } | undefined)?.calendar?.color ?? "#8b9b82"} calendarTitle={(page.props?.visual as { calendar?: { title?: string } } | undefined)?.calendar?.title ?? "Calendário"} widgets={(page.props?.visual as { widgets?: string[] } | undefined)?.widgets ?? ["calendar", "checklist"]} accentColor={(page.props?.visual as { widgetColor?: string } | undefined)?.widgetColor ?? "#526d62"}>{table}{editor}</NotebookWorkspace> : <>{table}{editor}</>}
       <PageAssistant pageId={id} title={page.title} content={toDoc(page.content)} onInsert={insertAssistantText} />
       <div className="page-footer-actions">
         <button className="secondary" onClick={() => setMovingSelf(true)}>Mover esta página…</button>
