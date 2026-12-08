@@ -201,3 +201,99 @@
  .nb-sticker-canvas .subpages .row button{flex:1 1 auto;padding:8px 9px;font-size:.75rem}
  .nb-placed-sticker{width:43px;height:43px;font-size:1.5rem}
 }
+
+
+/* ---------- Editor de anotações: Daily Routine Club-inspired ---------- */
+.notebook-paper .nb-sticker-canvas .editor{
+  position:relative;
+  margin:0;
+  padding:clamp(12px,2vw,20px);
+  border:1px solid #e9e2d9;
+  border-radius:18px;
+  background:rgba(255,254,250,.82);
+  box-shadow:0 7px 22px rgba(70,60,48,.045),0 1px 2px rgba(70,60,48,.035);
+}
+.notebook-paper .nb-sticker-canvas .editor-page{
+  position:relative;
+  min-height:58vh;
+  padding:clamp(22px,4vw,48px) clamp(18px,5vw,64px) 150px;
+  border:1px solid #eee8df;
+  border-radius:13px;
+  background-color:#fffefa;
+  box-shadow:0 3px 12px rgba(67,58,48,.045);
+  transition:background-color .18s ease,border-color .18s ease;
+}
+.notebook-paper .nb-sticker-canvas .editor-page--ivory{background-color:#fbf6ec}
+.notebook-paper .nb-sticker-canvas .editor-page--grid,
+.notebook-paper .nb-sticker-canvas .editor-page--dots,
+.notebook-paper .nb-sticker-canvas .editor-page--lined{border-color:#e9e3d8}
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap{
+  min-height:52vh;
+  padding:0 0 40px;
+  color:#514a45;
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:1.08rem;
+  line-height:1.82;
+}
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap h1,
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap h2,
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap h3{color:#5d6d5a}
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap h1{font-size:2rem}
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap h2{font-size:1.55rem}
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap blockquote{
+  border-left:3px solid #c7a9a0;
+  border-radius:0 9px 9px 0;
+  background:#f8f0ed;
+  padding:10px 14px;
+  color:#806b66;
+}
+.notebook-paper .nb-sticker-canvas .editor-page .tiptap mark{
+  border-radius:4px;
+  padding:0 3px;
+}
+.notebook-paper .nb-sticker-canvas .dock{
+  bottom:calc(var(--kb,0px) + 14px);
+  gap:5px;
+  padding:8px 10px;
+  border:1px solid #e9e2d9;
+  border-radius:20px;
+  background:rgba(255,254,250,.96);
+  box-shadow:0 9px 28px rgba(75,63,51,.15);
+}
+.notebook-paper .nb-sticker-canvas .dock button{
+  width:39px;height:39px;min-width:39px;border-radius:13px;color:#746b61;
+}
+.notebook-paper .nb-sticker-canvas .dock button.on{
+  background:#eaf0e7;color:#71866e;
+}
+.notebook-paper .nb-sticker-canvas .dock-divider{background:#e9e3da}
+.notebook-paper .nb-sticker-canvas .sheet{
+  border:1px solid #e9e2d9;
+  border-radius:17px;
+  background:#fffefa;
+  box-shadow:0 12px 32px rgba(66,57,47,.13);
+}
+.notebook-paper .nb-sticker-canvas .chip{
+  border-color:#e8e3da;
+  border-radius:999px;
+  background:#f8f6f0;
+  color:#70665d;
+}
+.notebook-paper .nb-sticker-canvas .chip.on{
+  border-color:#d5e0d1;background:#edf3eb;color:#667c63;
+}
+.notebook-paper .nb-sticker-canvas .bubble{
+  border:1px solid #e8e1d8;
+  border-radius:14px;
+  background:#fffefa;
+  box-shadow:0 7px 20px rgba(66,57,47,.13);
+}
+.notebook-paper .nb-sticker-canvas .bubble button{color:#756b61}
+.notebook-paper .nb-sticker-canvas .bubble button.on{background:#edf3eb;color:#667c63}
+@media(max-width:680px){
+ .notebook-paper .nb-sticker-canvas .editor{padding:8px;border-radius:15px}
+ .notebook-paper .nb-sticker-canvas .editor-page{min-height:62vh;padding:20px 16px 145px;border-radius:11px}
+ .notebook-paper .nb-sticker-canvas .editor-page .tiptap{font-size:1rem;line-height:1.75}
+ .notebook-paper .nb-sticker-canvas .dock{max-width:calc(100vw - 18px);padding:6px 7px;border-radius:17px}
+ .notebook-paper .nb-sticker-canvas .dock button{width:36px;height:36px;min-width:36px}
+}
