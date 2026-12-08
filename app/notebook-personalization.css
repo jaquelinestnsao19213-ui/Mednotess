@@ -181,3 +181,6 @@ html[data-notebook-theme="midnight"] input,html[data-notebook-theme="midnight"] 
 .nb-workspace-note p { margin:0; font-size:.77rem; line-height:1.5; }
 @media(max-width:850px) { .nb-workspace-grid { grid-template-columns:minmax(0,1fr) minmax(235px,.78fr); gap:14px; } .nb-workspace-banner { min-height:160px; padding:22px; } }
 @media(max-width:680px) { .nb-workspace-grid { grid-template-columns:1fr; } .nb-workspace-sidebar { grid-template-columns:1fr; } .nb-workspace-banner { min-height:155px; padding:20px; } .nb-workspace-banner-art { width:42%; opacity:.55; } .nb-workspace-banner-stamp { display:none; } .nb-workspace-section-heading h3 { font-size:1.2rem; } }
+
+/* O calendário principal do caderno fica no painel lateral do workspace. */
+.nbc-side.cal-side { display:none !important; }
