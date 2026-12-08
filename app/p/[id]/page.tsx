@@ -343,6 +343,8 @@ function PageView({ id }: { id: string }) {
     <Editor 
       key={`${page.id}-${editorVersion}`} 
       initial={toDoc(page.content)} 
+      pageBackground={((page.props?.editorBackground as string) || "white") as "white" | "ivory" | "grid" | "dots" | "lined"}
+      onPageBackgroundChange={(value) => update({ props: { ...page.props, editorBackground: value } })}
       onChange={(raw: JSONContent) => {
         // Guarda junto a largura da folha em que a escrita à mão está posicionada (para o link compartilhado)
         const doc = withInkRef(raw);
