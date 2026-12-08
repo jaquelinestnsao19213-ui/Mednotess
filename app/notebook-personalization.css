@@ -28,3 +28,25 @@
 html[data-notebook-theme="midnight"]{--bg:#111c29;--surface:#1b2938;--ink:#edf0ed;--muted:#a9b5bd;--line:#344555;--accent:#9aab9d;--accent-ink:#102019;color-scheme:dark}
 html[data-notebook-theme="midnight"] body{background:var(--bg);color:var(--ink)}
 html[data-notebook-theme="midnight"] input,html[data-notebook-theme="midnight"] textarea,html[data-notebook-theme="midnight"] select{color-scheme:dark}
+
+
+/* Cabeçalho editorial das disciplinas: capa à esquerda, título e calendário à direita */
+.subject-hero{display:grid;grid-template-columns:minmax(116px,176px) minmax(0,1fr);align-items:center;gap:clamp(16px,3vw,30px);margin:18px 0 24px;padding:clamp(14px,2vw,22px);border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.subject-hero-cover{width:100%;max-width:176px}
+.subject-hero-cover .nbc-art{aspect-ratio:3/4;border-radius:12px;box-shadow:0 8px 22px rgba(30,25,35,.14)}
+.subject-hero-content{display:grid;justify-items:start;align-content:center;gap:14px;min-width:0}
+.subject-hero .subject-head{display:flex;align-items:center;gap:12px;min-width:0;margin:0}
+.subject-hero .subject-head h1{margin:0;overflow-wrap:anywhere}
+.subject-hero-calendar{width:min(100%,360px)}
+.subject-hero-calendar .nbc-cal{width:100%;text-align:left}
+.subject-cover-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px}
+.subject-cover-choice{display:grid;gap:6px;padding:6px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font:inherit;font-size:.74rem}
+.subject-cover-choice[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+.subject-cover-choice .nbc-art{width:100%;aspect-ratio:3/4;border-radius:7px}
+.subject-cover-variants{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}
+.subject-cover-variants button{width:30px;height:30px;border:2px solid var(--surface);outline:1px solid var(--line);border-radius:50%}
+.subject-cover-variants button[aria-pressed=true]{outline:2px solid var(--accent)}
+.subject-calendar-toggle{display:flex;align-items:center;gap:9px;margin-top:14px;color:var(--ink);font-size:.86rem}
+.subject-calendar-title{display:grid;gap:5px;max-width:360px;margin-top:10px;color:var(--muted);font-size:.8rem}
+.subject-calendar-title input{padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit}
+@media(max-width:560px){.subject-hero{grid-template-columns:104px minmax(0,1fr);gap:13px;padding:12px}.subject-hero-cover{max-width:104px}.subject-hero .subject-head{align-items:flex-start;gap:7px}.subject-hero .subject-head h1{font-size:1.45rem}.subject-hero .dicon.big{font-size:1.25rem}.subject-hero-calendar{grid-column:1/-1;width:100%}}
