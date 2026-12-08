@@ -59,20 +59,25 @@ function SubjectView({ id }: { id: string }) {
     const { data: s } = await supabase.from("subjects").select("*").eq("id", id).maybeSingle();
     if (!s) return setNotFound(true);
     setSubject(s as Subject);
+    const { data: t } = await supabase.from("topics").select("*").eq("subject_id", id).order("position").order("created_at");
+    const topicList = (t ?? []) as Topic[];
+    const topicIds = topicList.map((topic) => topic.id);
+    const allLinks = topicIds.length ? await supabase.from("topic_pages").select("*").in("topic_id", topicIds) : { data: [] as TopicLink[] };
+    setTopics(cleanParents(topicList));
+    setLinks((allLinks.data ?? []) as TopicLink[]);
     if (s.notebook_page_id) {
       const { data: book } = await supabase.from("pages").select("cover_url,props").eq("id", s.notebook_page_id).maybeSingle();
       const visual = (book?.props?.visual ?? {}) as CoverVisual & { calendar?: { enabled?: boolean; color?: string; title?: string } };
       setNotebookVisual(visual);
       setNotebookPhoto(book?.cover_url ?? null);
       const topicPageMap = new Map<string, string>();
-      for (const topic of (t ?? []) as Topic[]) if (topic.page_id) topicPageMap.set(topic.page_id, topic.id);
-      const allLinks = topicIds.length ? await supabase.from("topic_pages").select("*").in("topic_id", topicIds) : { data: [] as TopicLink[] };
+      for (const topic of topicList) if (topic.page_id) topicPageMap.set(topic.page_id, topic.id);
       for (const link of (allLinks.data ?? []) as TopicLink[]) topicPageMap.set(link.page_id, link.topic_id);
       const pageIds = [...topicPageMap.keys()];
       const datedPages = pageIds.length ? await supabase.from("pages").select("id,title,props").in("id", pageIds) : { data: [] };
       const events = (datedPages.data ?? []).flatMap((pg) => {
         const date = pg.props?.date;
-        if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return [];
+        if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
         const kind = String(pg.props?.activityType ?? pg.props?.eventType ?? pg.props?.category ?? "Aula");
         return [{ id: pg.id, topicId: topicPageMap.get(pg.id) ?? "", date, title: pg.title || "Aula", kind }];
       });
@@ -81,15 +86,7 @@ function SubjectView({ id }: { id: string }) {
     } else {
       setNotebookVisual({}); setNotebookPhoto(null); setCalendarMarks([]); setCalendarEvents([]);
     }
-    const { data: t } = await supabase.from("topics").select("*").eq("subject_id", id).order("position").order("created_at");
-    setTopics(cleanParents((t ?? []) as Topic[]));
-
-    // páginas vinculadas a cada assunto (tabela do schema15.sql; sem ela, a tela funciona como antes)
-    const topicIds = ((t ?? []) as Topic[]).map((x) => x.id);
-    if (topicIds.length) {
-      const { data: tl, error: tlError } = await supabase.from("topic_pages").select("*").in("topic_id", topicIds);
-      setLinks(tlError ? [] : ((tl ?? []) as TopicLink[]));
-    } else setLinks([]);
+    // páginas vinculadas a cada assunto
     setTreePages(await loadTreePages());
 
     // cadernos que ainda não pertencem a nenhuma disciplina (para vincular)
@@ -502,7 +499,7 @@ function SubjectView({ id }: { id: string }) {
           <section className="subpages">
             <div className="subject-section-heading">
               <div><span className="subject-eyebrow">ESPAÇO DE ESTUDO</span><h2>Aulas e páginas</h2></div>
-              <button className="subject-new-button" onClick={() => setNewTopic("Nova aula")}>＋ Novo assunto</button>
+              <span className="subject-count">{topics.length} {topics.length === 1 ? "assunto" : "assuntos"}</span>
             </div>
             <div className="subject-tools">
               <input className="subject-search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="⌕ Buscar assunto..." aria-label="Buscar assunto" />
@@ -511,6 +508,10 @@ function SubjectView({ id }: { id: string }) {
                 {[...new Set(calendarEvents.map((event) => event.kind))].map((kind) => <button key={kind} className={activityFilter === kind ? "active" : ""} onClick={() => setActivityFilter(kind)}>{kind}</button>)}
               </div>
             </div>
+            <form className="subject-add-topic" onSubmit={(e) => { e.preventDefault(); void addTopic(); }}>
+              <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Adicionar aula ou assunto..." aria-label="Novo assunto" />
+              <button type="submit" disabled={!newTopic.trim()}>＋ Adicionar</button>
+            </form>
             {topics.length === 0 ? (
               <p className="empty">Nenhum assunto ainda. Adicione os temas desta disciplina.</p>
             ) : (
