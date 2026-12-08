@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
-import { CalendarDays, NotebookPen, Sparkles, StickyNote, Target, Plus, X, Sticker, Move, Check } from "lucide-react";
-import { MiniCalendar, PlannerChecklist } from "@/components/NotebookCover";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Sparkles, X, Sticker, Move, Check } from "lucide-react";
 import "./notebook-stickers.css";
 
 type NotebookChild = { id: string; title: string | null; type?: string | null; props?: Record<string, unknown> | null };
@@ -19,25 +17,16 @@ function validDate(value: unknown): value is string { return typeof value === "s
 function todayISO() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`; }
 
 export default function NotebookWorkspace({
-  pageId, title, items, calendarEnabled = true, calendarColor = "#8b9b82",
-  calendarTitle = "Calendário", widgets = ["calendar","checklist"], accentColor = "#526d62",
-  stickers = [], stickerPack = "wellness", children,
+  pageId, title, items, accentColor = "#526d62", stickers = [], stickerPack = "wellness", children,
 }: {
   pageId: string; title: string; items: NotebookChild[]; calendarEnabled?: boolean;
   calendarColor?: string; calendarTitle?: string; widgets?: string[]; accentColor?: string;
   stickers?: string[]; stickerPack?: string; children: ReactNode;
 }) {
-  const [selectedDate,setSelectedDate] = useState<string|null>(todayISO);
-  const [quickNote,setQuickNote] = useState("");
-  const [habits,setHabits] = useState<{id:string;label:string;done:boolean}[]>([]);
-  const [habitDraft,setHabitDraft] = useState("");
-  const [storageReady,setStorageReady] = useState(false);
   const [stickerDrawer,setStickerDrawer] = useState(false);
   const [editStickers,setEditStickers] = useState(false);
   const [placed,setPlaced] = useState<{id:string;x:number;y:number;rotate:number}[]>([]);
-  const storageKey = "mednotes:notebook-widgets:" + pageId;
   const stickerStorageKey = "mednotes:placed-stickers:" + pageId;
-  const hasWidget = (id:string) => widgets.includes(id);
   const visibleStickers = useMemo(() => {
     const catalog = stickerCatalog[stickerPack] ?? stickerCatalog.wellness;
     return stickers.slice(0,3).map((id) => catalog.find((item) => item.id === id)).filter((item): item is {id:string;emoji:string;label:string} => Boolean(item));
