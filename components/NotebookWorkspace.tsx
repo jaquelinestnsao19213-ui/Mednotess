@@ -25,11 +25,17 @@ export default function NotebookWorkspace({
   pageId,
   title,
   items,
+  calendarEnabled = true,
+  calendarColor = "#8b9b82",
+  calendarTitle = "Calendário",
   children,
 }: {
   pageId: string;
   title: string;
   items: NotebookChild[];
+  calendarEnabled?: boolean;
+  calendarColor?: string;
+  calendarTitle?: string;
   children: ReactNode;
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(todayISO);
@@ -72,11 +78,11 @@ export default function NotebookWorkspace({
         </main>
 
         <aside className="nb-workspace-sidebar">
-          <section className="nb-workspace-widget nb-workspace-calendar">
+          {calendarEnabled && <section className="nb-workspace-widget nb-workspace-calendar">
             <div className="nb-workspace-widget-heading"><span>PLANEJAMENTO</span><h3>Minha agenda</h3></div>
             <MiniCalendar
-              title="Calendário"
-              color="#8b9b82"
+              title={calendarTitle}
+              color={calendarColor}
               marks={events.map((item) => item.date)}
               selectedDate={selectedDate}
               onSelect={setSelectedDate}
@@ -89,7 +95,7 @@ export default function NotebookWorkspace({
                 ))}</ul>
               ) : <p>{selectedDate ? "Nenhuma aula ou atividade cadastrada para este dia." : "Selecione um dia para ver suas atividades."}</p>}
             </div>
-          </section>
+          </section>}
 
           <PlannerChecklist subjectId={pageId} />
           <div className="nb-workspace-note"><CalendarDays size={16} /><p>Pequenos avanços, todos os dias. Seu planejamento fica salvo neste dispositivo.</p></div>
