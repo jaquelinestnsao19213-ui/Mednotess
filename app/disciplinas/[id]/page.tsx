@@ -7,6 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { LESSON_TEMPLATE } from "@/lib/doc";
 import type { Subject, Topic, TopicLink } from "@/lib/types";
 import { ColorPicker, IconPicker } from "@/components/SubjectBits";
+import { ART } from "@/components/notebook-covers";
+import { CoverArt, MiniCalendar, type CoverVisual } from "@/components/NotebookCover";
 import PageMovePicker from "@/components/PageMovePicker";
 import ImportToTopic, { NEW_TOPIC } from "@/components/ImportToTopic";
 import { loadTreePages, movePage } from "@/lib/page-ops";
@@ -15,6 +17,7 @@ import TopicCard, { type PageItem } from "@/components/TopicCard";
 import TopicParentPicker from "@/components/TopicParentPicker";
 import { applyDrop, childrenOf, cleanParents, diffTopics, dropZone, moveTopic, nestTargets, shiftTopic, unnestTopic, type DropZone } from "@/lib/topic-tree";
 import { countLabel, topicPageIds, transferCheck, type ImportMode } from "@/lib/topic-links";
+import { PlannerChecklist } from "@/components/NotebookCover";
 
 type RootPage = { id: string; title: string };
 
@@ -26,6 +29,13 @@ export default function SubjectRoute() {
 function SubjectView({ id }: { id: string }) {
   const router = useRouter();
   const [subject, setSubject] = useState<Subject | null>(null);
+  const [notebookVisual, setNotebookVisual] = useState<CoverVisual & { calendar?: { enabled?: boolean; color?: string; title?: string } }>({});
+  const [notebookPhoto, setNotebookPhoto] = useState<string | null>(null);
+  const [calendarMarks, setCalendarMarks] = useState<string[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<{ id: string; topicId: string; date: string; title: string; kind: string }[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activityFilter, setActivityFilter] = useState("Todas");
   const [topics, setTopics] = useState<Topic[]>([]);
   const [freeNotebooks, setFreeNotebooks] = useState<RootPage[]>([]);
   const [notFound, setNotFound] = useState(false);
@@ -50,14 +60,33 @@ function SubjectView({ id }: { id: string }) {
     if (!s) return setNotFound(true);
     setSubject(s as Subject);
     const { data: t } = await supabase.from("topics").select("*").eq("subject_id", id).order("position").order("created_at");
-    setTopics(cleanParents((t ?? []) as Topic[]));
-
-    // páginas vinculadas a cada assunto (tabela do schema15.sql; sem ela, a tela funciona como antes)
-    const topicIds = ((t ?? []) as Topic[]).map((x) => x.id);
-    if (topicIds.length) {
-      const { data: tl, error: tlError } = await supabase.from("topic_pages").select("*").in("topic_id", topicIds);
-      setLinks(tlError ? [] : ((tl ?? []) as TopicLink[]));
-    } else setLinks([]);
+    const topicList = (t ?? []) as Topic[];
+    const topicIds = topicList.map((topic) => topic.id);
+    const allLinks = topicIds.length ? await supabase.from("topic_pages").select("*").in("topic_id", topicIds) : { data: [] as TopicLink[] };
+    setTopics(cleanParents(topicList));
+    setLinks((allLinks.data ?? []) as TopicLink[]);
+    if (s.notebook_page_id) {
+      const { data: book } = await supabase.from("pages").select("cover_url,props").eq("id", s.notebook_page_id).maybeSingle();
+      const visual = (book?.props?.visual ?? {}) as CoverVisual & { calendar?: { enabled?: boolean; color?: string; title?: string } };
+      setNotebookVisual(visual);
+      setNotebookPhoto(book?.cover_url ?? null);
+      const topicPageMap = new Map<string, string>();
+      for (const topic of topicList) if (topic.page_id) topicPageMap.set(topic.page_id, topic.id);
+      for (const link of (allLinks.data ?? []) as TopicLink[]) topicPageMap.set(link.page_id, link.topic_id);
+      const pageIds = [...topicPageMap.keys()];
+      const datedPages = pageIds.length ? await supabase.from("pages").select("id,title,props").in("id", pageIds) : { data: [] };
+      const events = (datedPages.data ?? []).flatMap((pg) => {
+        const date = pg.props?.date;
+        if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+        const kind = String(pg.props?.activityType ?? pg.props?.eventType ?? pg.props?.category ?? "Aula");
+        return [{ id: pg.id, topicId: topicPageMap.get(pg.id) ?? "", date, title: pg.title || "Aula", kind }];
+      });
+      setCalendarEvents(events);
+      setCalendarMarks(events.map((event) => event.date));
+    } else {
+      setNotebookVisual({}); setNotebookPhoto(null); setCalendarMarks([]); setCalendarEvents([]);
+    }
+    // páginas vinculadas a cada assunto
     setTreePages(await loadTreePages());
 
     // cadernos que ainda não pertencem a nenhuma disciplina (para vincular)
@@ -73,6 +102,14 @@ function SubjectView({ id }: { id: string }) {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function updateNotebookVisual(next: typeof notebookVisual) {
+    setNotebookVisual(next);
+    if (!subject?.notebook_page_id) return;
+    const { data: book } = await supabase.from("pages").select("props").eq("id", subject.notebook_page_id).maybeSingle();
+    const { error } = await supabase.from("pages").update({ props: { ...(book?.props ?? {}), visual: next } }).eq("id", subject.notebook_page_id);
+    if (error) setError("Não foi possível salvar a personalização da capa.");
+  }
 
   async function updateSubject(patch: Partial<Subject>) {
     setSubject((s) => (s ? { ...s, ...patch } : s));
@@ -370,21 +407,32 @@ function SubjectView({ id }: { id: string }) {
         <Link href="/disciplinas">Disciplinas</Link>
       </nav>
 
-      <div className="subject-head">
-        <span className="dicon big" aria-hidden>{subject.icon || "📘"}</span>
-        <h1 className="display">{subject.name}</h1>
-      </div>
+      <section className="subject-banner" style={{ ["--subject-color" as string]: subject.color }}>
+        <div className="subject-banner-art">
+          <CoverArt id={subject.notebook_page_id ?? subject.id} visual={notebookVisual} name={subject.name} photo={notebookPhoto} />
+        </div>
+        <div className="subject-banner-actions">
+          <details className="subject-action-menu">
+            <summary aria-label="Mais ações">•••</summary>
+            <div className="subject-action-popover">
+              {subject.notebook_page_id ? <Link href={`/p/${subject.notebook_page_id}`}>Abrir caderno digital</Link> : <button onClick={createNotebook}>Criar caderno digital</button>}
+              <button onClick={() => setEditing((v) => !v)}>Personalizar disciplina</button>
+              <button onClick={removeSubject} className="danger">Excluir disciplina</button>
+            </div>
+          </details>
+        </div>
+        <div className="subject-banner-heading">
+          <span className="subject-banner-icon" aria-hidden>{subject.icon || "🩺"}</span>
+          <div>
+            <h1 className="display">{subject.name}</h1>
+            <p>Seu espaço de estudo · organize aulas, revisões e prioridades</p>
+          </div>
+        </div>
+      </section>
       {error && <p className="notice">{error}</p>}
       {notice && <p className="notice ok" role="status">{notice}</p>}
 
-      <div className="row">
-        {subject.notebook_page_id ? (
-          <Link className="primary btn-link" href={`/p/${subject.notebook_page_id}`}>Abrir caderno digital</Link>
-        ) : (
-          <button className="primary" onClick={createNotebook}>Criar caderno digital</button>
-        )}
-        <button className="secondary" onClick={() => setEditing((v) => !v)}>{editing ? "Fechar edição" : "Editar disciplina"}</button>
-      </div>
+      
 
       {!subject.notebook_page_id && freeNotebooks.length > 0 && (
         <label className="link-existing">
@@ -414,26 +462,83 @@ function SubjectView({ id }: { id: string }) {
           <ColorPicker value={subject.color} onChange={(c) => updateSubject({ color: c })} />
           <p className="sheet-label">Ícone</p>
           <IconPicker value={subject.icon ?? ""} onChange={(i) => updateSubject({ icon: i || null })} />
+          <p className="sheet-label">Capa ilustrada da disciplina</p>
+          <div className="subject-cover-choices">
+            {ART.map((art) => (
+              <button type="button" key={art.id} className="subject-cover-choice" aria-pressed={(notebookVisual.coverStyle ?? "") === art.id}
+                onClick={() => updateNotebookVisual({ ...notebookVisual, coverStyle: art.id, coverVariant: notebookVisual.coverStyle === art.id ? (notebookVisual.coverVariant ?? 0) : 0 })}>
+                <CoverArt id={subject.notebook_page_id ?? subject.id} visual={{ ...notebookVisual, coverStyle: art.id }} name={subject.name} />
+                <span>{art.label}</span>
+              </button>
+            ))}
+          </div>
+          {(ART.find((art) => art.id === notebookVisual.coverStyle) ?? ART[0]).v.length > 1 && (
+            <div className="subject-cover-variants" aria-label="Variações de cor da capa">
+              {(ART.find((art) => art.id === notebookVisual.coverStyle) ?? ART[0]).v.map((variant, index) => (
+                <button type="button" key={index} aria-label={`Variação ${index + 1}`} aria-pressed={(notebookVisual.coverVariant ?? 0) === index}
+                  style={{ background: `linear-gradient(135deg,${variant[0]},${variant[1]})` }}
+                  onClick={() => updateNotebookVisual({ ...notebookVisual, coverVariant: index })} />
+              ))}
+            </div>
+          )}
+          <label className="subject-calendar-toggle">
+            <input type="checkbox" checked={notebookVisual.calendar?.enabled ?? false}
+              onChange={(e) => updateNotebookVisual({ ...notebookVisual, calendar: { ...notebookVisual.calendar, enabled: e.target.checked } })} />
+            Mostrar calendário ao lado da capa
+          </label>
+          {(notebookVisual.calendar?.enabled ?? false) && (
+            <label className="subject-calendar-title">Título do calendário
+              <input value={notebookVisual.calendar?.title ?? "Meu calendário"} onChange={(e) => updateNotebookVisual({ ...notebookVisual, calendar: { ...notebookVisual.calendar, title: e.target.value } })} />
+            </label>
+          )}
         </div>
       )}
 
-      <section className="subpages">
-        <h2>Conteúdo da disciplina</h2>
-        <form className="row topic-add" onSubmit={(e) => { e.preventDefault(); addTopic(); }}>
-          <input value={newTopic} placeholder="Novo assunto" aria-label="Nome do novo assunto" onChange={(e) => setNewTopic(e.target.value)} />
-          <button className="secondary" type="submit" disabled={!newTopic.trim()}>Adicionar</button>
-        </form>
-
-        {topics.length === 0 ? (
-          <p className="empty">Nenhum assunto ainda. Adicione os temas desta disciplina.</p>
-        ) : (
-          <ul className="topics topic-tree">{childrenOf(topics, null).map((t) => renderTopic(t, false))}</ul>
-        )}
-
-        <div className="row topic-import">
-          <button type="button" className="secondary" onClick={() => setPicking({ topicId: null })}>⤓ Importar de outro caderno</button>
-        </div>
-      </section>
+      <div className="subject-workspace">
+        <main className="subject-main-column">
+          <section className="subpages">
+            <div className="subject-section-heading">
+              <div><span className="subject-eyebrow">ESPAÇO DE ESTUDO</span><h2>Aulas e páginas</h2></div>
+              <span className="subject-count">{topics.length} {topics.length === 1 ? "assunto" : "assuntos"}</span>
+            </div>
+            <div className="subject-tools">
+              <input className="subject-search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="⌕ Buscar assunto..." aria-label="Buscar assunto" />
+              <div className="subject-filters" aria-label="Filtrar atividades">
+                <button className={activityFilter === "Todas" ? "active" : ""} onClick={() => setActivityFilter("Todas")}>Todas</button>
+                {[...new Set(calendarEvents.map((event) => event.kind))].map((kind) => <button key={kind} className={activityFilter === kind ? "active" : ""} onClick={() => setActivityFilter(kind)}>{kind}</button>)}
+              </div>
+            </div>
+            <form className="subject-add-topic" onSubmit={(e) => { e.preventDefault(); void addTopic(); }}>
+              <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Adicionar aula ou assunto..." aria-label="Novo assunto" />
+              <button type="submit" disabled={!newTopic.trim()}>＋ Adicionar</button>
+            </form>
+            {topics.length === 0 ? (
+              <p className="empty">Nenhum assunto ainda. Adicione os temas desta disciplina.</p>
+            ) : (
+              <ul className="topics topic-tree">{childrenOf(topics, null)
+                .filter((topic) => topic.name.toLocaleLowerCase().includes(searchTerm.toLocaleLowerCase()))
+                .filter((topic) => activityFilter === "Todas" || calendarEvents.some((event) => event.topicId === topic.id && event.kind === activityFilter))
+                .filter((topic) => !selectedDate || calendarEvents.some((event) => event.topicId === topic.id && event.date === selectedDate))
+                .map((t) => renderTopic(t, false))}</ul>
+            )}
+            <div className="row topic-import">
+              <button type="button" className="secondary" onClick={() => setPicking({ topicId: null })}>⤓ Importar de outro caderno</button>
+            </div>
+          </section>
+        </main>
+        <aside className="subject-sidebar">
+          <section className="subject-widget">
+            <div className="subject-widget-heading"><div><span className="subject-eyebrow">ORGANIZAÇÃO</span><h2>Meu calendário</h2></div>{selectedDate && <button onClick={() => setSelectedDate(null)}>Limpar</button>}</div>
+            <MiniCalendar title={notebookVisual.calendar?.title || "Dezembro"} color={notebookVisual.calendar?.color || subject.color} marks={calendarMarks} selectedDate={selectedDate} onSelect={setSelectedDate} />
+            {selectedDate && <p className="subject-selected-date">Mostrando itens de {new Date(selectedDate + "T12:00:00").toLocaleDateString("pt-BR")}</p>}
+            <div className="subject-upcoming">
+              {calendarEvents.filter((event) => !selectedDate || event.date === selectedDate).slice(0, 4).map((event) => <button key={event.id} onClick={() => { setSelectedDate(event.date); setSearchTerm(event.title); }}><span className="subject-event-dot" /><span><strong>{event.title}</strong><small>{new Date(event.date + "T12:00:00").toLocaleDateString("pt-BR")} · {event.kind}</small></span></button>)}
+              {calendarEvents.length === 0 && <p>Adicione uma data nas propriedades de uma página para vê-la aqui.</p>}
+            </div>
+          </section>
+          <PlannerChecklist subjectId={subject.id} />
+        </aside>
+      </div>
 
       {nesting && (
         <TopicParentPicker
