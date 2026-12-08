@@ -820,9 +820,9 @@ export default function Editor({
                   const node = $from.parent;
                   const pos = $from.before();
                   const current = node.attrs.marginMarker;
-                  editor.chain().focus().setNodeMarkup(pos, undefined, { ...node.attrs, marginMarker: current === item.id ? null : item.id }).run();
+                  editor.chain().focus().updateAttributes(node.type.name, { marginMarker: current === item.id ? null : item.id }).run();
                 }, editor.isActive("paragraph", { marginMarker: item.id }) || editor.isActive("heading", { marginMarker: item.id })))}
-                {chip("Remover", () => { const { $from } = editor.state.selection; editor.chain().focus().setNodeMarkup($from.before(), undefined, { ...$from.parent.attrs, marginMarker: null }).run(); })}
+                {chip("Remover", () => { const { $from } = editor.state.selection; editor.chain().focus().updateAttributes($from.parent.type.name, { marginMarker: null }).run(); })}
               </div>
               <FontFamilyPicker editor={editor} />
               <p className="sheet-label">Tamanho da fonte</p>
