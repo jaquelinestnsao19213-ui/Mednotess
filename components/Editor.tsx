@@ -19,7 +19,7 @@ import {
   Plus, Type, Bold, Italic, Highlighter, List, ListTodo,
   ImagePlus, PenLine, Mic, FileDown, Undo2, Redo2, ChevronDown,
 } from "lucide-react";
-import { Callout, FileCard, FontSize, ResizableImage, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
+import { Callout, FileCard, FontSize, MarginMarker, ResizableImage, StudyColumn, StudyColumns, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
 import { FontFamily, StyledTableCell, StyledTableHeader } from "./editor/format-extensions";
 import { FontFamilyPicker, TableFormatting } from "./editor/FormatExtras";
 import TableGrip from "./editor/TableGrip";
@@ -90,9 +90,13 @@ const SIZES: { name: string; v: string | null }[] = [
 export default function Editor({
   initial,
   onChange,
+  pageBackground = "white",
+  onPageBackgroundChange,
 }: {
   initial: JSONContent;
   onChange: (doc: JSONContent) => void;
+  pageBackground?: "white" | "ivory" | "grid" | "dots" | "lined";
+  onPageBackgroundChange?: (value: "white" | "ivory" | "grid" | "dots" | "lined") => void;
 }) {
   const imageInput = useRef<HTMLInputElement>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
@@ -176,6 +180,7 @@ export default function Editor({
     ...BLOCKS,
     { label: "Escrever à mão (página inteira)", keywords: "caneta escrever mao manuscrito desenhar caderno s pen pagina inteira camada sobrepor anotar por cima", run: () => startOverlay() },
     { label: "Bloco de caneta (folha dentro do texto)", keywords: "bloco caneta folha escrever mao desenhar ink", run: (e) => e.chain().focus().insertContent({ type: "inkBlock" }).run() },
+    { label: "Duas colunas", keywords: "colunas lado a lado composição texto imagem", run: (e) => e.chain().focus().insertContent({ type: "studyColumns", content: [{ type: "studyColumn", content: [{ type: "paragraph" }] }, { type: "studyColumn", content: [{ type: "paragraph" }] }] }).run() },
     { label: "Imagem", keywords: "imagem foto figura", run: () => imageInput.current?.click() },
     { label: "Copiar página inteira", keywords: "copiar tudo pagina inteira google docs word formatacao", run: () => { void copyWholePage(); } },
     { label: "Colar imagem", keywords: "colar imagem foto copiar area transferencia print", run: () => { void pasteImageFromClipboard(); } },
@@ -240,6 +245,9 @@ export default function Editor({
       Color,
       FontSize,
       FontFamily,
+      MarginMarker,
+      StudyColumns,
+      StudyColumn,
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       ResizableImage,
@@ -726,7 +734,7 @@ export default function Editor({
       </BubbleMenu>
 
       <MediaIndex editor={editor} />
-      <div ref={wrapRef} style={{ position: "relative" }}>
+      <div ref={wrapRef} className={`editor-page editor-page--${pageBackground}`} style={{ position: "relative" }}>
         <EditorContent editor={editor} />
         <InkOverlay
           layer={layer}
@@ -777,6 +785,10 @@ export default function Editor({
 
           {sheet === "format" && (
             <div className="sheet" onMouseDown={keep}>
+              <p className="sheet-label">Fundo desta página</p>
+              <div className="sheet-row">
+                {([{ id: "white", label: "Branco" }, { id: "ivory", label: "Marfim" }, { id: "grid", label: "Quadriculado" }, { id: "dots", label: "Pontilhado" }, { id: "lined", label: "Pautado" }] as const).map((item) => chip(item.label, () => onPageBackgroundChange?.(item.id), pageBackground === item.id))}
+              </div>
               <div className="sheet-row">
                 {chip("B", () => chain().toggleBold().run(), editor.isActive("bold"), "Negrito")}
                 {chip("I", () => chain().toggleItalic().run(), editor.isActive("italic"), "Itálico")}
@@ -796,6 +808,17 @@ export default function Editor({
                 {chip("Centro", () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
                 {chip("Direita", () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" }))}
                 {chip("Justificado", () => chain().setTextAlign("justify").run(), editor.isActive({ textAlign: "justify" }))}
+              </div>
+              <p className="sheet-label">Barra pastel na margem</p>
+              <div className="sheet-row">
+                {([{ id: "rose", label: "Rosa" }, { id: "lilac", label: "Lilás" }, { id: "sage", label: "Sálvia" }, { id: "butter", label: "Manteiga" }] as const).map((item) => chip(item.label, () => {
+                  const { $from } = editor.state.selection;
+                  const node = $from.parent;
+                  const pos = $from.before();
+                  const current = node.attrs.marginMarker;
+                  editor.chain().focus().setNodeMarkup(pos, undefined, { ...node.attrs, marginMarker: current === item.id ? null : item.id }).run();
+                }, editor.isActive("paragraph", { marginMarker: item.id }) || editor.isActive("heading", { marginMarker: item.id })))}
+                {chip("Remover", () => { const { $from } = editor.state.selection; editor.chain().focus().setNodeMarkup($from.before(), undefined, { ...$from.parent.attrs, marginMarker: null }).run(); })}
               </div>
               <FontFamilyPicker editor={editor} />
               <p className="sheet-label">Tamanho da fonte</p>
