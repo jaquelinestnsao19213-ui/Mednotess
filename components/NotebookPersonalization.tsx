@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Palette, SunMoon } from "lucide-react";
 
 type Settings = {
@@ -20,6 +20,10 @@ export default function NotebookPersonalization({ value, onChange }: { value: Se
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const calendar = value.calendar ?? {};
+  useEffect(() => {
+    document.documentElement.dataset.notebookTheme = value.theme === "midnight" ? "midnight" : "light";
+    return () => { delete document.documentElement.dataset.notebookTheme; };
+  }, [value.theme]);
   const days = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
     const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
