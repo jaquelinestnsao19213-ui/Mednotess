@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Sparkles, X, Sticker, Move, Check, Upload, RotateCw, Palette } from "lucide-react";
+import { Sparkles, X, Sticker, Move, Check, Upload, RotateCw, Palette, Copy } from "lucide-react";
 import { uploadFile } from "@/lib/upload";
+import { COLLECTIONS, ILLUSTRATED } from "./sticker-collections";
 import "./notebook-stickers.css";
 import "./notebook-freeform.css";
 
@@ -23,7 +24,6 @@ const stickerCatalog: Record<string, StickerItem[]> = {
   cozy: [{id:"yarn",emoji:"🧶",label:"Tricô"},{id:"socks",emoji:"🧦",label:"Meias"},{id:"leaves",emoji:"🍂",label:"Outono"},{id:"book",emoji:"📖",label:"Livro"},{id:"tea",emoji:"🫖",label:"Chá"},{id:"candle",emoji:"🕯️",label:"Vela"},{id:"cookie",emoji:"🍪",label:"Cookie"},{id:"cat",emoji:"🐈",label:"Gato"},{id:"coffee",emoji:"☕",label:"Café"},{id:"blanket",emoji:"🧣",label:"Cachecol"},{id:"mushroom",emoji:"🍄",label:"Cogumelo"},{id:"heart",emoji:"🤎",label:"Coração"}],
 };
 
-// Cartela geral: aparece em qualquer caderno, de qualquer estilo
 const generalPack: StickerItem[] = [
   {id:"steth",emoji:"🩺",label:"Estetoscópio"},{id:"pill",emoji:"💊",label:"Remédio"},{id:"micro",emoji:"🔬",label:"Microscópio"},{id:"dna",emoji:"🧬",label:"DNA"},
   {id:"brain",emoji:"🧠",label:"Cérebro"},{id:"heartg",emoji:"❤️",label:"Coração"},{id:"pin",emoji:"📌",label:"Alfinete"},{id:"clip",emoji:"📎",label:"Clipe"},
@@ -41,6 +41,8 @@ const PAPER_STYLES: { id: NonNullable<PaperSetting["style"]>; label: string }[] 
 const PAPER_BG = ["#ffffff", "#faf8f4", "#fdf1f4", "#f1f6fb", "#f5f1fb", "#f1f7f0"];
 const PAPER_INK = ["#8d9c8a", "#d49aaa", "#8fa8c8", "#c9b06a", "#a999c9", "#8a8a8a"];
 const LIBRARY_KEY = "mednotes:sticker-library";
+// contorno branco de adesivo para as ilustrações em SVG
+const OUTLINE = "drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 3px rgba(40,36,30,.2))";
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const newUid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
@@ -62,7 +64,7 @@ function sanitizePlaced(raw: unknown): PlacedSticker[] {
       if (found) out.push({ uid: newUid(), kind: "emoji", value: found.emoji, x, y, rotate, size: 56 });
     }
   }
-  return out.slice(0, 80);
+  return out.slice(0, 120);
 }
 
 export default function NotebookWorkspace({
@@ -77,7 +79,9 @@ export default function NotebookWorkspace({
   children: ReactNode;
 }) {
   const [stickerDrawer, setStickerDrawer] = useState(false);
-  const [libTab, setLibTab] = useState<"estilo" | "geral">("estilo");
+  const [libTab, setLibTab] = useState<"estilo" | "geral" | "ilustrados">("estilo");
+  const [collection, setCollection] = useState("todas");
+  const [query, setQuery] = useState("");
   const [paperOpen, setPaperOpen] = useState(false);
   const [editStickers, setEditStickers] = useState(false);
   const [placed, setPlaced] = useState<PlacedSticker[]>(() => sanitizePlaced(placedProp));
@@ -95,10 +99,19 @@ export default function NotebookWorkspace({
   const packId = stickerCatalog[stickerPack] ? stickerPack : "wellness";
   const packName = PACK_NAMES[packId] ?? "do estilo";
   const scope = libTab === "estilo" ? packId : "geral";
-  const shownEmoji = libTab === "estilo" ? stickerCatalog[packId] : generalPack;
-  const shownImages = library.filter((image) => (image.scope ?? "geral") === scope);
+  const q = query.trim().toLowerCase();
+  const has = (text: string) => text.toLowerCase().includes(q);
+  // com busca, procura em tudo (estilo, geral, ilustrados e importados); sem busca, mostra só a aba aberta
+  const shownEmoji = q
+    ? [...stickerCatalog[packId], ...generalPack].filter((s) => has(s.label))
+    : libTab === "estilo" ? stickerCatalog[packId] : libTab === "geral" ? generalPack : [];
+  const shownImages = q
+    ? library.filter((image) => has(image.name))
+    : libTab === "ilustrados" ? [] : library.filter((image) => (image.scope ?? "geral") === scope);
+  const shownIllustrated = q
+    ? ILLUSTRATED.filter((s) => has(s.name + " " + s.tags))
+    : libTab === "ilustrados" ? ILLUSTRATED.filter((s) => collection === "todas" || s.collection === collection) : [];
 
-  // Adesivos colocados em cadernos antigos ficavam só neste aparelho: traz para a página (agora salva junto com ela).
   useEffect(() => {
     if (placedRef.current.length > 0) return;
     try {
@@ -128,9 +141,17 @@ export default function NotebookWorkspace({
   function addSticker(kind: "emoji" | "image", value: string) {
     const count = placedRef.current.length;
     const item: PlacedSticker = { uid: newUid(), kind, value, x: 50 + ((count % 4) - 1.5) * 10, y: 8 + (count % 5) * 6, size: kind === "image" ? 120 : 72, rotate: 0 };
-    commit([...placedRef.current, item].slice(-80));
+    commit([...placedRef.current, item].slice(-120));
     setSelectedId(item.uid);
     setEditStickers(true);
+  }
+
+  function duplicateSticker(uid: string) {
+    const original = placedRef.current.find((item) => item.uid === uid);
+    if (!original) return;
+    const copy: PlacedSticker = { ...original, uid: newUid(), x: clamp(original.x + 4, 0, 100), y: clamp(original.y + 3, 0, 100) };
+    commit([...placedRef.current, copy].slice(-120));
+    setSelectedId(copy.uid);
   }
 
   function removeSticker(uid: string) {
@@ -198,6 +219,7 @@ export default function NotebookWorkspace({
     css["--paper-dot"] = "color-mix(in srgb, " + paper.color + " 80%, transparent)";
   }
   const patchPaper = (patch: PaperSetting) => onPaperChange?.({ ...paper, ...patch });
+  const nothingShown = shownEmoji.length + shownImages.length + shownIllustrated.length === 0;
 
   return (
     <section className="nb-workspace notebook-paper" data-paper={paperStyle} style={css as React.CSSProperties}>
@@ -246,16 +268,46 @@ export default function NotebookWorkspace({
 
       {stickerDrawer && (
         <section className="nb-sticker-drawer" aria-label="Biblioteca de adesivos">
-          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Depois arraste, puxe o canto para mudar o tamanho e gire.</small></div>
-          <div className="nb-paper-styles" role="tablist" style={{ gridTemplateColumns: "repeat(2,minmax(0,1fr))" }}>
-            <button type="button" role="tab" aria-pressed={libTab === "estilo"} onClick={() => setLibTab("estilo")}>Estilo {packName}</button>
-            <button type="button" role="tab" aria-pressed={libTab === "geral"} onClick={() => setLibTab("geral")}>Geral</button>
-          </div>
+          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Depois arraste, puxe o canto para mudar o tamanho, gire ou duplique.</small></div>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar adesivo (ex.: coração, prova, água)…"
+            aria-label="Buscar adesivo"
+            style={{ padding: "9px 12px", border: "1px solid #e4e7dd", borderRadius: 12, font: "inherit", fontSize: ".85rem", background: "#fffefa" }}
+          />
+          {!q && (
+            <div className="nb-paper-styles" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+              <button type="button" role="tab" aria-pressed={libTab === "estilo"} onClick={() => setLibTab("estilo")}>Estilo {packName}</button>
+              <button type="button" role="tab" aria-pressed={libTab === "geral"} onClick={() => setLibTab("geral")}>Geral</button>
+              <button type="button" role="tab" aria-pressed={libTab === "ilustrados"} onClick={() => setLibTab("ilustrados")}>Ilustrados</button>
+            </div>
+          )}
+          {!q && libTab === "ilustrados" && (
+            <div className="nb-paper-styles" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+              {[{ id: "todas", label: "Todas" }, ...COLLECTIONS].map((c) => (
+                <button type="button" key={c.id} aria-pressed={collection === c.id} onClick={() => setCollection(c.id)}>{c.label}</button>
+              ))}
+            </div>
+          )}
           <label className="nb-sticker-upload">
             <Upload size={15} /> {uploading ? "Enviando…" : libTab === "estilo" ? "Importar para o estilo " + packName : "Importar para a biblioteca geral"}
             <input type="file" accept="image/*" multiple hidden disabled={uploading} onChange={(e) => { void importImages(e.target.files); e.target.value = ""; }} />
           </label>
           {stickerError && <p className="nb-sticker-error">{stickerError}</p>}
+          {shownIllustrated.length > 0 && (
+            <div className="nb-sticker-library">
+              {shownIllustrated.map((sticker) => (
+                <div className="nb-sticker-library-item" key={sticker.id}>
+                  <button type="button" onClick={() => addSticker("image", sticker.src)} title={"Adicionar " + sticker.name}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={sticker.src} alt={sticker.name} draggable={false} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           {shownImages.length > 0 && (
             <div className="nb-sticker-library">
               {shownImages.map((image) => (
@@ -269,13 +321,16 @@ export default function NotebookWorkspace({
               ))}
             </div>
           )}
-          <div className="nb-sticker-drawer-grid">
-            {shownEmoji.map((sticker) => (
-              <button type="button" key={sticker.id} onClick={() => addSticker("emoji", sticker.emoji)} title={"Adicionar " + sticker.label}>
-                <span>{sticker.emoji}</span><small>{sticker.label}</small>
-              </button>
-            ))}
-          </div>
+          {shownEmoji.length > 0 && (
+            <div className="nb-sticker-drawer-grid">
+              {shownEmoji.map((sticker) => (
+                <button type="button" key={sticker.id} onClick={() => addSticker("emoji", sticker.emoji)} title={"Adicionar " + sticker.label}>
+                  <span>{sticker.emoji}</span><small>{sticker.label}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {nothingShown && <p className="nb-sticker-error" style={{ color: "#8d9486" }}>{q ? "Nenhum adesivo encontrado." : "Nada aqui ainda. Importe imagens para esta aba."}</p>}
           <button type="button" className="nb-sticker-drawer-close" onClick={() => setStickerDrawer(false)}>Concluir</button>
         </section>
       )}
@@ -303,12 +358,13 @@ export default function NotebookWorkspace({
                 >
                   {item.kind === "image"
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={item.value} alt="" draggable={false} />
+                    ? <img src={item.value} alt="" draggable={false} style={item.value.startsWith("data:image/svg") ? { filter: OUTLINE } : undefined} />
                     : <span>{item.value}</span>}
                   {selected && (
                     <>
                       <button type="button" className="nb-sticker-handle nb-sticker-resize" aria-label="Redimensionar adesivo" onPointerDown={(event) => begin(event, item, "resize")}><Move size={13} /></button>
                       <button type="button" className="nb-sticker-handle nb-sticker-rotate" aria-label="Girar adesivo" onPointerDown={(event) => begin(event, item, "rotate")}><RotateCw size={13} /></button>
+                      <button type="button" className="nb-sticker-handle" style={{ left: -14, bottom: -14 }} aria-label="Duplicar adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => duplicateSticker(item.uid)}><Copy size={13} /></button>
                       <button type="button" className="nb-sticker-handle nb-sticker-delete" aria-label="Remover adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => removeSticker(item.uid)}><X size={13} /></button>
                     </>
                   )}
