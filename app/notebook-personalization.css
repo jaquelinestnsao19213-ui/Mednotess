@@ -24,3 +24,7 @@
 .nb-cover-preview span{font-size:.61rem;letter-spacing:.15em;opacity:.8}.nb-cover-preview strong{font-family:Georgia,serif;font-size:1.25rem;font-weight:500}
 .nb-cover-preview.midnight{color:#f3f0e9}
 @media(max-width:600px){.nb-custom{padding:12px}.nb-cover-options button span{width:48px;height:34px}.nb-calendar{max-width:100%}}
+
+html[data-notebook-theme="midnight"]{--bg:#111c29;--surface:#1b2938;--ink:#edf0ed;--muted:#a9b5bd;--line:#344555;--accent:#9aab9d;--accent-ink:#102019;color-scheme:dark}
+html[data-notebook-theme="midnight"] body{background:var(--bg);color:var(--ink)}
+html[data-notebook-theme="midnight"] input,html[data-notebook-theme="midnight"] textarea,html[data-notebook-theme="midnight"] select{color-scheme:dark}
