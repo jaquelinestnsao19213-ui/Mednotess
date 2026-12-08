@@ -145,3 +145,59 @@
   .nb-sticker-shelf-items{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   .nb-decor-sticker{max-width:none;border-radius:13px}
 }
+
+
+/* Caderno como superfície principal: conteúdo primeiro, decoração sob demanda */
+.notebook-paper{
+  display:block;
+  margin:10px 0 28px;
+  padding:clamp(12px,2vw,22px);
+  border:1px solid #e8e1d6;
+  border-radius:20px;
+  background-color:#faf8f4;
+  background-image:linear-gradient(to right,rgba(72,84,72,.055) 1px,transparent 1px),linear-gradient(to bottom,rgba(72,84,72,.055) 1px,transparent 1px);
+  background-size:18px 18px;
+  box-shadow:0 8px 28px rgba(47,48,38,.045);
+}
+.nb-workspace-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;color:#87917e;font-size:.66rem;font-weight:750;letter-spacing:.13em}
+.nb-workspace-topline>span{display:flex;align-items:center;gap:7px}
+.nb-sticker-drawer-toggle,.nb-sticker-controls button,.nb-sticker-drawer-close{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border:1px solid #dfe4d9;border-radius:999px;background:#fbfcf8;color:#71816d;font:inherit;font-size:.75rem;letter-spacing:0;cursor:pointer}
+.nb-sticker-drawer{display:grid;gap:12px;margin:0 0 16px;padding:14px;border:1px solid #e4e7dd;border-radius:15px;background:rgba(255,254,250,.94);box-shadow:0 8px 22px rgba(47,48,38,.06)}
+.nb-sticker-drawer>div:first-child{display:grid;gap:3px}
+.nb-sticker-drawer>div:first-child strong{font-family:Georgia,serif;font-size:1.05rem;font-weight:500;color:#5f6d5c}
+.nb-sticker-drawer>div:first-child small{color:#92978a;font-size:.72rem}
+.nb-sticker-drawer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.nb-sticker-drawer-grid button{display:grid;justify-items:center;gap:4px;min-width:0;padding:9px 4px;border:1px solid #eeebe3;border-radius:12px;background:#fffefa}
+.nb-sticker-drawer-grid button span{font-size:1.7rem}
+.nb-sticker-drawer-grid button small{color:#8d8b80;font-size:.65rem}
+.nb-sticker-drawer-grid button:disabled{opacity:.35}
+.nb-sticker-drawer-close{justify-self:end}
+.nb-workspace-grid{display:block}
+.nb-workspace-main{min-width:0}
+.nb-workspace-section-heading{margin:0 0 12px;padding:0 2px 9px;border-bottom:1px solid rgba(121,137,113,.2)}
+.nb-workspace-section-heading h3{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(1.25rem,3vw,1.65rem);font-weight:500;color:#586653}
+.nb-workspace-section-heading>div>span{font-size:.6rem;letter-spacing:.16em}
+.nb-sticker-canvas{position:relative;min-height:180px}
+.nb-sticker-canvas>.subpages{position:relative;z-index:1;margin:0;padding:0;border:0;background:transparent}
+.nb-sticker-canvas .subpages>.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px}
+.nb-sticker-canvas .subpages>.head h2{font-family:Georgia,serif;font-size:1.15rem;font-weight:500;color:#65735f}
+.nb-sticker-canvas .subpages .row{gap:7px}
+.nb-sticker-canvas .subpages button{box-shadow:none}
+.nb-sticker-canvas .subpages .primary{border:1px solid #cfd9cc;background:#e9efe6;color:#62745f}
+.nb-sticker-canvas .subpages .secondary{border:1px solid #e1e3d9;background:#fbfaf6;color:#777e70}
+.nb-sticker-canvas .table-wrap{border:1px solid #e9e5dc;border-radius:13px;background:rgba(255,254,250,.86);overflow-x:auto}
+.nb-sticker-canvas table.data{background:transparent}
+.nb-placed-sticker{position:absolute;z-index:4;display:grid;place-items:center;width:52px;height:52px;padding:0;border:2px solid rgba(255,255,255,.96);border-radius:15px;background:rgba(255,254,250,.92);box-shadow:0 2px 5px rgba(32,36,30,.1);font-size:1.8rem;user-select:none;touch-action:pan-y;pointer-events:none}
+.nb-placed-sticker.is-editing{pointer-events:auto;cursor:grab;touch-action:none;outline:1px dashed #9cac94}
+.nb-sticker-controls{display:flex;align-items:center;gap:6px;margin:9px 0 0}
+.nb-sticker-controls button{min-width:30px;min-height:30px;padding:5px 8px}
+.nb-sticker-controls button:first-child{margin-right:auto}
+.nb-workspace-sidebar,.nb-workspace-banner,.nb-sticker-shelf,.nb-workspace-note{display:none!important}
+@media(max-width:680px){
+ .notebook-paper{margin:8px -2px 24px;padding:11px;border-radius:15px;background-size:16px 16px}
+ .nb-workspace-section-heading h3{font-size:1.2rem}
+ .nb-sticker-canvas .subpages>.head{align-items:flex-start}
+ .nb-sticker-canvas .subpages .row{width:100%;flex-wrap:wrap}
+ .nb-sticker-canvas .subpages .row button{flex:1 1 auto;padding:8px 9px;font-size:.75rem}
+ .nb-placed-sticker{width:43px;height:43px;font-size:1.5rem}
+}
