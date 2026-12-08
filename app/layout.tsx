@@ -11,6 +11,7 @@ import "./attach-picker.css";
 import "./tables.css";
 import "./topics.css";
 import "./notebook-ux.css";
+import "./notebook-personalization.css";
 import "./pdf-select.css";
 import "./page-layout.css";
 
