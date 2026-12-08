@@ -81,6 +81,8 @@ export default function ImageView({ node, updateAttributes, selected, editor, ge
   const span = (node.attrs.span as number | null) ?? null;
   const wrap = ((node.attrs.wrap as Wrap) ?? null) as Wrap;
   const widthAttr = (node.attrs.width as number | null) ?? null;
+  const stickerFrame = (node.attrs.stickerFrame as "none" | "white" | "polaroid" | null) ?? "none";
+  const rotation = Number(node.attrs.rotation ?? 0);
 
   // Passa a fração da linha para o bloco externo do editor, que é quem fica "lado a lado".
   useEffect(() => {
@@ -423,7 +425,7 @@ export default function ImageView({ node, updateAttributes, selected, editor, ge
       data-wrap={wrap ?? undefined}
       style={{ textAlign: span || wrap ? undefined : ((node.attrs.align as Align | null) ?? undefined) }}
     >
-      <div ref={box} className="img-box" style={{ width: !span && !wrap && node.attrs.width ? `${node.attrs.width}px` : undefined }}>
+      <div ref={box} className={`img-box sticker-frame-${stickerFrame}`} style={{ width: !span && !wrap && node.attrs.width ? `${node.attrs.width}px` : undefined, transform: rotation ? `rotate(${rotation}deg)` : undefined }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={img} src={src} alt={node.attrs.alt ?? ""} draggable={false} onPointerDown={startDrag} onDoubleClick={() => setModal("zoom")} />
         {strokes.length > 0 && <StrokeCanvas items={strokes} />}
@@ -460,6 +462,8 @@ export default function ImageView({ node, updateAttributes, selected, editor, ge
                 <button type="button" aria-label="Colocar a imagem ao lado do texto" title="Texto em volta da imagem" onClick={cycleWrap}>▤ Texto ao lado</button>
               </>
             )}
+            <button type="button" aria-label="Alternar moldura do adesivo" title="Moldura do adesivo" onClick={() => updateAttributes({ stickerFrame: stickerFrame === "none" ? "white" : stickerFrame === "white" ? "polaroid" : "none" })}>▣ {stickerFrame === "none" ? "Moldura" : stickerFrame === "white" ? "Contorno" : "Polaroid"}</button>
+            <button type="button" aria-label="Girar imagem 15 graus" title="Girar 15°" onClick={() => updateAttributes({ rotation: (rotation + 15) % 360 })}>↻ 15°</button>
             <button type="button" aria-label="Ampliar imagem" onClick={() => setModal("zoom")}>⤢</button>
             <button type="button" aria-label="Desenhar na imagem" className={strokes.length ? "on" : ""} onClick={() => setModal("draw")}>✎</button>
             <button type="button" aria-label="Remover imagem" className="danger" onClick={() => deleteNode()}>🗑</button>
