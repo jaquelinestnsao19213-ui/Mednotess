@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { ART, coverSvg } from "./notebook-covers";
 import { CoverArt, MiniCalendar, defaultStyle } from "./NotebookCover";
 import "./notebook-stickers.css";
+import "./notebook-header.css";
 
 type Settings = {
   coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string;
@@ -55,7 +56,7 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
     let alive=true;
     (async()=>{
       const {data:page}=await supabase.from("pages").select("title,type,parent_id").eq("id",id).maybeSingle();
-      if(!page||(page.type!=="notebook"&&page.type!=="page"))return;
+      if(!page||(page.type!=="notebook"&&page.type!=="page"&&page.type!=="lesson"))return;
       const {data:kids}=await supabase.from("pages").select("props").eq("parent_id",id);
       const el=document.querySelector(".titlebar");
       if(alive&&el)setHead({el,name:page.title,marks:(kids??[]).map((k)=>k.props?.date).filter(Boolean) as string[]});

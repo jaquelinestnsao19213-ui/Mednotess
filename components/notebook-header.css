@@ -1,0 +1,7 @@
+/* Aulas, páginas e cadernos: só a miniatura do caderno (sem banner) e título uma vez */
+.shell:has(.notebook-paper) .subject-banner{display:none}
+.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{order:-1}
+.shell:has(.notebook-paper) .nb-workspace-topline{justify-content:flex-end}
+.shell:has(.notebook-paper) .nb-workspace-topline>span{display:none}
+.shell:has(.notebook-paper) .nb-workspace-section-heading{justify-content:flex-end}
+.shell:has(.notebook-paper) .nb-workspace-section-heading>div{display:none}
