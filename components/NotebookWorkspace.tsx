@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays, NotebookPen, Sparkles, StickyNote, Target, Plus, X } from "lucide-react";
 import { MiniCalendar, PlannerChecklist } from "@/components/NotebookCover";
@@ -67,7 +67,7 @@ export default function NotebookWorkspace({
     try { window.localStorage.setItem(storageKey, JSON.stringify({ note: quickNote, habits })); } catch { /* armazenamento local indisponível */ }
   }, [storageKey, quickNote, habits, storageReady]);
 
-  function addHabit(event: React.FormEvent<HTMLFormElement>) {
+  function addHabit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const label = habitDraft.trim();
     if (!label) return;
