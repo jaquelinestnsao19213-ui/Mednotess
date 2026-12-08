@@ -48,6 +48,22 @@ export const ImageWithWidth = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      stickerFrame: {
+        default: "none",
+        parseHTML: (el: HTMLElement) => {
+          const v = el.getAttribute("data-sticker-frame");
+          return v === "white" || v === "polaroid" ? v : "none";
+        },
+        renderHTML: (attrs: Record<string, unknown>) => attrs.stickerFrame && attrs.stickerFrame !== "none" ? { "data-sticker-frame": String(attrs.stickerFrame) } : {},
+      },
+      rotation: {
+        default: 0,
+        parseHTML: (el: HTMLElement) => {
+          const v = Number(el.getAttribute("data-rotation") ?? 0);
+          return Number.isFinite(v) ? v : 0;
+        },
+        renderHTML: (attrs: Record<string, unknown>) => Number(attrs.rotation) ? { "data-rotation": String(attrs.rotation) } : {},
+      },
       width: {
         default: null,
         parseHTML: (el: HTMLElement) => {
