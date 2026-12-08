@@ -2,9 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Palette, SunMoon } from "lucide-react";
+import { ART, coverSvg } from "./notebook-covers";
 
 type Settings = {
   coverStyle?: string;
+  coverVariant?: number;
+  coverTitle?: string;
+  coverYear?: string;
   theme?: "light" | "midnight";
   calendar?: { enabled?: boolean; color?: string; title?: string };
 };
@@ -30,13 +34,28 @@ export default function NotebookPersonalization({ value, onChange }: { value: Se
     return [...Array(first).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
   }, [month]);
   const cover = covers.find((c) => c.id === value.coverStyle) ?? covers[0];
+  const art = ART.find((a) => a.id === value.coverStyle);
+  const variant = value.coverVariant ?? 0;
+  const title = value.coverTitle ?? "Meu caderno";
+  const year = value.coverYear ?? String(new Date().getFullYear());
   return <section className="nb-custom">
     <div className="nb-custom-head">
       <div><strong>Personalizar caderno</strong><small>Identidade visual, calendário e tema</small></div>
       <button type="button" className="secondary small-btn" onClick={() => setOpen((v) => !v)}>{open ? "Fechar" : "Personalizar"}</button>
     </div>
     {open && <div className="nb-custom-panel">
-      <div className="nb-custom-label"><Palette size={15}/> Capas de planejamento</div>
+      <div className="nb-custom-label"><Palette size={15}/> Capas ilustradas</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(82px,1fr))", gap: 8 }}>
+        {ART.map((a) => <button type="button" className="secondary" key={a.id} aria-pressed={value.coverStyle === a.id} onClick={() => onChange({ ...value, coverStyle: a.id, coverVariant: 0 })} style={{ padding: 4, fontSize: 12, outline: value.coverStyle === a.id ? "2px solid #c9788f" : "none" }}><span aria-hidden dangerouslySetInnerHTML={{ __html: coverSvg(a.id, 0, "", "", `t-${a.id}`) }}/>{a.label}</button>)}
+      </div>
+      {art && <>
+        <div style={{ display: "flex", gap: 10, margin: "12px 0" }}>{art.v.map((v, i) => <button type="button" key={i} aria-label={`Cor ${i + 1}`} aria-pressed={variant === i} onClick={() => onChange({ ...value, coverVariant: i })} style={{ width: 32, height: 32, padding: 0, borderRadius: "50%", border: variant === i ? "3px solid #c9788f" : "1px solid #ccc", background: `linear-gradient(135deg,${v[0]},${v[1]})` }}/>)}</div>
+        <div className="nb-calendar-config">
+          <label>Título da capa<input value={title} maxLength={32} onChange={(e) => onChange({ ...value, coverTitle: e.target.value })}/></label>
+          <label>Ano<input value={year} maxLength={4} inputMode="numeric" onChange={(e) => onChange({ ...value, coverYear: e.target.value })}/></label>
+        </div>
+      </>}
+      <div className="nb-custom-label"><Palette size={15}/> Capas simples</div>
       <div className="nb-cover-options">{covers.map((c) => <button type="button" key={c.id} aria-pressed={value.coverStyle === c.id} onClick={() => onChange({ ...value, coverStyle: c.id })}><span style={{ background: c.css }}/>{c.label}</button>)}</div>
       <div className="nb-custom-label"><SunMoon size={15}/> Aparência deste caderno</div>
       <div className="nb-theme-options">
@@ -54,6 +73,8 @@ export default function NotebookPersonalization({ value, onChange }: { value: Se
         </div>
       </div>}
     </div>}
-    <div className={`nb-cover-preview ${value.theme === "midnight" ? "midnight" : ""}`} style={{ background: cover.css }}><span>MEDNOTES · CADERNO</span><strong>{cover.label}</strong></div>
+    {art
+      ? <div role="img" aria-label={`Capa ${art.label}: ${title} ${year}`} style={{ width: "min(220px, 70%)", margin: "12px auto" }} dangerouslySetInnerHTML={{ __html: coverSvg(art.id, variant, title, year, "preview") }}/>
+      : <div className={`nb-cover-preview ${value.theme === "midnight" ? "midnight" : ""}`} style={{ background: cover.css }}><span>MEDNOTES · CADERNO</span><strong>{cover.label}</strong></div>}
   </section>;
 }
