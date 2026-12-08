@@ -23,7 +23,8 @@ const themes = [
   {id:"wellness",label:"Wellness",style:"botanico",tone:"#c8d8c8",description:"Verde sálvia, natureza e equilíbrio."},
   {id:"cozy",label:"Cozy",style:"marmore",tone:"#b9aaa7",description:"Neutros quentes para um espaço acolhedor."},
 ];
-type StickerItem = [string,string,string];\nconst stickerPacks:Record<string,StickerItem[]> = {
+type StickerItem = [string,string,string];
+const stickerPacks:Record<string,StickerItem[]> = {
   wellness:[["avocado","🥑","Abacate"],["matcha","🍵","Matcha"],["glasses","🕶️","Óculos"],["tennis","🎾","Tênis"],["headphones","🎧","Fones"],["weights","🏋️","Treino"],["journal","📔","Diário"],["skincare","🧴","Skincare"],["flower","🌿","Folhas"],["water","💧","Água"],["sun","☀️","Sol"],["heart","💚","Coração"]],
   girly:[["bow","🎀","Laço"],["tulip","🌷","Tulipa"],["ballet","🩰","Ballet"],["heart","💗","Coração"],["mirror","🪞","Espelho"],["cupcake","🧁","Doce"],["letter","💌","Carta"],["sparkle","✨","Brilho"],["pearl","🤍","Pérola"],["butterfly","🦋","Borboleta"],["lipstick","💄","Batom"],["flower","🌸","Flor"]],
   classic:[["books","📚","Livros"],["coffee","☕","Café"],["pen","🖋️","Caneta"],["clock","🕰️","Relógio"],["key","🗝️","Chave"],["paper","📰","Jornal"],["feather","🪶","Pena"],["bear","🧸","Urso"],["glasses","👓","Óculos"],["rose","🥀","Rosa"],["tea","🫖","Chá"],["star","⭐","Estrela"]],
