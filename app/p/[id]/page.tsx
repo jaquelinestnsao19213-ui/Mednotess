@@ -11,7 +11,8 @@ import { LESSON_TEMPLATE, toDoc } from "@/lib/doc";
 import type { PageRow } from "@/lib/types";
 import PageAssistant from "@/components/PageAssistant";
 import NotebookPersonalization from "@/components/NotebookPersonalization";
-import NotebookWorkspace from "@/components/NotebookWorkspace";
+import NotebookWorkspace, { type PaperSetting } from "@/components/NotebookWorkspace";
+import { CoverArt } from "@/components/NotebookCover";
 import SubpagesTable from "@/components/SubpagesTable";
 import PageMovePicker from "@/components/PageMovePicker";
 import SharePanel from "@/components/SharePanel";
@@ -326,6 +327,8 @@ function PageView({ id }: { id: string }) {
   if (!page) return <p className="muted">Carregando…</p>;
 
   const isLesson = page.type === "lesson";
+  const visual = (page.props?.visual ?? {}) as Record<string, unknown>;
+  const paper = visual.paper as PaperSetting | undefined;
 
   const table = (
     <SubpagesTable
@@ -366,7 +369,29 @@ function PageView({ id }: { id: string }) {
         ))}
       </nav>
 
-      {page.cover_url ? (
+      {!isLesson ? (
+        <section className="subject-banner" style={{ ["--subject-color" as string]: (visual.widgetColor as string | undefined) ?? "#526d62" }}>
+          <div className="subject-banner-art">
+            <CoverArt id={page.id} visual={visual} name={page.title} photo={page.cover_url ?? null} />
+          </div>
+          <div className="subject-banner-actions">
+            <details className="subject-action-menu">
+              <summary aria-label="Mais ações">•••</summary>
+              <div className="subject-action-popover">
+                <button type="button" onClick={() => coverInput.current?.click()}>{page.cover_url ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
+                {page.cover_url && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto do banner</button>}
+              </div>
+            </details>
+          </div>
+          <div className="subject-banner-heading">
+            <span className="subject-banner-icon" aria-hidden>{page.icon || "📓"}</span>
+            <div>
+              <h1 className="display">{page.title || "Sem título"}</h1>
+              <p>Seu espaço de estudo · organize aulas, revisões e prioridades</p>
+            </div>
+          </div>
+        </section>
+      ) : page.cover_url ? (
         <div className="cover" style={{ backgroundImage: `url(${page.cover_url})` }}>
           <div className="cover-actions">
             <button className="secondary" onClick={() => coverInput.current?.click()}>Trocar capa</button>
@@ -427,7 +452,7 @@ function PageView({ id }: { id: string }) {
         </div>
       )}
 
-      {isLesson ? <>{editor}{table}</> : (page.type === "notebook" || page.type === "page") ? <NotebookWorkspace pageId={page.id} title={page.title} items={children} calendarEnabled={(page.props?.visual as { calendar?: { enabled?: boolean } } | undefined)?.calendar?.enabled ?? true} calendarColor={(page.props?.visual as { calendar?: { color?: string } } | undefined)?.calendar?.color ?? "#8b9b82"} calendarTitle={(page.props?.visual as { calendar?: { title?: string } } | undefined)?.calendar?.title ?? "Calendário"} widgets={(page.props?.visual as { widgets?: string[] } | undefined)?.widgets ?? ["calendar", "checklist"]} accentColor={(page.props?.visual as { widgetColor?: string } | undefined)?.widgetColor ?? "#526d62"} stickers={(page.props?.visual as { stickers?: string[] } | undefined)?.stickers ?? []} stickerPack={(page.props?.visual as { stickerPack?: string } | undefined)?.stickerPack ?? "wellness"}>{table}{editor}</NotebookWorkspace> : <>{table}{editor}</>}
+      {isLesson ? <>{editor}{table}</> : (page.type === "notebook" || page.type === "page") ? <NotebookWorkspace pageId={page.id} title={page.title} items={children} calendarEnabled={(page.props?.visual as { calendar?: { enabled?: boolean } } | undefined)?.calendar?.enabled ?? true} calendarColor={(page.props?.visual as { calendar?: { color?: string } } | undefined)?.calendar?.color ?? "#8b9b82"} calendarTitle={(page.props?.visual as { calendar?: { title?: string } } | undefined)?.calendar?.title ?? "Calendário"} widgets={(page.props?.visual as { widgets?: string[] } | undefined)?.widgets ?? ["calendar", "checklist"]} accentColor={(page.props?.visual as { widgetColor?: string } | undefined)?.widgetColor ?? "#526d62"} stickers={(page.props?.visual as { stickers?: string[] } | undefined)?.stickers ?? []} stickerPack={(page.props?.visual as { stickerPack?: string } | undefined)?.stickerPack ?? "wellness"} paper={paper} onPaperChange={(next) => update({ props: { ...page.props, visual: { ...visual, paper: next } } })} placed={page.props?.placedStickers} onPlacedChange={(list) => update({ props: { ...page.props, placedStickers: list } })}>{table}{editor}</NotebookWorkspace> : <>{table}{editor}</>}
       <PageAssistant pageId={id} title={page.title} content={toDoc(page.content)} onInsert={insertAssistantText} />
       <div className="page-footer-actions">
         <button className="secondary" onClick={() => setMovingSelf(true)}>Mover esta página…</button>
