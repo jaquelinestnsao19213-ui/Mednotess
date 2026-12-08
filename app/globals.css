@@ -1090,3 +1090,57 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .img-wrap.dragging .img-box { opacity: .3; }
 .img-ghost { position: fixed; z-index: 300; pointer-events: none; opacity: .85; border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); height: auto; }
 .img-dropline { position: fixed; z-index: 299; display: none; height: 4px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+
+
+/* Mednotess — folha editorial: o conteúdo permanece no fluxo do Tiptap. */
+.editor-page {
+  width: 100%;
+  min-width: 0;
+  padding: 28px clamp(18px, 4vw, 42px);
+  background-color: #fff;
+  background-repeat: repeat;
+  background-position: top left;
+  border: 0;
+  box-shadow: none;
+}
+.editor-page--white { background-color: #fff; background-image: none; }
+.editor-page--ivory { background-color: #FAF7F1; background-image: none; }
+.editor-page--grid {
+  background-color: #fff;
+  background-image: linear-gradient(to right, rgba(120,132,145,.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,132,145,.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.editor-page--dots {
+  background-color: #fff;
+  background-image: radial-gradient(rgba(120,132,145,.34) .75px, transparent .85px);
+  background-size: 20px 20px;
+}
+.editor-page--lined {
+  background-color: #fff;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(120,132,145,.16) 31px, rgba(120,132,145,.16) 32px);
+}
+.editor-page .tiptap { background: transparent; min-height: 55vh; line-height: 32px; }
+.editor-page .tiptap > p, .editor-page .tiptap > h1, .editor-page .tiptap > h2, .editor-page .tiptap > h3 { position: relative; }
+.editor-page .tiptap [data-margin-marker="rose"],
+.editor-page .tiptap [data-margin-marker="lilac"],
+.editor-page .tiptap [data-margin-marker="sage"],
+.editor-page .tiptap [data-margin-marker="butter"] { position: relative; padding-left: 18px; }
+.editor-page .tiptap [data-margin-marker="rose"]::before,
+.editor-page .tiptap [data-margin-marker="lilac"]::before,
+.editor-page .tiptap [data-margin-marker="sage"]::before,
+.editor-page .tiptap [data-margin-marker="butter"]::before {
+  content: ""; position: absolute; left: 0; top: .12em; bottom: .12em; width: 9px;
+  border-radius: 999px; opacity: .78; pointer-events: none;
+}
+.editor-page .tiptap [data-margin-marker="rose"]::before { background: #F2B9C8; }
+.editor-page .tiptap [data-margin-marker="lilac"]::before { background: #D5C4EF; }
+.editor-page .tiptap [data-margin-marker="sage"]::before { background: #C5D8C2; }
+.editor-page .tiptap [data-margin-marker="butter"]::before { background: #F1E1A9; }
+.study-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; margin: 22px 0; }
+.study-column { min-width: 0; }
+.study-column > :first-child { margin-top: 0; }
+.study-column > :last-child { margin-bottom: 0; }
+@media (max-width: 640px) {
+  .editor-page { padding: 20px 14px; }
+  .study-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
