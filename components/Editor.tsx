@@ -818,7 +818,6 @@ export default function Editor({
                 {([{ id: "rose", label: "Rosa" }, { id: "lilac", label: "Lilás" }, { id: "sage", label: "Sálvia" }, { id: "butter", label: "Manteiga" }] as const).map((item) => chip(item.label, () => {
                   const { $from } = editor.state.selection;
                   const node = $from.parent;
-                  const pos = $from.before();
                   const current = node.attrs.marginMarker;
                   editor.chain().focus().updateAttributes(node.type.name, { marginMarker: current === item.id ? null : item.id }).run();
                 }, editor.isActive("paragraph", { marginMarker: item.id }) || editor.isActive("heading", { marginMarker: item.id })))}
