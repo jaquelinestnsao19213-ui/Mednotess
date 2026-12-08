@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays, NotebookPen, Sparkles } from "lucide-react";
+import { CalendarDays, NotebookPen, Sparkles, StickyNote, Target, Plus, X } from "lucide-react";
 import { MiniCalendar, PlannerChecklist } from "@/components/NotebookCover";
 
 type NotebookChild = {
@@ -28,6 +28,7 @@ export default function NotebookWorkspace({
   calendarEnabled = true,
   calendarColor = "#8b9b82",
   calendarTitle = "Calendário",
+  widgets = ["calendar", "checklist"],
   children,
 }: {
   pageId: string;
@@ -36,9 +37,41 @@ export default function NotebookWorkspace({
   calendarEnabled?: boolean;
   calendarColor?: string;
   calendarTitle?: string;
+  widgets?: string[];
   children: ReactNode;
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(todayISO);
+  const [quickNote, setQuickNote] = useState("");
+  const [habits, setHabits] = useState<{ id: string; label: string; done: boolean }[]>([]);
+  const [habitDraft, setHabitDraft] = useState("");
+  const [storageReady, setStorageReady] = useState(false);
+  const storageKey = "mednotes:notebook-widgets:" + pageId;
+  const hasWidget = (id: string) => widgets.includes(id);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(storageKey) || "{}");
+      setQuickNote(typeof saved.note === "string" ? saved.note : "");
+      setHabits(Array.isArray(saved.habits) ? saved.habits : []);
+    } catch {
+      setQuickNote("");
+      setHabits([]);
+    }
+    setStorageReady(true);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    try { window.localStorage.setItem(storageKey, JSON.stringify({ note: quickNote, habits })); } catch { /* armazenamento local indisponível */ }
+  }, [storageKey, quickNote, habits, storageReady]);
+
+  function addHabit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const label = habitDraft.trim();
+    if (!label) return;
+    setHabits((current) => [...current, { id: Date.now() + "-" + label, label, done: false }]);
+    setHabitDraft("");
+  }
   const events = useMemo(
     () => items.flatMap((item) => {
       const date = item.props?.date;
@@ -78,7 +111,7 @@ export default function NotebookWorkspace({
         </main>
 
         <aside className="nb-workspace-sidebar">
-          {calendarEnabled && <section className="nb-workspace-widget nb-workspace-calendar">
+          {calendarEnabled && hasWidget("calendar") && <section className="nb-workspace-widget nb-workspace-calendar">
             <div className="nb-workspace-widget-heading"><span>PLANEJAMENTO</span><h3>Minha agenda</h3></div>
             <MiniCalendar
               title={calendarTitle}
@@ -97,8 +130,28 @@ export default function NotebookWorkspace({
             </div>
           </section>}
 
-          <PlannerChecklist subjectId={pageId} />
-          <div className="nb-workspace-note"><CalendarDays size={16} /><p>Pequenos avanços, todos os dias. Seu planejamento fica salvo neste dispositivo.</p></div>
+          {hasWidget("checklist") && <PlannerChecklist subjectId={pageId} />}
+
+          {hasWidget("habits") && <section className="nb-workspace-widget nb-workspace-habits">
+            <div className="nb-workspace-widget-heading"><span>ROTINA</span><h3><Target size={17} /> Meus hábitos</h3></div>
+            <form className="nb-widget-add" onSubmit={addHabit}>
+              <input value={habitDraft} onChange={(event) => setHabitDraft(event.target.value)} placeholder="Adicionar um hábito..." aria-label="Novo hábito" />
+              <button type="submit" disabled={!habitDraft.trim()} aria-label="Adicionar hábito"><Plus size={16}/></button>
+            </form>
+            {habits.length ? <ul>{habits.map((habit) => <li key={habit.id}>
+              <label><input type="checkbox" checked={habit.done} onChange={(event) => setHabits((current) => current.map((item) => item.id === habit.id ? { ...item, done: event.target.checked } : item))}/><span className={habit.done ? "done" : ""}>{habit.label}</span></label>
+              <button type="button" aria-label={"Remover hábito " + habit.label} onClick={() => setHabits((current) => current.filter((item) => item.id !== habit.id))}><X size={14}/></button>
+            </li>)}</ul> : <p className="nb-widget-empty">Adicione pequenos hábitos para acompanhar sua rotina.</p>}
+          </section>}
+
+          {hasWidget("notes") && <section className="nb-workspace-widget nb-workspace-quicknote">
+            <div className="nb-workspace-widget-heading"><span>LEMBRETES</span><h3><StickyNote size={17}/> Notas rápidas</h3></div>
+            <textarea value={quickNote} onChange={(event) => setQuickNote(event.target.value)} placeholder="Anote uma ideia, lembrete ou algo para revisar..." aria-label="Notas rápidas do caderno"/>
+            <small>Salvo automaticamente neste dispositivo.</small>
+          </section>}
+
+          {hasWidget("quote") && <div className="nb-workspace-quote"><Sparkles size={16}/><p>Um passo de cada vez também é progresso.</p><span>LEMBRETE DO DIA</span></div>}
+          <div className="nb-workspace-note"><CalendarDays size={16} /><p>Seu espaço, seu ritmo. Os widgets podem ser reorganizados e personalizados a qualquer momento.</p></div>
         </aside>
       </div>
     </section>
