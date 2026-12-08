@@ -27,6 +27,7 @@ export default function NotebookWorkspace({
   const [stickerDrawer, setStickerDrawer] = useState(false);
   const [editStickers, setEditStickers] = useState(false);
   const [placed, setPlaced] = useState<PlacedSticker[]>([]);
+  const [stickersReady, setStickersReady] = useState(false);
   const storageKey = "mednotes:placed-stickers:" + pageId;
   const visibleStickers = useMemo(() => {
     const catalog = stickerCatalog[stickerPack] ?? stickerCatalog.wellness;
@@ -40,11 +41,13 @@ export default function NotebookWorkspace({
         item && typeof item.id === "string" && Number.isFinite(item.x) && Number.isFinite(item.y) && Number.isFinite(item.rotate)
       ).slice(0, 3));
     } catch { setPlaced([]); }
+    setStickersReady(true);
   }, [storageKey]);
 
   useEffect(() => {
+    if (!stickersReady) return;
     try { window.localStorage.setItem(storageKey, JSON.stringify(placed)); } catch { /* armazenamento local indisponível */ }
-  }, [storageKey, placed]);
+  }, [storageKey, placed, stickersReady]);
 
   function addSticker(id: string) {
     setPlaced((current) => current.length >= 3 || current.some((item) => item.id === id)
