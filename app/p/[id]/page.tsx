@@ -11,6 +11,7 @@ import { LESSON_TEMPLATE, toDoc } from "@/lib/doc";
 import type { PageRow } from "@/lib/types";
 import PageAssistant from "@/components/PageAssistant";
 import NotebookPersonalization from "@/components/NotebookPersonalization";
+import NotebookWorkspace from "@/components/NotebookWorkspace";
 import SubpagesTable from "@/components/SubpagesTable";
 import PageMovePicker from "@/components/PageMovePicker";
 import SharePanel from "@/components/SharePanel";
@@ -426,7 +427,7 @@ function PageView({ id }: { id: string }) {
         </div>
       )}
 
-      {isLesson ? <>{editor}{table}</> : <>{table}{editor}</>}
+      {isLesson ? <>{editor}{table}</> : !page.parent_id && (page.type === "notebook" || page.type === "page") ? <NotebookWorkspace pageId={page.id} title={page.title} items={children}>{table}{editor}</NotebookWorkspace> : <>{table}{editor}</>}
       <PageAssistant pageId={id} title={page.title} content={toDoc(page.content)} onInsert={insertAssistantText} />
       <div className="page-footer-actions">
         <button className="secondary" onClick={() => setMovingSelf(true)}>Mover esta página…</button>
