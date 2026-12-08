@@ -1144,3 +1144,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   .editor-page { padding: 20px 14px; }
   .study-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+
+
+/* Molduras de sticker no próprio nó de imagem do Tiptap. */
+.img-box.sticker-frame-white { display: inline-block; padding: 7px; background: #fff; box-shadow: 0 2px 10px rgba(31,41,55,.12); }
+.img-box.sticker-frame-white img { display: block; }
+.img-box.sticker-frame-polaroid { display: inline-block; padding: 9px 9px 30px; background: #fff; box-shadow: 0 3px 12px rgba(31,41,55,.14); }
+.img-box.sticker-frame-polaroid img { display: block; }
+.img-box.sticker-frame-white .img-handle, .img-box.sticker-frame-polaroid .img-handle { right: -7px; bottom: -7px; }
