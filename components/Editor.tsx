@@ -1097,7 +1097,7 @@ export default function Editor({
 
       {recorder && <AudioRecorder onClose={() => setRecorder(false)} onSave={saveRecording} />}
 
-      <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void send(files, "image"); }} />
+      <input ref={imageInput} type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void send(files, "image"); }} />
       <input ref={pdfInput} type="file" accept="application/pdf" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void send(files, "pdf"); }} />
       <input ref={audioInput} type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.opus,.flac,.webm" multiple hidden onChange={(e) => { void insertMediaFiles(Array.from(e.target.files ?? []), "audio"); e.target.value = ""; }} />
       <input ref={videoInput} type="file" accept="video/*,.mp4,.mov,.m4v,.webm" multiple hidden onChange={(e) => { void insertMediaFiles(Array.from(e.target.files ?? []), "video"); e.target.value = ""; }} />
