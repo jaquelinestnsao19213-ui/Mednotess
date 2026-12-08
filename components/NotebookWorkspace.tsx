@@ -8,12 +8,12 @@ import "./notebook-stickers.css";
 
 type NotebookChild = { id: string; title: string | null; type?: string | null; props?: Record<string, unknown> | null };
 const stickerCatalog: Record<string, { emoji: string; label: string }[]> = {
-  wellness: [{emoji:"🥑",label:"Abacate"},{emoji:"🍵",label:"Matcha"},{emoji:"🕶️",label:"Óculos"},{emoji:"🎾",label:"Tênis"},{emoji:"🎧",label:"Fones"},{emoji:"🏋️",label:"Treino"},{emoji:"📔",label:"Diário"},{emoji:"🧴",label:"Skincare"}],
-  girly: [{emoji:"🎀",label:"Laço"},{emoji:"🌷",label:"Tulipa"},{emoji:"🩰",label:"Ballet"},{emoji:"💗",label:"Coração"},{emoji:"🪞",label:"Espelho"},{emoji:"🧁",label:"Doce"},{emoji:"💌",label:"Carta"},{emoji:"✨",label:"Brilho"}],
-  classic: [{emoji:"📚",label:"Livros"},{emoji:"☕",label:"Café"},{emoji:"🖋️",label:"Caneta"},{emoji:"🕰️",label:"Relógio"},{emoji:"🗝️",label:"Chave"},{emoji:"📰",label:"Jornal"},{emoji:"🪶",label:"Pena"},{emoji:"🧸",label:"Urso"}],
-  dreamy: [{emoji:"☁️",label:"Nuvem"},{emoji:"🌙",label:"Lua"},{emoji:"⭐",label:"Estrela"},{emoji:"🦋",label:"Borboleta"},{emoji:"🫧",label:"Bolhas"},{emoji:"🪻",label:"Lavanda"},{emoji:"🪽",label:"Asas"},{emoji:"💫",label:"Cometa"}],
-  elegant: [{emoji:"🕯️",label:"Vela"},{emoji:"💍",label:"Anel"},{emoji:"🥀",label:"Rosa"},{emoji:"🪭",label:"Leque"},{emoji:"🪡",label:"Bordado"},{emoji:"🖤",label:"Coração"},{emoji:"🍷",label:"Taça"},{emoji:"✨",label:"Brilho"}],
-  cozy: [{emoji:"🧶",label:"Tricô"},{emoji:"🧦",label:"Meias"},{emoji:"🍂",label:"Outono"},{emoji:"📖",label:"Livro"},{emoji:"🫖",label:"Chá"},{emoji:"🕯️",label:"Vela"},{emoji:"🍪",label:"Cookie"},{emoji:"🐈",label:"Gato"}],
+  wellness: [{id:"avocado",emoji:"🥑",label:"Abacate"},{id:"matcha",emoji:"🍵",label:"Matcha"},{id:"glasses",emoji:"🕶️",label:"Óculos"},{id:"tennis",emoji:"🎾",label:"Tênis"},{id:"headphones",emoji:"🎧",label:"Fones"},{id:"weights",emoji:"🏋️",label:"Treino"},{id:"journal",emoji:"📔",label:"Diário"},{id:"skincare",emoji:"🧴",label:"Skincare"}],
+  girly: [{id:"bow",emoji:"🎀",label:"Laço"},{id:"tulip",emoji:"🌷",label:"Tulipa"},{id:"ballet",emoji:"🩰",label:"Ballet"},{id:"heart",emoji:"💗",label:"Coração"},{id:"mirror",emoji:"🪞",label:"Espelho"},{id:"cupcake",emoji:"🧁",label:"Doce"},{id:"letter",emoji:"💌",label:"Carta"},{id:"sparkle",emoji:"✨",label:"Brilho"}],
+  classic: [{id:"books",emoji:"📚",label:"Livros"},{id:"coffee",emoji:"☕",label:"Café"},{id:"pen",emoji:"🖋️",label:"Caneta"},{id:"clock",emoji:"🕰️",label:"Relógio"},{id:"key",emoji:"🗝️",label:"Chave"},{id:"paper",emoji:"📰",label:"Jornal"},{id:"feather",emoji:"🪶",label:"Pena"},{id:"bear",emoji:"🧸",label:"Urso"}],
+  dreamy: [{id:"cloud",emoji:"☁️",label:"Nuvem"},{id:"moon",emoji:"🌙",label:"Lua"},{id:"star",emoji:"⭐",label:"Estrela"},{id:"butterfly",emoji:"🦋",label:"Borboleta"},{id:"bubbles",emoji:"🫧",label:"Bolhas"},{id:"lavender",emoji:"🪻",label:"Lavanda"},{id:"wings",emoji:"🪽",label:"Asas"},{id:"comet",emoji:"💫",label:"Cometa"}],
+  elegant: [{id:"candle",emoji:"🕯️",label:"Vela"},{id:"ring",emoji:"💍",label:"Anel"},{id:"rose",emoji:"🥀",label:"Rosa"},{id:"fan",emoji:"🪭",label:"Leque"},{id:"needle",emoji:"🪡",label:"Bordado"},{id:"heart",emoji:"🖤",label:"Coração"},{id:"wine",emoji:"🍷",label:"Taça"},{id:"sparkle",emoji:"✨",label:"Brilho"}],
+  cozy: [{id:"yarn",emoji:"🧶",label:"Tricô"},{id:"socks",emoji:"🧦",label:"Meias"},{id:"leaves",emoji:"🍂",label:"Outono"},{id:"book",emoji:"📖",label:"Livro"},{id:"tea",emoji:"🫖",label:"Chá"},{id:"candle",emoji:"🕯️",label:"Vela"},{id:"cookie",emoji:"🍪",label:"Cookie"},{id:"cat",emoji:"🐈",label:"Gato"}],
 };
 function validDate(value: unknown): value is string { return typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value); }
 function todayISO() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`; }
@@ -66,7 +66,7 @@ export default function NotebookWorkspace({
 
     {visibleStickers.length>0 && <section className="nb-sticker-shelf" aria-label="Adesivos escolhidos">
       <div className="nb-sticker-shelf-heading"><span>SEUS DETALHES</span><small>Adesivos do seu estilo</small></div>
-      <div className="nb-sticker-shelf-items">{visibleStickers.map((sticker)=><span className="nb-decor-sticker" key={sticker.label} title={sticker.label} aria-label={sticker.label}>{sticker.emoji}</span>)}</div>
+      <div className="nb-sticker-shelf-items">{visibleStickers.map((sticker)=><span className="nb-decor-sticker" key={sticker.id} title={sticker.label} aria-label={sticker.label}>{sticker.emoji}</span>)}</div>
     </section>}
 
     <div className="nb-workspace-grid">
