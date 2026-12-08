@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays, NotebookPen, Sparkles, StickyNote, Target, Plus, X } from "lucide-react";
 import { MiniCalendar, PlannerChecklist } from "@/components/NotebookCover";
