@@ -19,7 +19,7 @@ import {
   Plus, Type, Bold, Italic, Highlighter, List, ListTodo,
   ImagePlus, PenLine, Mic, FileDown, Undo2, Redo2, ChevronDown,
 } from "lucide-react";
-import { Callout, FileCard, FontSize, MarginMarker, ResizableImage, StudyColumn, StudyColumns, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
+import { Callout, FileCard, FontSize, MarginMarker, ResizableImage, StickerLabel, StudyColumn, StudyColumns, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
 import { FontFamily, StyledTableCell, StyledTableHeader } from "./editor/format-extensions";
 import { FontFamilyPicker, TableFormatting } from "./editor/FormatExtras";
 import TableGrip from "./editor/TableGrip";
@@ -181,6 +181,9 @@ export default function Editor({
     { label: "Escrever à mão (página inteira)", keywords: "caneta escrever mao manuscrito desenhar caderno s pen pagina inteira camada sobrepor anotar por cima", run: () => startOverlay() },
     { label: "Bloco de caneta (folha dentro do texto)", keywords: "bloco caneta folha escrever mao desenhar ink", run: (e) => e.chain().focus().insertContent({ type: "inkBlock" }).run() },
     { label: "Duas colunas", keywords: "colunas lado a lado composição texto imagem", run: (e) => e.chain().focus().insertContent({ type: "studyColumns", content: [{ type: "studyColumn", content: [{ type: "paragraph" }] }, { type: "studyColumn", content: [{ type: "paragraph" }] }] }).run() },
+    { label: "Etiqueta pastel", keywords: "sticker adesivo etiqueta texto pastel", run: (e) => e.chain().focus().insertContent({ type: "stickerLabel", attrs: { variant: "label", color: "rose" }, content: [{ type: "text", text: "Sua anotação" }] }).run() },
+    { label: "Pílula de texto", keywords: "sticker pill pílula etiqueta", run: (e) => e.chain().focus().insertContent({ type: "stickerLabel", attrs: { variant: "pill", color: "sage" }, content: [{ type: "text", text: "Conceito-chave" }] }).run() },
+    { label: "Fita washi", keywords: "washi tape fita translúcida adesivo", run: (e) => e.chain().focus().insertContent({ type: "stickerLabel", attrs: { variant: "washi", color: "butter" }, content: [{ type: "text", text: "Lembrete" }] }).run() },
     { label: "Imagem", keywords: "imagem foto figura", run: () => imageInput.current?.click() },
     { label: "Copiar página inteira", keywords: "copiar tudo pagina inteira google docs word formatacao", run: () => { void copyWholePage(); } },
     { label: "Colar imagem", keywords: "colar imagem foto copiar area transferencia print", run: () => { void pasteImageFromClipboard(); } },
@@ -246,6 +249,7 @@ export default function Editor({
       FontSize,
       FontFamily,
       MarginMarker,
+      StickerLabel,
       StudyColumns,
       StudyColumn,
       Highlight.configure({ multicolor: true }),
