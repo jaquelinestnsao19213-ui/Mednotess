@@ -1,10 +1,23 @@
 /* Aulas, páginas e cadernos: banner da capa no topo (como na disciplina) e título centralizado logo abaixo */
 .shell:has(.notebook-paper) .subject-banner{display:block;min-height:0;margin:10px 0 4px;background:transparent}
 .shell:has(.notebook-paper) .subject-banner-art{height:150px;border-radius:14px;box-shadow:0 6px 18px rgba(40,38,30,.10)}
+.shell:has(.notebook-paper) .subject-banner-art[data-size="s"]{height:100px}
+.shell:has(.notebook-paper) .subject-banner-art[data-size="l"]{height:210px}
+.shell:has(.notebook-paper) .subject-banner-art .nbc-art{background-position:center var(--banner-pos,44%)}
 .shell:has(.notebook-paper) .subject-banner-heading{display:none}
 .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{display:none!important}
 .shell:has(.notebook-paper) .nb-workspace-topline>span{display:none}
 .shell:has(.notebook-paper) .nb-workspace-section-heading{display:none}
+
+/* Menu ••• do banner: enquadramento da foto e tamanho */
+.shell:has(.notebook-paper) .subject-action-popover{min-width:230px}
+.subject-banner-range{display:grid;gap:8px;padding:10px 12px;color:var(--ink);font-size:.85rem}
+.subject-banner-range small{margin-left:4px;color:var(--muted);font-size:.72rem}
+.subject-banner-range input[type=range]{width:100%;margin:0;accent-color:#71866e}
+.subject-banner-sizes{display:grid;gap:8px;padding:10px 12px;color:var(--ink);font-size:.85rem}
+.subject-banner-sizes>div{display:flex;gap:6px}
+.subject-banner-sizes button{flex:1;padding:8px 6px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-size:.78rem;text-align:center}
+.subject-banner-sizes button[aria-pressed=true]{border-color:#71866e;background:#eef3ea;color:#4d6149;font-weight:650}
 
 /* Título centralizado (quebra em linhas, aparece inteiro) + status embaixo */
 .shell:has(.notebook-paper) .titlebar{display:flex!important;align-items:center;justify-content:center;width:100%;margin:14px 0 6px}
@@ -14,6 +27,8 @@
 .shell:has(.notebook-paper) .titlebar-status{grid-column:1!important;grid-row:auto!important;margin:0;color:#8d9486;text-align:center}
 @media(max-width:560px){
   .shell:has(.notebook-paper) .subject-banner-art{height:112px}
+  .shell:has(.notebook-paper) .subject-banner-art[data-size="s"]{height:76px}
+  .shell:has(.notebook-paper) .subject-banner-art[data-size="l"]{height:160px}
 }
 
 /* Barra de ferramentas discreta: só ícones (Papel, Adesivos, +), no canto da folha, sem ocupar uma linha */
