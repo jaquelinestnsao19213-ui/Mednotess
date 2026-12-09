@@ -392,29 +392,36 @@ function PageView({ id }: { id: string }) {
       </section>
       <input ref={coverInput} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = ""; }} />
 
-      <div className="titlebar">
-  {page.icon && (
-    <button
-      className="icon-btn"
-      aria-label="Trocar ícone"
-      onClick={() => {
-        const v = window.prompt("Digite um emoji para o ícone", page.icon ?? "");
-        if (v !== null) update({ icon: v.trim() || null });
-      }}
-    >
-      {page.icon}
-    </button>
-  )}
-
-  <input
-    className="title-input display"
-    value={page.title}
-    placeholder="Sem título"
-    onChange={(e) => update({ title: e.target.value })}
-    aria-label="Título da página"
-  />
-</div>
-      <p className="muted small">{status === "saving" ? "Salvando…" : "Salvo"}</p>
+      <div
+        className="titlebar"
+        onClick={(e) => {
+          // Tocar na miniatura do caderno abre a personalização (capa, estilo, adesivos)
+          if ((e.target as HTMLElement).closest(".nbc-side.cover-side")) document.querySelector<HTMLButtonElement>(".nb-custom-head button")?.click();
+        }}
+      >
+        {page.icon && (
+          <button
+            className="icon-btn"
+            aria-label="Trocar ícone"
+            onClick={() => {
+              const v = window.prompt("Digite um emoji para o ícone", page.icon ?? "");
+              if (v !== null) update({ icon: v.trim() || null });
+            }}
+          >
+            {page.icon}
+          </button>
+        )}
+        <div className="titlebar-text">
+          <input
+            className="title-input display"
+            value={page.title}
+            placeholder="Sem título"
+            onChange={(e) => update({ title: e.target.value })}
+            aria-label="Título da página"
+          />
+          <p className="muted small titlebar-status">{status === "saving" ? "Salvando…" : "Salvo"}</p>
+        </div>
+      </div>
       <NotebookPersonalization
         value={(page.props?.visual as { coverStyle?: string; theme?: "light" | "midnight"; calendar?: { enabled?: boolean; color?: string; title?: string } } | undefined) ?? {}}
         onChange={(visual) => update({ props: { ...page.props, visual } })}
