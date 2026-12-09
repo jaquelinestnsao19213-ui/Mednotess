@@ -258,6 +258,20 @@ export default function PageAssistant({
   const fabRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef(content);
   contentRef.current = content;
+  useEffect(() => {
+    if (!pageId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.from("pages").select("props").eq("id", pageId).maybeSingle();
+      if (cancelled) return;
+      const saved = (data?.props as Record<string, unknown> | null)?.brainstorm as { nodes?: unknown; edges?: unknown } | undefined;
+      if (Array.isArray(saved?.nodes) && Array.isArray(saved?.edges)) {
+        setBrainstormNodes(saved.nodes as Node[]);
+        setBrainstormEdges(saved.edges as Edge[]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [pageId]);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
