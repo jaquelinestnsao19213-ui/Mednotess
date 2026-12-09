@@ -557,7 +557,7 @@ export default function PageAssistant({
 
   function makeBrainstormGraph(markdown: string) {
     const lines = markdown.split("\n").map((line) => line.trimEnd()).filter((line) => line.trim());
-    const clean = (line: string) => line.replace(/^\s{0,6}#{1,6}\s*/, "").replace(/^\s*[-*+]\s+/, "").replace(/^\s*\\d+[.)]\s+/, "").replace(/\*\*/g, "").replace(/\*/g, "").trim();
+    const clean = (line: string) => line.replace(/^\s{0,6}#{1,6}\s*/, "").replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/\*\*/g, "").replace(/\*/g, "").trim();
     const rootLine = lines.find((line) => /^\s{0,3}#\s+/.test(line)) ?? lines[0] ?? "Ideia central";
     const rootLabel = clean(rootLine).slice(0, 110) || "Ideia central";
     const nodes: Node[] = [{ id: "brain-root", type: "default", position: { x: 30, y: 120 }, data: { label: rootLabel }, style: { background: "#e9e3d7", borderColor: "#b7a88f", minWidth: 150 } }];
@@ -568,7 +568,7 @@ export default function PageAssistant({
     for (const line of lines) {
       if (line === rootLine) continue;
       const heading = line.match(/^\s{0,3}(#{2,6})\s+/);
-      const bullet = line.match(/^(\s*)[-*+]\s+/) || line.match(/^(\s*)\\d+[.)]\s+/);
+      const bullet = line.match(/^(\s*)[-*+]\s+/) || line.match(/^(\s*)\d+[.)]\s+/);
       if (!heading && !bullet) continue;
       const depth = Math.max(1, Math.min(3, heading ? heading[1].length - 1 : Math.floor((bullet?.[1].length ?? 0) / 2) + 1));
       const label = clean(line).slice(0, 150);
