@@ -105,6 +105,8 @@ function PageView({ id }: { id: string }) {
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const coverInput = useRef<HTMLInputElement>(null);
+  const [mariaSelection, setMariaSelection] = useState<string | null>(null);
+  const mariaReplaceRef = useRef<((replacement: string) => void) | null>(null);
 
   // Referência da escrita à mão: a que está guardada na página e os traços a que ela se refere.
   // Se os traços mudarem (escreveu ou mexeu na escrita), a referência passa a ser a desta tela; se só o texto mudou, continua a mesma.
@@ -478,6 +480,7 @@ function PageView({ id }: { id: string }) {
     <Editor 
       key={`${page.id}-${editorVersion}`} 
       initial={toDoc(page.content)} 
+      onAskMaria={(text, replace) => { mariaReplaceRef.current = replace; setMariaSelection(text); }}
       onChange={(raw: JSONContent) => {
         // Guarda junto a largura da folha em que a escrita à mão está posicionada (para o link compartilhado)
         const doc = withInkRef(raw);
@@ -606,7 +609,11 @@ function PageView({ id }: { id: string }) {
       )}
 
       {(isLesson || page.type === "notebook" || page.type === "page") ? <NotebookWorkspace pageId={page.id} title={page.title} items={children} calendarEnabled={(page.props?.visual as { calendar?: { enabled?: boolean } } | undefined)?.calendar?.enabled ?? true} calendarColor={(page.props?.visual as { calendar?: { color?: string } } | undefined)?.calendar?.color ?? "#8b9b82"} calendarTitle={(page.props?.visual as { calendar?: { title?: string } } | undefined)?.calendar?.title ?? "Calendário"} widgets={(page.props?.visual as { widgets?: string[] } | undefined)?.widgets ?? ["calendar", "checklist"]} accentColor={(page.props?.visual as { widgetColor?: string } | undefined)?.widgetColor ?? "#526d62"} stickers={(page.props?.visual as { stickers?: string[] } | undefined)?.stickers ?? []} stickerPack={(page.props?.visual as { stickerPack?: string } | undefined)?.stickerPack ?? "wellness"} paper={paper} onPaperChange={(next) => update({ props: { ...page.props, visual: { ...visual, paper: next } } })} placed={page.props?.placedStickers} onPlacedChange={(list) => update({ props: { ...page.props, placedStickers: list } })}>{isLesson ? <>{editor}{table}</> : <>{table}{editor}</>}</NotebookWorkspace> : <>{table}{editor}</>}
-      <PageAssistant pageId={id} title={page.title} content={toDoc(page.content)} onInsert={insertAssistantText} />
+      <PageAssistant pageId={id} title={page.title} content={toDoc(page.content)} onInsert={insertAssistantText}
+        selectedText={mariaSelection}
+        onReplaceSelection={(replacement) => { mariaReplaceRef.current?.(replacement); mariaReplaceRef.current = null; }}
+        onClearSelection={() => { setMariaSelection(null); mariaReplaceRef.current = null; }}
+      />
       <div className="page-footer-actions">
         <button className="secondary" onClick={() => setMovingSelf(true)}>Mover esta página…</button>
         <button className="danger" onClick={remove}>Excluir página</button>
