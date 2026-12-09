@@ -172,9 +172,33 @@ function PageView({ id }: { id: string }) {
       if (list) blocks.push({ type: list.type, content: list.items });
       list = null;
     };
-    for (const raw of text.split(/\n/)) {
-      const line = raw.trim();
+    const lines = text.split(/\n/);
+    const cellsOf = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
       if (!line) { flush(); continue; }
+      const nextLine = lines[i + 1]?.trim() ?? "";
+      const isTable = line.includes("|") && /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(nextLine);
+      if (isTable) {
+        flush();
+        const headerCells = cellsOf(line);
+        const rows: JSONContent[] = [{
+          type: "tableRow",
+          content: headerCells.map((cell) => ({ type: "tableHeader", content: [{ type: "paragraph", content: inlineNodes(cell) }] })),
+        }];
+        i += 2;
+        while (i < lines.length && lines[i].trim().includes("|")) {
+          const values = cellsOf(lines[i]);
+          rows.push({
+            type: "tableRow",
+            content: headerCells.map((_, index) => ({ type: "tableCell", content: [{ type: "paragraph", content: inlineNodes(values[index] ?? "") }] })),
+          });
+          i++;
+        }
+        i--;
+        blocks.push({ type: "table", content: rows });
+        continue;
+      }
       const heading = line.match(/^(#{1,4})\s+(.*)$/);
       const bullet = line.match(/^[-*•]\s+(.*)$/);
       const numbered = line.match(/^\d+[.)]\s+(.*)$/);
