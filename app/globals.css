@@ -1090,3 +1090,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .img-wrap.dragging .img-box { opacity: .3; }
 .img-ghost { position: fixed; z-index: 300; pointer-events: none; opacity: .85; border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); height: auto; }
 .img-dropline { position: fixed; z-index: 299; display: none; height: 4px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+
+
+/* Etiquetas decorativas editáveis: adesivos pastel, pílulas e fita washi. */
+.sticker-label { display: table; max-width: 100%; margin: 12px 0; padding: 7px 13px; font-weight: 650; line-height: 1.35; }
+.sticker-label[data-sticker-variant="label"] { border-radius: 7px 7px 7px 2px; }
+.sticker-label[data-sticker-variant="pill"] { border-radius: 999px; padding: 6px 14px; font-size: .88em; }
+.sticker-label[data-sticker-variant="washi"] { border-radius: 2px; padding: 5px 16px; transform: rotate(-1deg); font-weight: 600; }
+.sticker-label[data-sticker-color="rose"] { background: rgba(242,185,200,.58); color: #68404c; }
+.sticker-label[data-sticker-color="lilac"] { background: rgba(213,196,239,.62); color: #55446d; }
+.sticker-label[data-sticker-color="sage"] { background: rgba(197,216,194,.68); color: #405b43; }
+.sticker-label[data-sticker-color="butter"] { background: rgba(241,225,169,.72); color: #66572d; }
+
