@@ -1,0 +1,9 @@
+/* Adesivos: área de toque maior nas alças e menos interferência do navegador ao editar */
+.nb-sticker-handle::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.nb-placed-sticker.is-editing {
+  -webkit-touch-callout: none;
+}
