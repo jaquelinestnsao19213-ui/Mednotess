@@ -90,9 +90,11 @@ const SIZES: { name: string; v: string | null }[] = [
 export default function Editor({
   initial,
   onChange,
+  onAskMaria,
 }: {
   initial: JSONContent;
   onChange: (doc: JSONContent) => void;
+  onAskMaria?: (text: string, replace: (replacement: string) => void) => void;
 }) {
   const imageInput = useRef<HTMLInputElement>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
@@ -717,6 +719,21 @@ export default function Editor({
         tippyOptions={{ duration: 100, placement: coarse ? "bottom" : "top", offset: coarse ? [0, 44] : [0, 10], maxWidth: "none" }}
       >
         <div className={holding ? "bubble is-hold" : "bubble"} onMouseDown={keep}>
+          <button type="button" aria-label="Pedir à Maria para editar somente o trecho selecionado" className="txt" onClick={() => {
+            const { from, to } = editor.state.selection;
+            const selected = editor.state.doc.textBetween(from, to, "\n\n").trim();
+            if (!selected) return;
+            onAskMaria?.(selected, (replacement) => {
+              const current = editor.state.doc.textBetween(from, to, "\n\n").trim();
+              if (current !== selected) { setMessage("O trecho mudou enquanto a Maria preparava a sugestão. Selecione-o novamente."); return; }
+              const html = markdownToHtml(replacement);
+              const parsed = new window.DOMParser().parseFromString(html, "text/html");
+              const slice = PMDOMParser.fromSchema(editor.schema).parseSlice(parsed.body, { preserveWhitespace: true });
+              editor.view.dispatch(editor.state.tr.replaceRange(from, to, slice).scrollIntoView());
+              editor.commands.focus();
+              setMessage("Trecho atualizado. O restante da página foi preservado.");
+            });
+          }}>✦ Maria</button>
           <button type="button" aria-label="Copiar texto selecionado" className="txt" onClick={() => { void copySelection(); }}>Copiar</button>
           <button type="button" aria-label="Selecionar o parágrafo inteiro" className="txt" onClick={selectParagraph}>Parágrafo</button>
           <button type="button" aria-label="Negrito" className={editor.isActive("bold") ? "on" : ""} onClick={() => chain().toggleBold().run()}><b>B</b></button>
