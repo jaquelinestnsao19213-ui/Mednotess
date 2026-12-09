@@ -1,0 +1,11 @@
+/* Aulas e páginas: cabeçalho compacto com um único menu "+ Adicionar" à direita */
+.subpages-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 10px}
+.subpages-head.is-empty{justify-content:flex-end;margin:0 0 8px}
+.subpages-head h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:1.15rem;font-weight:500;color:var(--ink)}
+.add-menu{position:relative}
+.add-menu-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:1px solid #e1e5db;border-radius:999px;background:#fbfaf6;color:#5f6d5c;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.add-menu-btn[aria-expanded=true]{background:#f0f4ed;border-color:#8fa78b}
+.add-menu-backdrop{position:fixed;inset:0;z-index:20}
+.add-menu-pop{position:absolute;z-index:21;right:0;top:calc(100% + 6px);display:grid;min-width:184px;padding:5px;border:1px solid #e7e4da;border-radius:14px;background:#fffefa;box-shadow:0 12px 30px rgba(35,40,30,.14)}
+.add-menu-pop button{display:flex;align-items:center;gap:9px;width:100%;padding:10px 11px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:inherit;font-size:.88rem;text-align:left;cursor:pointer}
+.add-menu-pop button:hover,.add-menu-pop button:focus-visible{background:#f3f6ef}
