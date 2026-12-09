@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import AuthGate from "@/components/AuthGate";
 import { PageLayoutApply } from "@/components/editor/PageLayout";
 import "./globals.css";
+import "@xyflow/react/dist/style.css";
 import "./dashboard.css";
 import "./rotina/rotina.css";
 import "./resource-library.css";
