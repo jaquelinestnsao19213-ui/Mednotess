@@ -15,6 +15,20 @@ function jsonError(message: string, status: number) {
   );
 }
 
+// Explica o motivo mais comum da falha da OpenAI, para a pessoa saber o que ajustar.
+function whisperErrorMessage(status: number) {
+  if (status === 401 || status === 403) {
+    return "A chave da OpenAI (OPENAI_API_KEY) foi recusada. Confira se ela está correta no ambiente do servidor.";
+  }
+  if (status === 429) {
+    return "A conta da OpenAI está sem saldo ou atingiu o limite de uso. Confira o faturamento da OpenAI.";
+  }
+  if (status === 400 || status === 415) {
+    return "A OpenAI não aceitou o formato deste áudio. Grave de novo.";
+  }
+  return "Não foi possível transcrever o áudio agora. Tente novamente em instantes.";
+}
+
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
   const tokenMatch = authorization.match(/^Bearer\s+([^\s]+)$/i);
@@ -103,10 +117,7 @@ export async function POST(request: Request) {
 
     if (!transcriptionResponse.ok) {
       console.error("Whisper error:", transcriptionResponse.status);
-      return jsonError(
-        "Não foi possível transcrever o áudio. Confira sua chave da OpenAI.",
-        502
-      );
+      return jsonError(whisperErrorMessage(transcriptionResponse.status), 502);
     }
 
     const transcriptionData = (await transcriptionResponse.json()) as { text?: string };
