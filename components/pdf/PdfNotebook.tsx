@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { loadPdfjs } from "@/lib/pdfjs";
 import PdfPageView from "./PdfPageView";
+import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, Pen, StickyNote, TextCursor } from "lucide-react";
 import { usePdfAnnotations } from "./usePdfAnnotations";
 import {
   EMPTY,
@@ -35,6 +36,13 @@ type Pinch = { a: number; b: number; d0: number; z0: number; ax: number; ay: num
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const viewKey = (url: string) => `mednotes:pdf-view:${url}`;
+const ICONS = { hand: Hand, pen: Pen, highlighter: Highlighter, circle: Circle, eraser: Eraser, lasso: LassoSelect, note: StickyNote, select: TextCursor, clip: Crop };
+
+function ToolIcon({ id }: { id: Tool }) {
+  const Icon = ICONS[id];
+  return <Icon size={18} aria-hidden="true" />;
+}
+
 const TOOL_KEY = "mednotes:pdf-tools";
 
 function readView(url: string): ViewPrefs {
@@ -98,7 +106,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   const [full, setFull] = useState(false);
 
   const [tool, setTool] = useState<Tool>("hand");
-  const [toolsExpanded, setToolsExpanded] = useState(false);
+  const toolsExpanded = true;
   const [colors, setColors] = useState(toolPrefs.colors);
   const [sizeIdx, setSizeIdx] = useState(toolPrefs.sizeIdx);
   const [fingerDraw, setFingerDraw] = useState(toolPrefs.fingerDraw ?? true);
@@ -674,7 +682,6 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   const widths = tool === "highlighter" ? MARK_WIDTHS : PEN_WIDTHS;
   const showSize = tool === "pen" || tool === "highlighter" || tool === "circle";
   const drawingTool = tool === "pen" || tool === "highlighter" || tool === "circle" || tool === "eraser";
-  const activeTool = TOOLS.find((t) => t.id === tool);
 
   function reveal(pg: number | null) {
     if (pg === null) return;
@@ -861,29 +868,13 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
 
       <div className="pdfnb-tools-wrap">
         <div className="pdfnb-tools-head">
-          <span className="pdfnb-tool-current">
-            {activeTool?.glyph} {activeTool?.label ?? "Navegar"}
+          <span className="pdfnb-status" role="status">
+            {ann.status === "error" && !ann.loadError ? (
+              <button type="button" className="pdfnb-btn" onClick={ann.retrySave}>Erro ao salvar — tentar de novo</button>
+            ) : (
+              statusText
+            )}
           </span>
-
-          {!toolsExpanded && (
-            <span className="pdfnb-status" role="status">
-              {ann.status === "error" && !ann.loadError ? (
-                <button type="button" className="pdfnb-btn" onClick={ann.retrySave}>Erro ao salvar — tentar de novo</button>
-              ) : (
-                statusText
-              )}
-            </span>
-          )}
-
-          <button
-            type="button"
-            className="pdfnb-btn pdfnb-tools-toggle"
-            aria-expanded={toolsExpanded}
-            onClick={() => setToolsExpanded((v) => !v)}
-          >
-            {toolsExpanded ? "Recolher ferramentas" : "Ferramentas"}
-            <span aria-hidden="true">{toolsExpanded ? "⌃" : "⌄"}</span>
-          </button>
         </div>
 
         {toolsExpanded && (
@@ -899,7 +890,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 disabled={t.id !== "hand" && t.id !== "select" && t.id !== "clip" && !editable}
                 onClick={() => chooseTool(t.id)}
               >
-                <span aria-hidden="true">{t.glyph}</span>&nbsp;{t.label}
+                <ToolIcon id={t.id} />
               </button>
             ))}
             {colorKey && (
