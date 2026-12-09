@@ -302,6 +302,32 @@ export const WebEmbed = Node.create({
   },
 });
 
+// Etiquetas decorativas editáveis: adesivo pastel, pílula e fita washi.
+export const StickerLabel = Node.create({
+  name: "stickerLabel",
+  group: "block",
+  content: "inline*",
+  defining: true,
+  addAttributes() {
+    return {
+      variant: {
+        default: "label",
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-sticker-variant") || "label",
+        renderHTML: (attrs: Record<string, unknown>) => ({ "data-sticker-variant": String(attrs.variant || "label") }),
+      },
+      color: {
+        default: "rose",
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-sticker-color") || "rose",
+        renderHTML: (attrs: Record<string, unknown>) => ({ "data-sticker-color": String(attrs.color || "rose") }),
+      },
+    };
+  },
+  parseHTML() { return [{ tag: "div[data-sticker-label]" }]; },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-sticker-label": "", class: "sticker-label" }), 0];
+  },
+});
+
 // Garante sempre uma linha livre no fim da página, para continuar escrevendo depois de tabelas, imagens etc.
 export const TrailingNode = Extension.create({
   name: "trailingNode",
