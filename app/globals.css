@@ -1167,3 +1167,130 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 /* Área de leitura confortável em telas maiores; preferências de largura do usuário continuam prevalecendo. */
 .shell:has(.editor) { max-width: 800px; }
 .editor-page--lined .tiptap > * { margin-block: 0; }
+
+
+/* Caderno de estudos — cabeçalho editorial compacto */
+.shell:has(.notebook-page-header) {
+  width: 100%;
+  max-width: min(1120px, 100%);
+  padding-left: clamp(18px, 3.2vw, 42px);
+  padding-right: clamp(18px, 3.2vw, 42px);
+}
+.notebook-page-header {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(18px, 3vw, 30px);
+  margin: 8px 0 14px;
+  min-width: 0;
+}
+.notebook-cover-slot { width: 116px; min-width: 0; }
+.notebook-page-header .cover,
+.notebook-cover-placeholder {
+  width: 116px;
+  height: 148px;
+  min-height: 148px;
+  margin: 0;
+  border-radius: 11px;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 5px 16px rgba(34, 38, 34, .12);
+}
+.notebook-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--line);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  color: var(--muted);
+}
+.notebook-cover-placeholder span { font-size: 1.7rem; line-height: 1; color: var(--accent); }
+.notebook-cover-placeholder small { font-size: .72rem; }
+.notebook-page-header .cover-actions {
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.notebook-page-header .cover-actions .secondary {
+  padding: 5px 7px;
+  font-size: .68rem;
+}
+.notebook-title-area { min-width: 0; display: grid; align-content: center; gap: 5px; }
+.notebook-page-header .titlebar {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.notebook-page-header .titlebar .title-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  text-align: left;
+  font-size: clamp(28px, 3vw, 32px);
+  line-height: 1.16;
+  letter-spacing: -.035em;
+}
+.notebook-page-header .titlebar .icon-btn { font-size: 1.45rem; }
+.notebook-page-header .notebook-save-status {
+  margin: 0;
+  font-size: .76rem;
+  letter-spacing: .01em;
+}
+.notebook-actionbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+}
+.notebook-actionbar > * { min-width: 0; margin: 0; }
+.notebook-actionbar .nb-custom { flex: 1 1 260px; margin: 0; padding: 0; border: 0; background: transparent; }
+.notebook-actionbar .nb-custom-head { min-height: 38px; }
+.notebook-actionbar .nb-custom-panel { margin-top: 8px; }
+.notebook-page-header ~ .notebook-actionbar + .notice { margin-top: 8px; }
+.shell:has(.notebook-page-header) .nb-workspace { margin-top: 18px; }
+.shell:has(.notebook-page-header) .nb-workspace-main { min-width: 0; }
+.shell:has(.notebook-page-header) .editor { margin-top: 10px; }
+.shell:has(.notebook-page-header) .editor-page { padding-left: clamp(24px, 5vw, 58px); padding-right: clamp(24px, 5vw, 58px); }
+.shell:has(.notebook-page-header) .crumbs {
+  margin: 3px 0 10px;
+  font-size: .76rem;
+  gap: 3px;
+}
+@media (max-width: 600px) {
+  .shell:has(.notebook-page-header) {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .notebook-page-header {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 13px;
+    margin: 6px 0 12px;
+  }
+  .notebook-cover-slot { width: 88px; }
+  .notebook-page-header .cover,
+  .notebook-cover-placeholder {
+    width: 88px;
+    height: 116px;
+    min-height: 116px;
+    border-radius: 9px;
+  }
+  .notebook-page-header .titlebar { gap: 5px; }
+  .notebook-page-header .titlebar .title-input { font-size: clamp(23px, 6vw, 28px); }
+  .notebook-page-header .titlebar .icon-btn { font-size: 1.2rem; padding: 2px; }
+  .notebook-actionbar { gap: 8px; padding: 9px; }
+  .shell:has(.notebook-page-header) .editor-page { padding: 18px 14px; }
+}
