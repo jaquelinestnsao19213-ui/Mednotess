@@ -20,6 +20,7 @@ type ChatMessage = {
   files?: FileInfo[];
   insertText?: string | null;
   inserted?: boolean;
+  replacesSelection?: boolean;
   isError?: boolean;
   cards?: AssistantCard[];
   cardsUi?: CardsUi;
@@ -207,6 +208,11 @@ const CSS = `
 .pa-send:hover:not(:disabled){filter:brightness(1.1)}
 .pa-send:disabled{background:var(--pa-line);color:var(--pa-muted);cursor:not-allowed}
 .pa-note{margin:8px 2px 0;color:var(--pa-muted);font-size:.72rem;line-height:1.35}
+.pa-selection{margin:0 0 9px;padding:9px 11px;border:1px solid var(--pa-accent);border-radius:12px;background:var(--pa-accent-soft)}
+.pa-selection>div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--pa-accent);font-size:.78rem}
+.pa-selection>div button{border:0;background:transparent;color:var(--pa-muted);font-size:18px;cursor:pointer}
+.pa-selection p{margin:5px 0;color:var(--pa-ink);font-size:.8rem;line-height:1.35;white-space:pre-wrap}
+.pa-selection small{color:var(--pa-muted);font-size:.7rem}
 .pa-modes{display:flex;gap:6px;padding:0 0 9px;overflow-x:auto}
 .pa-mode{padding:6px 10px;border:1px solid var(--pa-line);border-radius:999px;background:var(--pa-bg);color:var(--pa-muted);font-size:.75rem;font-weight:650;white-space:nowrap;cursor:pointer}
 .pa-mode.active{background:var(--pa-accent-soft);border-color:var(--pa-accent);color:var(--pa-accent)}
@@ -226,11 +232,17 @@ export default function PageAssistant({
   title,
   content,
   onInsert,
+  selectedText,
+  onReplaceSelection,
+  onClearSelection,
 }: {
   pageId?: string;
   title?: string;
   content?: unknown;
   onInsert?: (text: string) => void;
+  selectedText?: string | null;
+  onReplaceSelection?: (text: string) => void;
+  onClearSelection?: () => void;
 }) {
   const scope = `page:${pageId ?? "sem-pagina"}`;
   const [open, setOpen] = useState(false);
@@ -258,6 +270,13 @@ export default function PageAssistant({
   const fabRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef(content);
   contentRef.current = content;
+  useEffect(() => {
+    if (!selectedText) return;
+    setOpen(true);
+    setShowHistory(false);
+    setNotice("Trecho selecionado. Diga à Maria como deseja modificá-lo; o restante da página não será alterado.");
+    window.setTimeout(() => inputRef.current?.focus(), 80);
+  }, [selectedText]);
   useEffect(() => {
     if (!pageId) return;
     let cancelled = false;
@@ -523,7 +542,7 @@ export default function PageAssistant({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ messages: history, pageContext: { title: (title ?? "").slice(0, 300), text: pageText }, pageFiles, mode }),
+        body: JSON.stringify({ messages: history, pageContext: { title: (title ?? "").slice(0, 300), text: pageText }, pageFiles, mode, selectionText: selectedText?.slice(0, 8000) ?? null }),
       });
       const result = (await response.json()) as { message?: string; insertText?: string | null; cards?: unknown; error?: string };
       if (!response.ok || !result.message) throw new Error(result.error ?? "Não foi possível obter uma resposta agora.");
@@ -534,6 +553,7 @@ export default function PageAssistant({
         content: result.message,
         cards: cards.length ? cards : undefined,
         insertText: !cards.length && result.insertText?.trim() ? result.insertText : null,
+        replacesSelection: Boolean(selectedText && !cards.length && result.insertText?.trim()),
       };
       setMessages((current) => [...current, reply]);
       if (mode === "brainstorm" && reply.insertText) {
@@ -807,7 +827,11 @@ export default function PageAssistant({
                         <div className="pa-block-h"><strong>Sugestão para a página</strong></div>
                         <div className="pa-block-b pa-md"><Markdown text={m.insertText} /></div>
                         <div className="pa-block-a">
-                          <button type="button" className="pa-btn main" onClick={() => { onInsert?.(m.insertText!); patchMessage(m.id, { insertText: null, inserted: true }); }}>Inserir na Página</button>
+                          <button type="button" className="pa-btn main" onClick={() => {
+                            if (m.replacesSelection) { onReplaceSelection?.(m.insertText!); onClearSelection?.(); }
+                            else onInsert?.(m.insertText!);
+                            patchMessage(m.id, { insertText: null, inserted: true });
+                          }}>{m.replacesSelection ? "Substituir somente este trecho" : "Inserir na Página"}</button>
                           <button type="button" className="pa-btn" onClick={() => patchMessage(m.id, { insertText: null })}>Descartar</button>
                         </div>
                       </div>
@@ -826,6 +850,11 @@ export default function PageAssistant({
         )}
 
         <div className="pa-foot">
+          {selectedText && <div className="pa-selection">
+            <div><strong>Trecho selecionado para edição</strong><button type="button" aria-label="Cancelar seleção" onClick={onClearSelection}>×</button></div>
+            <p>{selectedText.length > 240 ? selectedText.slice(0, 240) + "…" : selectedText}</p>
+            <small>Maria vai trabalhar apenas neste conteúdo.</small>
+          </div>}
           <div className="pa-modes" role="group" aria-label="Modo da Maria">
             <button type="button" className={`pa-mode${mode === "chat" ? " active" : ""}`} onClick={() => setMode("chat")}>Conversar</button>
             <button type="button" className={`pa-mode${mode === "create" ? " active" : ""}`} onClick={() => setMode("create")}>Criar na página</button>
@@ -860,7 +889,7 @@ export default function PageAssistant({
               value={draft}
               maxLength={4000}
               disabled={loading}
-              placeholder="Pergunte, fale 🎤 ou peça flashcards, questões…"
+              placeholder={selectedText ? "Como deseja modificar somente este trecho?" : "Pergunte, fale 🎤 ou peça flashcards, questões…"}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
             />
