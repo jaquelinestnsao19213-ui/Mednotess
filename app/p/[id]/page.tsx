@@ -300,7 +300,15 @@ function PageView({ id }: { id: string }) {
   async function onCover(file: File | undefined) {
     if (!file) return;
     try {
-      update({ cover_url: await uploadFile(file) });
+      const url = await uploadFile(file);
+      const patch: Partial<PageRow> = { cover_url: url };
+      // Uma capa ilustrada escolhida tem prioridade sobre a foto; ao enviar uma foto, ela passa a aparecer no banner.
+      const v = { ...((page?.props?.visual ?? {}) as Record<string, unknown>) };
+      if (v.coverStyle && page) {
+        delete v.coverStyle;
+        patch.props = { ...page.props, visual: v };
+      }
+      update(patch);
     } catch {
       setError("Não foi possível enviar a capa. Confira se rodou o schema2.sql no Supabase.");
     }
@@ -329,6 +337,11 @@ function PageView({ id }: { id: string }) {
   const isLesson = page.type === "lesson";
   const visual = (page.props?.visual ?? {}) as Record<string, unknown>;
   const paper = visual.paper as PaperSetting | undefined;
+
+  // Ajustes do banner: enquadramento da foto (0% = topo, 100% = base) e altura (baixo, médio, alto).
+  const bannerPos = typeof visual.bannerPos === "number" ? Math.min(100, Math.max(0, visual.bannerPos)) : 44;
+  const bannerSize = visual.bannerSize === "s" || visual.bannerSize === "l" ? visual.bannerSize : "m";
+  const setBanner = (patch: Record<string, unknown>) => update({ props: { ...page.props, visual: { ...visual, ...patch } } });
 
   const table = (
     <SubpagesTable
@@ -370,7 +383,7 @@ function PageView({ id }: { id: string }) {
       </nav>
 
       <section className="subject-banner" style={{ ["--subject-color" as string]: (visual.widgetColor as string | undefined) ?? "#526d62" }}>
-        <div className="subject-banner-art">
+        <div className="subject-banner-art" data-size={bannerSize} style={{ ["--banner-pos" as string]: `${bannerPos}%` }}>
           <CoverArt id={page.id} visual={visual} name={page.title} photo={page.cover_url ?? null} />
         </div>
         <div className="subject-banner-actions">
@@ -379,6 +392,20 @@ function PageView({ id }: { id: string }) {
             <div className="subject-action-popover">
               <button type="button" onClick={() => coverInput.current?.click()}>{page.cover_url ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
               {page.cover_url && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto do banner</button>}
+              {page.cover_url && (
+                <label className="subject-banner-range">
+                  <span>Enquadramento da foto <small>{bannerPos < 34 ? "mais para cima" : bannerPos > 66 ? "mais para baixo" : "centro"}</small></span>
+                  <input type="range" min={0} max={100} step={1} value={bannerPos} aria-label="Enquadramento da foto" onChange={(e) => setBanner({ bannerPos: Number(e.target.value) })} />
+                </label>
+              )}
+              <div className="subject-banner-sizes" role="group" aria-label="Tamanho do banner">
+                <span>Tamanho do banner</span>
+                <div>
+                  {([["s", "Baixo"], ["m", "Médio"], ["l", "Alto"]] as const).map(([key, label]) => (
+                    <button type="button" key={key} aria-pressed={bannerSize === key} onClick={() => setBanner({ bannerSize: key })}>{label}</button>
+                  ))}
+                </div>
+              </div>
             </div>
           </details>
         </div>
