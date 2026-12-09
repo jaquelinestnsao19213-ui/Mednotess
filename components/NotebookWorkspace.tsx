@@ -95,6 +95,7 @@ export default function NotebookWorkspace({
   placedRef.current = placed;
   const notifyRef = useRef(onPlacedChange);
   notifyRef.current = onPlacedChange;
+  const gestureRef = useRef<{ uid: string; addPointer: (id: number, x: number, y: number) => void } | null>(null);
 
   const packId = stickerCatalog[stickerPack] ? stickerPack : "wellness";
   const packName = PACK_NAMES[packId] ?? "do estilo";
@@ -183,28 +184,70 @@ export default function NotebookWorkspace({
     event.stopPropagation();
     event.preventDefault();
     setSelectedId(item.uid);
+
+    // Um segundo dedo no mesmo adesivo ativa o gesto de pinça.
+    const running = gestureRef.current;
+    if (running) {
+      if (running.uid === item.uid) running.addPointer(event.pointerId, event.clientX, event.clientY);
+      return;
+    }
+
     const rect = canvas.getBoundingClientRect();
     const cx = rect.left + (item.x / 100) * rect.width;
     const cy = rect.top + (item.y / 100) * rect.height;
     const startX = event.clientX;
     const startY = event.clientY;
     const angleOffset = (Math.atan2(startY - cy, startX - cx) * 180) / Math.PI - item.rotate;
+    const pointers = new Map<number, { x: number; y: number }>([[event.pointerId, { x: startX, y: startY }]]);
+    let pinch: { dist: number; size: number } | null = null;
     let latest: Partial<PlacedSticker> = {};
-    const move = (ev: PointerEvent) => {
-      if (mode === "move") {
-        latest = { x: clamp(item.x + ((ev.clientX - startX) / rect.width) * 100, 0, 100), y: clamp(item.y + ((ev.clientY - startY) / rect.height) * 100, 0, 100) };
-      } else if (mode === "resize") {
-        latest = { size: Math.round(clamp(Math.hypot(ev.clientX - cx, ev.clientY - cy) * Math.SQRT2, 28, 500)) };
-      } else {
-        latest = { rotate: Math.round((Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI - angleOffset) };
-      }
+
+    const spread = () => {
+      const [a, b] = Array.from(pointers.values());
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    const apply = (patch: Partial<PlacedSticker>) => {
+      latest = { ...latest, ...patch };
       setPlaced((current) => current.map((entry) => (entry.uid === item.uid ? { ...entry, ...latest } : entry)));
     };
-    const end = () => {
+
+    const move = (ev: PointerEvent) => {
+      if (!pointers.has(ev.pointerId)) return;
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pointers.size >= 2) {
+        if (!pinch) pinch = { dist: Math.max(1, spread()), size: latest.size ?? item.size };
+        apply({ size: Math.round(clamp(pinch.size * (spread() / pinch.dist), 28, 500)) });
+        return;
+      }
+      if (pinch) return;
+      if (mode === "move") {
+        apply({
+          x: clamp(item.x + ((ev.clientX - startX) / rect.width) * 100, 0, 100),
+          y: clamp(item.y + ((ev.clientY - startY) / rect.height) * 100, 0, 100),
+        });
+      } else if (mode === "resize") {
+        apply({ size: Math.round(clamp(Math.hypot(ev.clientX - cx, ev.clientY - cy) * Math.SQRT2, 28, 500)) });
+      } else {
+        apply({ rotate: Math.round((Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI - angleOffset) });
+      }
+    };
+
+    const end = (ev: PointerEvent) => {
+      if (!pointers.delete(ev.pointerId)) return;
+      if (pointers.size > 0) return;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
+      gestureRef.current = null;
       commit(placedRef.current.map((entry) => (entry.uid === item.uid ? { ...entry, ...latest } : entry)));
+    };
+
+    gestureRef.current = {
+      uid: item.uid,
+      addPointer: (id, x, y) => {
+        pointers.set(id, { x, y });
+        if (pointers.size === 2) pinch = { dist: Math.max(1, spread()), size: latest.size ?? item.size };
+      },
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
@@ -373,12 +416,15 @@ export default function NotebookWorkspace({
             })}
           </div>
           {placed.length > 0 && (
-            <div className="nb-sticker-controls">
+            <div
+              className="nb-sticker-controls"
+              style={{ position: "sticky", bottom: 12, zIndex: 20, width: "fit-content", padding: 6, borderRadius: 999, background: "rgba(251,252,248,.94)", boxShadow: "0 4px 14px rgba(32,36,30,.14)" }}
+            >
               <button type="button" onClick={() => { setEditStickers((value) => !value); setSelectedId(null); }}>
                 {editStickers ? <Check size={14} /> : <Move size={14} />}
                 {editStickers ? "Concluir edição" : "Editar adesivos"}
               </button>
-              {editStickers && <span className="nb-hint">Toque num adesivo para selecionar</span>}
+              {editStickers && <span className="nb-hint">Arraste para mover · pinça com 2 dedos para aumentar</span>}
             </div>
           )}
         </main>
