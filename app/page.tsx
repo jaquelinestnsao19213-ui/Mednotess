@@ -226,16 +226,6 @@ export default function Dashboard() {
               Ver painel <b aria-hidden="true">↗</b>
             </span>
           </Link>
-
-          <Link href="/reunioes" className="workspace-card workspace-planner">
-            <span className="workspace-icon" aria-hidden="true">🎙</span>
-            <span className="workspace-label">INTELIGÊNCIA ARTIFICIAL</span>
-            <strong>Anotações IA</strong>
-            <span>Grave reuniões e transforme áudio em anotações organizadas.</span>
-            <span className="workspace-link">
-              Abrir transcritor <b aria-hidden="true">↗</b>
-            </span>
-          </Link>
         </div>
       </section>
 

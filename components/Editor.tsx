@@ -17,7 +17,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
 import {
   Plus, Type, Bold, Italic, Highlighter, List, ListTodo,
-  ImagePlus, PenLine, Mic, FileDown, Undo2, Redo2, ChevronDown,
+  ImagePlus, PenLine, Mic, AudioLines, FileDown, Undo2, Redo2, ChevronDown,
 } from "lucide-react";
 import { Callout, FileCard, FontSize, ResizableImage, StickerLabel, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
 import { FontFamily, StyledTableCell, StyledTableHeader } from "./editor/format-extensions";
@@ -28,6 +28,7 @@ import { InkBlock } from "./editor/ink-extension";
 import InkOverlay, { readInkLayer, type InkLayer, type InkReflow } from "./editor/InkOverlay";
 import { PasteEnhancer } from "./editor/paste-enhancer";
 import AudioRecorder, { type RecordingData } from "./editor/AudioRecorder";
+import TranscribeRecorder from "./editor/TranscribeRecorder";
 import MediaIndex from "./editor/MediaIndex";
 import { fileExtension, uploadFile } from "@/lib/upload";
 import { extFromFile, mediaErrorMessage, mediaKindOf, parseVideoLink, uploadMedia } from "@/lib/media";
@@ -112,6 +113,7 @@ export default function Editor({
   const [linkValue, setLinkValue] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const [recorder, setRecorder] = useState(false);
+  const [transcriber, setTranscriber] = useState(false);
   const [videoLinkBox, setVideoLinkBox] = useState(false);
   const [videoLinkValue, setVideoLinkValue] = useState("");
   const [videoLinkError, setVideoLinkError] = useState<string | null>(null);
@@ -187,6 +189,7 @@ export default function Editor({
     { label: "PDF", keywords: "pdf arquivo anexo", run: () => pdfInput.current?.click() },
     { label: "Site", keywords: "site link url pagina web incorporar embed", run: () => { setLinkValue(""); setLinkError(null); setLinkBox(true); } },
     { label: "Gravar áudio", keywords: "gravar audio microfone voz explicacao gravacao", run: () => setRecorder(true) },
+    { label: "Transcrever áudio (resumo ou texto)", keywords: "transcrever transcricao gravar aula reuniao resumo ia audio", run: () => setTranscriber(true) },
     { label: "Áudio (arquivo)", keywords: "audio mp3 m4a som arquivo enviar upload", run: () => audioInput.current?.click() },
     { label: "Vídeo (arquivo)", keywords: "video mp4 arquivo enviar upload", run: () => videoInput.current?.click() },
     { label: "Vídeo (link)", keywords: "video youtube vimeo link aula", run: () => { setVideoLinkValue(""); setVideoLinkError(null); setVideoLinkBox(true); } },
@@ -549,6 +552,13 @@ export default function Editor({
       })
       .run();
     setRecorder(false);
+  }
+
+  // Resultado da transcrição (resumo e/ou transcrição, já em HTML): entra na página, na posição do cursor.
+  function insertTranscription(html: string) {
+    const e = editorRef.current;
+    if (e && html) e.chain().focus().insertContent(html).run();
+    setTranscriber(false);
   }
 
   function insertVideoLink() {
@@ -1016,6 +1026,10 @@ export default function Editor({
                 <Mic size={18} />
               </button>
 
+              <button type="button" title="Gravar e transcrever (resumo ou texto)" aria-label="Gravar e transcrever áudio" onClick={() => setTranscriber(true)}>
+                <AudioLines size={18} />
+              </button>
+
               <button type="button" title="Baixar PDF" aria-label="Baixar PDF" className="pdf-export-btn" onClick={exportPdf}>
                 <FileDown size={18} />
               </button>
@@ -1091,6 +1105,7 @@ export default function Editor({
       )}
 
       {recorder && <AudioRecorder onClose={() => setRecorder(false)} onSave={saveRecording} />}
+      {transcriber && <TranscribeRecorder onClose={() => setTranscriber(false)} onInsert={insertTranscription} />}
 
       <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void send(files, "image"); }} />
       <input ref={pdfInput} type="file" accept="application/pdf" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void send(files, "pdf"); }} />

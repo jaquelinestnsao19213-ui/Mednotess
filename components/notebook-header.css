@@ -41,10 +41,15 @@
 .nb-topline-actions>button[aria-expanded=true],.nb-topline-actions .add-menu-btn[aria-expanded=true]{background:#eef3ea}
 .shell:has(.notebook-paper) .nb-paper-panel,.shell:has(.notebook-paper) .nb-sticker-drawer{margin-top:44px}
 
-/* Celular: botão do Agente vira um círculo só com o ícone, e o texto termina acima dele */
+/* Botão da Maria (Agente): o ícone agora é desenhado como forma (SVG), sempre no centro exato do círculo.
+   Antes era o caractere de texto "✦", que fica deslocado porque cada fonte o posiciona de um jeito. */
+.pa-root .pa-fab{display:grid;place-items:center;width:52px;height:52px;padding:0;gap:0;font-size:0;line-height:0;background:linear-gradient(145deg,#17a095 0%,#0f766e 55%,#0b5f58 100%);box-shadow:0 10px 26px rgb(15 118 110 / .38),0 2px 6px rgb(0 0 0 / .18);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+.pa-root .pa-fab>span{display:none}
+.pa-root .pa-fab::before{content:"";display:block;width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6.4 4.1 9.6 10.5 10.5-6.4.9-9.6 4.1-10.5 10.5-.9-6.4-4.1-9.6-10.5-10.5 6.4-.9 9.6-4.1 10.5-10.5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6.4 4.1 9.6 10.5 10.5-6.4.9-9.6 4.1-10.5 10.5-.9-6.4-4.1-9.6-10.5-10.5 6.4-.9 9.6-4.1 10.5-10.5z'/%3E%3C/svg%3E") center/contain no-repeat}
+.pa-root .pa-fab[aria-expanded="true"]::before{width:20px;height:20px;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5l14 14M19 5L5 19' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.pa-root .pa-fab:active{transform:scale(.94)}
+
+/* Celular/tablet: o texto da página termina acima do botão */
 @media(max-width:640px),(pointer:coarse){
-  .pa-root .pa-fab{width:48px;height:48px;padding:0;gap:0;justify-content:center;font-size:0}
-  .pa-root .pa-fab::before{content:"✦";font-size:1.25rem;line-height:1}
-  .pa-root .pa-fab[aria-expanded="true"]::before{content:"✕";font-size:1.05rem}
   .nb-workspace-main{padding-bottom:84px}
 }
