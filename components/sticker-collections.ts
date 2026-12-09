@@ -1,7 +1,9 @@
 // Coleções de adesivos ilustrados originais (SVG com fundo transparente). Cada um vira uma imagem que se coloca, move, gira e redimensiona na página.
+import { PLANNER_COLLECTIONS, PLANNER_STICKERS } from "./sticker-collections-planner";
+
 export type IllustratedSticker = { id: string; name: string; collection: string; tags: string; src: string };
 
-export const COLLECTIONS = [
+const BASE_COLLECTIONS = [
   { id: "medicina", label: "Medicina" },
   { id: "estudo", label: "Estudo" },
   { id: "wellness", label: "Wellness" },
@@ -22,7 +24,7 @@ function pill(id: string, text: string, bg: string, fg: string): IllustratedStic
   return { id, name: text, collection: "etiquetas", tags: "etiqueta label " + text.toLowerCase(), src: uri(inner, "0 0 " + w + " 60") };
 }
 
-export const ILLUSTRATED: IllustratedSticker[] = [
+const BASE_ILLUSTRATED: IllustratedSticker[] = [
   S("m-steto", "Estetoscópio", "medicina", "medicina clínica exame", '<path d="M30 14v22a14 14 0 0 0 28 0V14" fill="none" stroke="#5b6b73" stroke-width="5" stroke-linecap="round"/><path d="M44 50v14a16 16 0 0 0 32 0v-8" fill="none" stroke="#5b6b73" stroke-width="5" stroke-linecap="round"/><circle cx="76" cy="50" r="9" fill="#d9b86a" stroke="#b8963f" stroke-width="3"/>'),
   S("m-coracao", "Coração", "medicina", "cardio coração anatomia", '<path d="M50 86C20 62 12 44 24 30c9-10 22-6 26 4 4-10 17-14 26-4 12 14 4 32-26 56z" fill="#d4707a"/><path d="M50 34v20" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>'),
   S("m-capsula", "Cápsula", "medicina", "farmaco farmacologia remédio comprimido", '<g transform="rotate(-35 50 50)"><rect x="18" y="35" width="64" height="30" rx="15" fill="#fff" stroke="#c9d3da" stroke-width="2"/><path d="M50 35H33a15 15 0 0 0 0 30h17z" fill="#e58f9b"/></g>'),
@@ -55,3 +57,7 @@ export const ILLUSTRATED: IllustratedSticker[] = [
   pill("t-importante", "Importante", "#f2c1c1", "#7a2f2f"),
   pill("t-meta", "Meta", "#cfe3ee", "#2f5568"),
 ];
+
+// Coleções originais + coleções estilo planner (clipes, fotos, papéis, selos, charms, washi, marca-texto).
+export const COLLECTIONS = [...BASE_COLLECTIONS, ...PLANNER_COLLECTIONS];
+export const ILLUSTRATED: IllustratedSticker[] = [...BASE_ILLUSTRATED, ...PLANNER_STICKERS];
