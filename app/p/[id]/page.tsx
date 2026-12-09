@@ -368,51 +368,52 @@ function PageView({ id }: { id: string }) {
         ))}
       </nav>
 
-      {page.cover_url ? (
-        <div className="cover" style={{ backgroundImage: `url(${page.cover_url})` }}>
-          <div className="cover-actions">
-            <button className="secondary" onClick={() => coverInput.current?.click()}>Trocar capa</button>
-            <button className="secondary" onClick={() => update({ cover_url: null })}>Remover</button>
-          </div>
+      <section className={page.type === "notebook" || page.type === "page" ? "notebook-page-header" : "page-heading"} aria-label="Cabeçalho do caderno">
+        <div className="notebook-cover-slot">
+          {page.cover_url ? (
+            <div className="cover" style={{ backgroundImage: `url(${page.cover_url})` }}>
+              <div className="cover-actions">
+                <button className="secondary" onClick={() => coverInput.current?.click()}>Trocar capa</button>
+                <button className="secondary" onClick={() => update({ cover_url: null })}>Remover</button>
+              </div>
+            </div>
+          ) : (
+            <button className="notebook-cover-placeholder" type="button" onClick={() => coverInput.current?.click()}>
+              <span>＋</span><small>Adicionar capa</small>
+            </button>
+          )}
         </div>
-      ) : (
-        <button className="secondary small-btn" onClick={() => coverInput.current?.click()}>Adicionar capa</button>
-      )}
-      <input ref={coverInput} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = ""; }} />
-
-      <div className="titlebar">
-  {page.icon && (
-    <button
-      className="icon-btn"
-      aria-label="Trocar ícone"
-      onClick={() => {
-        const v = window.prompt("Digite um emoji para o ícone", page.icon ?? "");
-        if (v !== null) update({ icon: v.trim() || null });
-      }}
-    >
-      {page.icon}
-    </button>
-  )}
-
-  <input
-    className="title-input display"
-    value={page.title}
-    placeholder="Sem título"
-    onChange={(e) => update({ title: e.target.value })}
-    aria-label="Título da página"
-  />
-</div>
-      <p className="muted small">{status === "saving" ? "Salvando…" : "Salvo"}</p>
-      <NotebookPersonalization
-        value={(page.props?.visual as { coverStyle?: string; theme?: "light" | "midnight"; calendar?: { enabled?: boolean; color?: string; title?: string } } | undefined) ?? {}}
-        onChange={(visual) => update({ props: { ...page.props, visual } })}
-      />
-      <SharePanel
-        pageId={page.id}
-        pageTitle={page.title}
-        token={page.share_token ?? null}
-        onToken={(token) => setPage((current) => (current ? { ...current, share_token: token } : current))}
-      />
+        <input ref={coverInput} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = ""; }} />
+        <div className="notebook-title-area">
+          <div className="titlebar">
+            {page.icon && (
+              <button
+                className="icon-btn"
+                aria-label="Trocar ícone"
+                onClick={() => {
+                  const v = window.prompt("Digite um emoji para o ícone", page.icon ?? "");
+                  if (v !== null) update({ icon: v.trim() || null });
+                }}
+              >{page.icon}</button>
+            )}
+            <input className="title-input display" value={page.title} placeholder="Sem título"
+              onChange={(e) => update({ title: e.target.value })} aria-label="Título da página" />
+          </div>
+          <p className="muted small notebook-save-status">{status === "saving" ? "Salvando alterações…" : "Todas as alterações salvas"}</p>
+        </div>
+      </section>
+      <div className="notebook-actionbar" aria-label="Ferramentas do caderno">
+        <NotebookPersonalization
+          value={(page.props?.visual as { coverStyle?: string; theme?: "light" | "midnight"; calendar?: { enabled?: boolean; color?: string; title?: string } } | undefined) ?? {}}
+          onChange={(visual) => update({ props: { ...page.props, visual } })}
+        />
+        <SharePanel
+          pageId={page.id}
+          pageTitle={page.title}
+          token={page.share_token ?? null}
+          onToken={(token) => setPage((current) => (current ? { ...current, share_token: token } : current))}
+        />
+      </div>
       {error && <p className="notice">{error}</p>}
 
       {isLesson && (
