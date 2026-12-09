@@ -144,7 +144,7 @@ function readableFallback(raw: string) {
   return raw
     .replace(/^\s*\{\s*"message"\s*:\s*"/, "")
     .replace(/"\s*,\s*"(insertText|cards)"[\s\S]*$/, "")
-    .replace(/\n/g, "\n")
+    .replace(/\\n/g, "\n")
     .replace(/\\"/g, '"')
     .trim();
 }
