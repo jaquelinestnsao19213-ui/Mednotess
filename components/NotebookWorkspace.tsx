@@ -67,9 +67,9 @@ export default function NotebookWorkspace({
   return (
     <section className="nb-workspace notebook-paper" style={{ "--nb-widget-accent": accentColor } as React.CSSProperties}>
       <div className="nb-workspace-topline">
-        <span><Sparkles size={13} /> {title || "MEU CADERNO"}</span>
-        <button type="button" className="nb-sticker-drawer-toggle" onClick={() => setStickerDrawer((value) => !value)} aria-expanded={stickerDrawer}>
-          <Sticker size={15} /> Adesivos
+        <span className="nb-workspace-tools-label">DECORAÇÃO</span>
+        <button type="button" className="nb-sticker-drawer-toggle" onClick={() => setStickerDrawer((value) => !value)} aria-expanded={stickerDrawer} aria-label="Abrir ferramentas de adesivos">
+          <Sticker size={14} /> <span>Adesivos</span>
         </button>
       </div>
       {stickerDrawer && (
@@ -87,9 +87,8 @@ export default function NotebookWorkspace({
       )}
       <div className="nb-workspace-grid">
         <main className="nb-workspace-main">
-          <div className="nb-workspace-section-heading">
-            <div><span>SEU ESPAÇO DE ESTUDO</span><h3>{title || "Meu caderno"}</h3></div>
-            <span className="nb-workspace-count">{items.length} {items.length === 1 ? "página" : "páginas"}</span>
+          <div className="nb-workspace-section-heading nb-workspace-section-meta">
+            <span>{items.length} {items.length === 1 ? "página" : "páginas"}</span>
           </div>
           <div className="nb-sticker-canvas">
             {children}
