@@ -201,3 +201,35 @@
  .nb-sticker-canvas .subpages .row button{flex:1 1 auto;padding:8px 9px;font-size:.75rem}
  .nb-placed-sticker{width:43px;height:43px;font-size:1.5rem}
 }
+
+
+/* Adesivos sobre a página: somente a arte, sem cartão ou moldura quadrada. */
+.nb-placed-sticker {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  overflow: visible;
+}
+.nb-placed-sticker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.nb-placed-sticker.is-editing {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.nb-placed-sticker.is-selected {
+  outline: 1px dashed #9cac94;
+  outline-offset: 3px;
+}
