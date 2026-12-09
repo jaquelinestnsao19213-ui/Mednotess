@@ -9,6 +9,7 @@ import { type AssistantCard, cardsToMarkdown, sanitizeCards } from "@/lib/cards"
 import { saveCardsToReview } from "@/lib/cards-db";
 import Markdown from "./Markdown";
 import VoiceButton from "./VoiceButton";
+import { ReactFlow, Background, Controls, MiniMap, addEdge, applyEdgeChanges, applyNodeChanges, type Node, type Edge } from "@xyflow/react";
 
 type FileInfo = { name: string; url: string; kind: "image" | "pdf" };
 type CardsUi = { saving?: boolean; saved?: number; skipped?: number; inserted?: boolean; error?: string };
@@ -207,6 +208,15 @@ const CSS = `
 .pa-send:disabled{background:var(--pa-line);color:var(--pa-muted);cursor:not-allowed}
 .pa-modebar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.pa-mode{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--pa-line);border-radius:999px;background:var(--pa-bg);color:var(--pa-muted);font-size:.78rem;font-weight:650;cursor:pointer}.pa-mode.on{border-color:var(--pa-accent);background:var(--pa-accent-soft);color:var(--pa-accent)}.pa-mode-hint{margin:0 2px 8px;color:var(--pa-muted);font-size:.74rem;line-height:1.35}
 .pa-note{margin:8px 2px 0;color:var(--pa-muted);font-size:.72rem;line-height:1.35}
+.pa-map{flex:0 0 auto;margin:0 0 12px;border:1px solid var(--pa-line);border-radius:14px;overflow:hidden;background:#f8f7f3}
+.pa-map-head{display:flex;align-items:center;gap:8px;padding:9px 11px;background:var(--pa-accent-soft);border-bottom:1px solid var(--pa-line)}
+.pa-map-head strong{flex:1;font-size:.82rem;color:var(--pa-ink)}
+.pa-map-head button{padding:6px 9px;border:1px solid var(--pa-line);border-radius:9px;background:var(--pa-bg);color:var(--pa-ink);font-size:.74rem;font-weight:650;cursor:pointer}
+.pa-map-canvas{height:360px;width:100%;background-color:#faf9f6}
+.pa-map-canvas .react-flow__node-default{border:1px solid #d8cdbb;border-radius:12px;padding:11px 13px;background:#fffdf8;color:#29313a;font-size:12px;font-weight:600;line-height:1.35;box-shadow:0 3px 10px rgb(50 40 25 / .08);white-space:normal;min-width:130px;max-width:190px}
+.pa-map-canvas .react-flow__edge-path{stroke:#9b8f7d;stroke-width:1.8}
+.pa-map-foot{padding:7px 10px;border-top:1px solid var(--pa-line);font-size:.7rem;color:var(--pa-muted)}
+
 .pa-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
 `;
 
@@ -227,6 +237,10 @@ export default function PageAssistant({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<AssistantMode>("chat");
+  const [brainstormNodes, setBrainstormNodes] = useState<Node[]>([]);
+  const [brainstormEdges, setBrainstormEdges] = useState<Edge[]>([]);
+  const [savingBrainstorm, setSavingBrainstorm] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -243,6 +257,21 @@ export default function PageAssistant({
   const fileRef = useRef<HTMLInputElement>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef(content);
+  useEffect(() => {
+    if (!pageId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.from("pages").select("props").eq("id", pageId).maybeSingle();
+      if (cancelled) return;
+      const saved = (data?.props as Record<string, unknown> | null)?.brainstorm as { nodes?: unknown; edges?: unknown } | undefined;
+      if (Array.isArray(saved?.nodes) && Array.isArray(saved?.edges)) {
+        setBrainstormNodes(saved.nodes as Node[]);
+        setBrainstormEdges(saved.edges as Edge[]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [pageId]);
+
   contentRef.current = content;
 
   useEffect(() => {
@@ -508,6 +537,12 @@ export default function PageAssistant({
         insertText: !cards.length && result.insertText?.trim() ? result.insertText : null,
       };
       setMessages((current) => [...current, reply]);
+      if (mode === "brainstorm" && reply.insertText) {
+        const graph = makeBrainstormGraph(reply.insertText);
+        setBrainstormNodes(graph.nodes);
+        setBrainstormEdges(graph.edges);
+      }
+
       if (conversationId) await saveMessage(conversationId, reply);
     } catch (cause) {
       setMessages((current) => [
@@ -517,6 +552,69 @@ export default function PageAssistant({
     } finally {
       setLoading(false);
       inputRef.current?.focus();
+    }
+  }
+
+  function makeBrainstormGraph(markdown: string) {
+    const lines = markdown.split("\\n").map((line) => line.trimEnd()).filter((line) => line.trim());
+    const clean = (line: string) => line.replace(/^\\s{0,6}#{1,6}\\s*/, "").replace(/^\\s*[-*+]\\s+/, "").replace(/^\\s*\\d+[.)]\\s+/, "").replace(/\\*\\*/g, "").replace(/\\*/g, "").trim();
+    const rootLine = lines.find((line) => /^\\s{0,3}#\\s+/.test(line)) ?? lines[0] ?? "Ideia central";
+    const rootLabel = clean(rootLine).slice(0, 110) || "Ideia central";
+    const nodes: Node[] = [{ id: "brain-root", type: "default", position: { x: 30, y: 120 }, data: { label: rootLabel }, style: { background: "#e9e3d7", borderColor: "#b7a88f", minWidth: 150 } }];
+    const edges: Edge[] = [];
+    const parents: string[] = ["brain-root"];
+    const rowCount: number[] = [];
+    let id = 0;
+    for (const line of lines) {
+      if (line === rootLine) continue;
+      const heading = line.match(/^\\s{0,3}(#{2,6})\\s+/);
+      const bullet = line.match(/^(\\s*)[-*+]\\s+/) || line.match(/^(\\s*)\\d+[.)]\\s+/);
+      if (!heading && !bullet) continue;
+      const depth = Math.max(1, Math.min(3, heading ? heading[1].length - 1 : Math.floor((bullet?.[1].length ?? 0) / 2) + 1));
+      const label = clean(line).slice(0, 150);
+      if (!label) continue;
+      id += 1;
+      const nodeId = `brain-${id}`;
+      const parentId = parents[Math.max(0, depth - 1)] ?? "brain-root";
+      const y = 25 + (rowCount[depth] ?? 0) * 112;
+      rowCount[depth] = (rowCount[depth] ?? 0) + 1;
+      nodes.push({ id: nodeId, type: "default", position: { x: 250 + (depth - 1) * 220, y }, data: { label }, style: { minWidth: 140 } });
+      edges.push({ id: `edge-${id}`, source: parentId, target: nodeId, type: "smoothstep" });
+      parents[depth] = nodeId;
+      parents.length = depth + 1;
+    }
+    if (nodes.length === 1) {
+      const parts = lines.filter((line) => line !== rootLine).slice(0, 12);
+      parts.forEach((line, index) => {
+        const nodeId = `brain-${index + 1}`;
+        nodes.push({ id: nodeId, type: "default", position: { x: 260, y: 25 + index * 112 }, data: { label: clean(line).slice(0, 150) || line.slice(0, 150) } });
+        edges.push({ id: `edge-${index + 1}`, source: "brain-root", target: nodeId, type: "smoothstep" });
+      });
+    }
+    return { nodes, edges };
+  }
+
+  function brainstormAsMarkdown() {
+    const ordered = [...brainstormNodes].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
+    const root = ordered.find((node) => node.id === "brain-root") ?? ordered[0];
+    const rest = ordered.filter((node) => node.id !== root?.id);
+    return [`# ${String(root?.data?.label ?? "Ideia central")}`, ...rest.map((node) => `- ${String(node.data?.label ?? "Nova ideia")}`)].join("\\n\\n");
+  }
+
+  async function saveBrainstorm() {
+    if (!pageId || !brainstormNodes.length || savingBrainstorm) return;
+    setSavingBrainstorm(true);
+    try {
+      const { data, error } = await supabase.from("pages").select("props").eq("id", pageId).maybeSingle();
+      if (error) throw error;
+      const props = (data?.props as Record<string, unknown> | null) ?? {};
+      const { error: saveError } = await supabase.from("pages").update({ props: { ...props, brainstorm: { nodes: brainstormNodes, edges: brainstormEdges } } }).eq("id", pageId);
+      if (saveError) throw saveError;
+      setNotice("Mapa de ideias salvo nesta página.");
+    } catch {
+      setNotice("Não consegui salvar o mapa agora. Tente novamente.");
+    } finally {
+      setSavingBrainstorm(false);
     }
   }
 
@@ -700,9 +798,9 @@ export default function PageAssistant({
           <div className="pa-modebar" role="group" aria-label="Modo da assistente">
             <button type="button" className={`pa-mode${mode === "chat" ? " on" : ""}`} aria-pressed={mode === "chat"} onClick={() => setMode("chat")}>✦ Conversar</button>
             <button type="button" className={`pa-mode${mode === "create" ? " on" : ""}`} aria-pressed={mode === "create"} onClick={() => setMode("create")}>▤ Criar na página</button>
-            <button type="button" className={`pa-mode${mode === "brainstorm" ? " on" : ""}`} aria-pressed={mode === "brainstorm"} onClick={() => setMode("brainstorm")}>✧ Brainstorm</button>
+            <button type="button" className={`pa-mode${mode === "brainstorm" ? " on" : ""}`} aria-pressed={mode === "brainstorm"} onClick={() => { setMode("brainstorm"); setWide(true); }}>✧ Brainstorm</button>
           </div>
-          {mode !== "chat" && <p className="pa-mode-hint">{mode === "create" ? "A resposta virá como uma proposta editável, com prévia e aprovação antes de entrar no caderno." : "A resposta será organizada em blocos, grupos e conexões para você revisar e inserir."}</p>}
+          {mode !== "chat" && <p className="pa-mode-hint">{mode === "create" ? "A resposta virá como uma proposta editável, com prévia e aprovação antes de entrar no caderno." : "A Maria monta um quadro de cartões conectáveis. Arraste, edite e salve suas ideias nesta página."}</p>}
           {notice && <p className="pa-notice" role="alert">{notice}</p>}
           {attachments.length > 0 && (
             <div className="pa-chips">
