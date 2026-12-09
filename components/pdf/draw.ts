@@ -20,6 +20,20 @@ function strokeInk(ctx: CanvasRenderingContext2D, pts: number[], W: number, H: n
   ctx.stroke();
 }
 
+// Alinhamento automático: traço de marca-texto quase deitado vira uma linha reta.
+export function straighten(pts: number[], W: number, H: number): number[] {
+  const xs = pts.filter((_, i) => i % 2 === 0);
+  const ys = pts.filter((_, i) => i % 2 === 1);
+  if (xs.length < 2) return pts;
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const w = (x1 - x0) * W;
+  const h = (Math.max(...ys) - Math.min(...ys)) * H;
+  if (w < 24 || h > Math.min(w * 0.3, Math.max(14, w * 0.08))) return pts; // curva ou diagonal: fica como foi feita
+  const y = ys.reduce((a, b) => a + b, 0) / ys.length;
+  return [x0, y, x1, y];
+}
+
 export function drawItem(ctx: CanvasRenderingContext2D, it: Item, W: number, H: number) {
   ctx.save();
   ctx.lineCap = "round";
@@ -28,7 +42,7 @@ export function drawItem(ctx: CanvasRenderingContext2D, it: Item, W: number, H: 
   ctx.lineWidth = Math.max(1, it.width * W);
   if (it.kind === "ink") {
     if (it.tool === "highlighter") ctx.globalAlpha = 0.4;
-    strokeInk(ctx, it.pts, W, H);
+    strokeInk(ctx, it.tool === "highlighter" ? straighten(it.pts, W, H) : it.pts, W, H);
   } else {
     ctx.beginPath();
     ctx.ellipse(it.cx * W, it.cy * H, Math.max(1, it.rx * W), Math.max(1, it.ry * H), 0, 0, Math.PI * 2);
