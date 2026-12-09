@@ -297,3 +297,57 @@
  .notebook-paper .nb-sticker-canvas .dock{max-width:calc(100vw - 18px);padding:6px 7px;border-radius:17px}
  .notebook-paper .nb-sticker-canvas .dock button{width:36px;height:36px;min-width:36px}
 }
+
+/* Ferramentas de decoração compactas: não empurram o conteúdo nem repetem o título */
+.notebook-paper { position: relative; }
+.notebook-paper .nb-workspace-topline {
+  justify-content: flex-end;
+  min-height: 28px;
+  margin: 0 0 5px;
+  letter-spacing: 0;
+}
+.notebook-paper .nb-workspace-tools-label { display: none; }
+.notebook-paper .nb-sticker-drawer-toggle {
+  gap: 5px;
+  padding: 5px 9px;
+  border-color: transparent;
+  background: transparent;
+  color: #899281;
+  font-size: .7rem;
+  opacity: .82;
+}
+.notebook-paper .nb-sticker-drawer-toggle:hover,
+.notebook-paper .nb-sticker-drawer-toggle[aria-expanded="true"] {
+  border-color: #e3e7dc;
+  background: #fbfcf8;
+  opacity: 1;
+}
+.notebook-paper .nb-sticker-drawer {
+  position: absolute;
+  z-index: 12;
+  top: 42px;
+  right: 8px;
+  width: min(340px, calc(100% - 16px));
+  margin: 0;
+  padding: 12px;
+  gap: 9px;
+  box-shadow: 0 12px 32px rgba(47,48,38,.13);
+}
+.notebook-paper .nb-sticker-drawer-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+.notebook-paper .nb-sticker-drawer-grid button { padding: 6px 3px; }
+.notebook-paper .nb-sticker-drawer-grid button span { font-size: 1.45rem; }
+.notebook-paper .nb-workspace-section-meta {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 6px;
+  padding: 0 2px 5px;
+  border-bottom: 1px solid rgba(121,137,113,.13);
+  color: #a0a393;
+  font-size: .65rem;
+}
+.notebook-paper .nb-sticker-canvas { min-height: 100px; }
+@media(max-width:680px) {
+  .notebook-paper .nb-workspace-topline { margin-bottom: 2px; }
+  .notebook-paper .nb-sticker-drawer { top: 36px; right: 0; width: min(310px, calc(100% - 4px)); }
+  .notebook-paper .nb-workspace-section-meta { margin-bottom: 4px; }
+}
