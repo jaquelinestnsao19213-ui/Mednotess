@@ -556,9 +556,9 @@ export default function PageAssistant({
   }
 
   function makeBrainstormGraph(markdown: string) {
-    const lines = markdown.split("\\n").map((line) => line.trimEnd()).filter((line) => line.trim());
-    const clean = (line: string) => line.replace(/^\\s{0,6}#{1,6}\\s*/, "").replace(/^\\s*[-*+]\\s+/, "").replace(/^\\s*\\d+[.)]\\s+/, "").replace(/\\*\\*/g, "").replace(/\\*/g, "").trim();
-    const rootLine = lines.find((line) => /^\\s{0,3}#\\s+/.test(line)) ?? lines[0] ?? "Ideia central";
+    const lines = markdown.split("\n").map((line) => line.trimEnd()).filter((line) => line.trim());
+    const clean = (line: string) => line.replace(/^\s{0,6}#{1,6}\s*/, "").replace(/^\s*[-*+]\s+/, "").replace(/^\s*\\d+[.)]\s+/, "").replace(/\*\*/g, "").replace(/\*/g, "").trim();
+    const rootLine = lines.find((line) => /^\s{0,3}#\s+/.test(line)) ?? lines[0] ?? "Ideia central";
     const rootLabel = clean(rootLine).slice(0, 110) || "Ideia central";
     const nodes: Node[] = [{ id: "brain-root", type: "default", position: { x: 30, y: 120 }, data: { label: rootLabel }, style: { background: "#e9e3d7", borderColor: "#b7a88f", minWidth: 150 } }];
     const edges: Edge[] = [];
@@ -567,8 +567,8 @@ export default function PageAssistant({
     let id = 0;
     for (const line of lines) {
       if (line === rootLine) continue;
-      const heading = line.match(/^\\s{0,3}(#{2,6})\\s+/);
-      const bullet = line.match(/^(\\s*)[-*+]\\s+/) || line.match(/^(\\s*)\\d+[.)]\\s+/);
+      const heading = line.match(/^\s{0,3}(#{2,6})\s+/);
+      const bullet = line.match(/^(\s*)[-*+]\s+/) || line.match(/^(\s*)\\d+[.)]\s+/);
       if (!heading && !bullet) continue;
       const depth = Math.max(1, Math.min(3, heading ? heading[1].length - 1 : Math.floor((bullet?.[1].length ?? 0) / 2) + 1));
       const label = clean(line).slice(0, 150);
@@ -695,11 +695,45 @@ export default function PageAssistant({
           </ul>
         ) : (
           <div ref={listRef} className="pa-list" role="log" aria-live="polite">
+            {mode === "brainstorm" && brainstormNodes.length > 0 && (
+              <section className="pa-map" aria-label="Quadro visual de brainstorm">
+                <div className="pa-map-head">
+                  <strong>✧ Quadro de ideias</strong>
+                  <button type="button" onClick={() => {
+                    const id = `idea-${Date.now()}`;
+                    setBrainstormNodes((current) => [...current, { id, type: "default", position: { x: 270, y: 40 + current.length * 35 }, data: { label: "Nova ideia" } }]);
+                  }}>+ Ideia</button>
+                  <button type="button" onClick={() => onInsert?.(brainstormAsMarkdown())}>Inserir</button>
+                  <button type="button" disabled={savingBrainstorm} onClick={() => void saveBrainstorm()}>{savingBrainstorm ? "Salvando…" : "Salvar"}</button>
+                </div>
+                <div className="pa-map-canvas">
+                  <ReactFlow
+                    nodes={brainstormNodes}
+                    edges={brainstormEdges}
+                    onNodesChange={(changes) => setBrainstormNodes((current) => applyNodeChanges(changes, current))}
+                    onEdgesChange={(changes) => setBrainstormEdges((current) => applyEdgeChanges(changes, current))}
+                    onConnect={(connection) => setBrainstormEdges((current) => addEdge(connection, current))}
+                    onNodeDoubleClick={(_, node) => {
+                      const value = window.prompt("Editar ideia", String(node.data?.label ?? ""));
+                      if (value?.trim()) setBrainstormNodes((current) => current.map((item) => item.id === node.id ? { ...item, data: { ...item.data, label: value.trim() } } : item));
+                    }}
+                    fitView
+                    fitViewOptions={{ padding: 0.2 }}
+                    proOptions={{ hideAttribution: true }}
+                  >
+                    <Background color="#e5ded2" gap={18} />
+                    <MiniMap pannable zoomable />
+                    <Controls />
+                  </ReactFlow>
+                </div>
+                <div className="pa-map-foot">Arraste os cartões para reorganizar · conecte pelos pontos · toque duas vezes para editar.</div>
+              </section>
+            )}
             {messages.length === 0 ? (
               <div className="pa-empty">
                 <div className="pa-big" aria-hidden="true">✦</div>
                 <h3>{mode === "create" ? "Vamos criar dentro desta página" : mode === "brainstorm" ? "Vamos organizar suas ideias" : "Como posso ajudar nesta página?"}</h3>
-                <p>{mode === "create" ? "Peça resumos, tabelas, roteiros, esquemas ou explicações. A Maria prepara uma prévia para você revisar antes de inserir." : mode === "brainstorm" ? "Despeje ideias, conceitos ou dúvidas. A Maria agrupa os assuntos, identifica relações e monta uma estrutura visual em texto para inserir na página." : "Pergunte sobre o conteúdo, peça um resumo ou gere flashcards e questões (inclusive a partir dos PDFs da página) para guardar em Revisões. Você também pode falar: toque no microfone 🎤."}</p>
+                <p>{mode === "create" ? "Peça resumos, tabelas, roteiros, esquemas ou explicações. A Maria prepara uma prévia para você revisar antes de inserir." : mode === "brainstorm" ? "Despeje ideias, conceitos ou dúvidas. A Maria organiza os tópicos em cartões conectáveis para você mover, editar e salvar neste painel." : "Pergunte sobre o conteúdo, peça um resumo ou gere flashcards e questões (inclusive a partir dos PDFs da página) para guardar em Revisões. Você também pode falar: toque no microfone 🎤."}</p>
                 <div className="pa-starters">
                   {STARTERS.map((s) => (
                     <button type="button" key={s} className="pa-starter" onClick={() => void sendMessage(s)}>{s}</button>
