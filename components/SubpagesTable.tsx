@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CornerLeftUp, FolderInput, Trash2 } from "lucide-react";
+import { BookOpen, CornerLeftUp, FileText, FolderInput, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { deletePages, deletionMessage, movePage, planDeletion, saveOrder } from "@/lib/page-ops";
 import { useRowReorder } from "@/lib/use-row-reorder";
 import type { PageRow } from "@/lib/types";
 import PageMovePicker from "@/components/PageMovePicker";
 import PageRowMenu from "@/components/PageRowMenu";
+import "./subpages-menu.css";
 
 type Props = {
   parent: PageRow;
@@ -26,6 +27,7 @@ export default function SubpagesTable({ parent, grandparent, items, setItems, re
   const isLesson = parent.type === "lesson";
   const [picker, setPicker] = useState<{ mode: "move"; page: PageRow } | { mode: "bring" } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const { gripProps, rowProps } = useRowReorder({ ids: items.map((c) => c.id), disabled: busy, onReorder: (ids) => void applyOrder(ids) });
 
   async function updateChild(childId: string, patch: Partial<PageRow>) {
@@ -66,17 +68,25 @@ export default function SubpagesTable({ parent, grandparent, items, setItems, re
 
   return (
     <section className="subpages">
-      <div className="head">
-        <h2>{isLesson ? "Páginas dentro desta aula" : "Aulas e páginas"}</h2>
-        <div className="row">
-          <button className="primary" onClick={() => onAdd("lesson")}>Nova aula</button>
-          <button className="secondary" onClick={() => onAdd("page")}>Nova página</button>
-          <button className="secondary with-icon" onClick={() => setPicker({ mode: "bring" })}><FolderInput size={15} aria-hidden="true" /> Trazer para cá</button>
+      <div className={"subpages-head" + (items.length === 0 ? " is-empty" : "")}>
+        {items.length > 0 && <h2>{isLesson ? "Páginas dentro desta aula" : "Aulas e páginas"}</h2>}
+        <div className="add-menu">
+          <button type="button" className="add-menu-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+            <Plus size={15} aria-hidden="true" /> Adicionar
+          </button>
+          {menuOpen && (
+            <>
+              <div className="add-menu-backdrop" onClick={() => setMenuOpen(false)} />
+              <div className="add-menu-pop" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("lesson"); }}><BookOpen size={15} aria-hidden="true" /> Nova aula</button>
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("page"); }}><FileText size={15} aria-hidden="true" /> Nova página</button>
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setPicker({ mode: "bring" }); }}><FolderInput size={15} aria-hidden="true" /> Trazer para cá</button>
+              </div>
+            </>
+          )}
         </div>
       </div>
-      {items.length === 0 ? (
-        <p className="empty">Nada aqui ainda. Crie uma aula para registrar tema, data e anotações, ou traga uma página de outro lugar.</p>
-      ) : (
+      {items.length > 0 && (
         <div className="table-wrap">
           <table className="data">
             <thead><tr><th>Aula / tema</th><th>Data</th><th></th></tr></thead>
