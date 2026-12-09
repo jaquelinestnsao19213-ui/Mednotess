@@ -1,18 +1,27 @@
 /* Aulas, páginas e cadernos: só a miniatura do caderno (sem banner) e título uma vez */
 .shell:has(.notebook-paper) .subject-banner{display:none}
 .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{order:-1}
-.shell:has(.notebook-paper) .nb-workspace-topline{justify-content:flex-end}
 .shell:has(.notebook-paper) .nb-workspace-topline>span{display:none}
 .shell:has(.notebook-paper) .nb-workspace-section-heading{display:none}
 
-/* Cabeçalho: miniatura à esquerda, título + status ao lado, tudo alinhado à esquerda */
+/* Cabeçalho: miniatura grande à esquerda, título + status ao lado, tudo alinhado à esquerda */
 .shell:has(.notebook-paper) .titlebar{display:flex!important;align-items:center;justify-content:flex-start;width:100%}
 .shell:has(.notebook-paper) .titlebar .titlebar-text{flex:1;min-width:0;display:grid!important;gap:2px;text-align:left}
-.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{width:100%!important;flex:none!important;padding-left:0;text-align:left!important;border-color:transparent;background:transparent}
+.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{width:100%!important;flex:none!important;padding-left:0;text-align:left!important;border-color:transparent;background:transparent;font-size:clamp(1.5rem,6vw,2.1rem)!important}
 .shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display:focus{border-color:var(--line);background:var(--surface)}
 .shell:has(.notebook-paper) .titlebar-status{margin:0;color:#8d9486}
-.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{cursor:pointer}
-.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side::after{content:"✎";position:absolute;right:3px;bottom:3px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,254,250,.95);color:#5f6d5c;font-size:11px;box-shadow:0 1px 4px rgba(0,0,0,.22)}
+.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{cursor:pointer;flex:0 0 96px!important;width:96px!important;height:128px!important;border-radius:10px!important}
+.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side::after{content:"✎";position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,254,250,.95);color:#5f6d5c;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.22)}
+@media(max-width:560px){
+  .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{flex-basis:86px!important;width:86px!important;height:116px!important}
+}
+
+/* Barra de ferramentas única: Papel · Adesivos · + Adicionar */
+.shell:has(.notebook-paper) .nb-workspace-topline{display:block;margin:0 0 14px;padding:5px;border:1px solid #e4e7dd;border-radius:16px;background:rgba(255,254,250,.94);box-shadow:0 6px 18px rgba(47,48,38,.06)}
+.shell:has(.notebook-paper) .nb-topline-actions{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;flex-wrap:nowrap}
+.nb-topline-actions .add-menu{display:block}
+.nb-topline-actions>button,.nb-topline-actions .add-menu-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:10px 6px;border:0;border-radius:11px;background:transparent;color:#5f6d5c;font:inherit;font-size:.8rem;font-weight:650;letter-spacing:0;cursor:pointer}
+.nb-topline-actions>button[aria-expanded=true],.nb-topline-actions .add-menu-btn[aria-expanded=true]{background:#eef3ea}
 
 /* Celular: botão do Agente vira um círculo só com o ícone, e o texto termina acima dele */
 @media(max-width:640px),(pointer:coarse){

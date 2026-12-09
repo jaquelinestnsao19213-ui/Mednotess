@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { BookOpen, CornerLeftUp, FileText, FolderInput, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { deletePages, deletionMessage, movePage, planDeletion, saveOrder } from "@/lib/page-ops";
@@ -28,6 +29,9 @@ export default function SubpagesTable({ parent, grandparent, items, setItems, re
   const [picker, setPicker] = useState<{ mode: "move"; page: PageRow } | { mode: "bring" } | null>(null);
   const [busy, setBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // O botão "+ Adicionar" vai para a barra de ferramentas da folha (ao lado de Papel e Adesivos), quando ela existe
+  const [slot, setSlot] = useState<Element | null>(null);
+  useEffect(() => { setSlot(document.querySelector(".nb-topline-actions")); }, []);
   const { gripProps, rowProps } = useRowReorder({ ids: items.map((c) => c.id), disabled: busy, onReorder: (ids) => void applyOrder(ids) });
 
   async function updateChild(childId: string, patch: Partial<PageRow>) {
@@ -66,26 +70,33 @@ export default function SubpagesTable({ parent, grandparent, items, setItems, re
     setBusy(false);
   }
 
+  const addMenu = (
+    <div className="add-menu">
+      <button type="button" className="add-menu-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+        <Plus size={15} aria-hidden="true" /> Adicionar
+      </button>
+      {menuOpen && (
+        <>
+          <div className="add-menu-backdrop" onClick={() => setMenuOpen(false)} />
+          <div className="add-menu-pop" role="menu">
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("lesson"); }}><BookOpen size={15} aria-hidden="true" /> Nova aula</button>
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("page"); }}><FileText size={15} aria-hidden="true" /> Nova página</button>
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setPicker({ mode: "bring" }); }}><FolderInput size={15} aria-hidden="true" /> Trazer para cá</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <section className="subpages">
-      <div className={"subpages-head" + (items.length === 0 ? " is-empty" : "")}>
-        {items.length > 0 && <h2>{isLesson ? "Páginas dentro desta aula" : "Aulas e páginas"}</h2>}
-        <div className="add-menu">
-          <button type="button" className="add-menu-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
-            <Plus size={15} aria-hidden="true" /> Adicionar
-          </button>
-          {menuOpen && (
-            <>
-              <div className="add-menu-backdrop" onClick={() => setMenuOpen(false)} />
-              <div className="add-menu-pop" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("lesson"); }}><BookOpen size={15} aria-hidden="true" /> Nova aula</button>
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("page"); }}><FileText size={15} aria-hidden="true" /> Nova página</button>
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setPicker({ mode: "bring" }); }}><FolderInput size={15} aria-hidden="true" /> Trazer para cá</button>
-              </div>
-            </>
-          )}
+      {(items.length > 0 || !slot) && (
+        <div className={"subpages-head" + (items.length === 0 ? " is-empty" : "")}>
+          {items.length > 0 && <h2>{isLesson ? "Páginas dentro desta aula" : "Aulas e páginas"}</h2>}
+          {!slot && addMenu}
         </div>
-      </div>
+      )}
+      {slot && createPortal(addMenu, slot)}
       {items.length > 0 && (
         <div className="table-wrap">
           <table className="data">
