@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { supabase } from "@/lib/supabase";
 import { uploadFile } from "@/lib/upload";
@@ -24,6 +24,11 @@ const Editor = dynamic(() => import("@/components/Editor"), { ssr: false });
 type Crumb = { id: string; title: string };
 // share_token só existe depois de executar o schema21.sql
 type SharedPageRow = PageRow & { share_token?: string | null };
+
+// Enquadramento do banner: deslocamento (fração da largura/altura do banner), zoom e altura em pixels (nulo = altura padrão).
+type BannerView = { x: number; y: number; z: number; h: number | null };
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 // Tamanho de referência da escrita à mão: largura da folha (em pixels) e espaço entre parágrafos da tela em que a escrita foi feita.
 // Fica guardado na página (chave "inkRef") para o link compartilhado montar a folha do mesmo jeito e a escrita ficar no lugar.
@@ -86,6 +91,16 @@ function PageView({ id }: { id: string }) {
   const [editorVersion, setEditorVersion] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [movingSelf, setMovingSelf] = useState(false);
+
+  // Ajuste do banner por gestos: arrastar (mover), pinça (zoom) e puxar a borda de baixo (altura).
+  const [bannerEdit, setBannerEdit] = useState(false);
+  const [liveBanner, setLiveBanner] = useState<BannerView | null>(null);
+  const liveRef = useRef<BannerView | null>(null);
+  const artRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ kind: "pan"; sx: number; sy: number; bx: number; by: number } | { kind: "pinch"; d0: number; z0: number } | null>(null);
+  const dragH = useRef<{ y0: number; h0: number } | null>(null);
 
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -338,10 +353,91 @@ function PageView({ id }: { id: string }) {
   const visual = (page.props?.visual ?? {}) as Record<string, unknown>;
   const paper = visual.paper as PaperSetting | undefined;
 
-  // Ajustes do banner: enquadramento da foto (0% = topo, 100% = base) e altura (baixo, médio, alto).
-  const bannerPos = typeof visual.bannerPos === "number" ? Math.min(100, Math.max(0, visual.bannerPos)) : 44;
-  const bannerSize = visual.bannerSize === "s" || visual.bannerSize === "l" ? visual.bannerSize : "m";
+  // Enquadramento do banner: o que está salvo na página, ou o que está sendo ajustado agora com os dedos.
+  const stored: BannerView = {
+    x: clamp(num(visual.bannerX, 0), -1, 1),
+    y: clamp(num(visual.bannerY, 0), -1, 1),
+    z: clamp(num(visual.bannerZoom, 1), 0.3, 4),
+    h: typeof visual.bannerH === "number" && Number.isFinite(visual.bannerH) ? clamp(visual.bannerH, 70, 360) : null,
+  };
+  const view = liveBanner ?? stored;
+  const hasCustomBanner = stored.x !== 0 || stored.y !== 0 || stored.z !== 1 || stored.h !== null;
   const setBanner = (patch: Record<string, unknown>) => update({ props: { ...page.props, visual: { ...visual, ...patch } } });
+  const setLive = (v: BannerView | null) => {
+    liveRef.current = v;
+    setLiveBanner(v);
+  };
+  const commitBanner = () => {
+    const v = liveRef.current;
+    if (!v) return;
+    setLive(null);
+    setBanner({ bannerX: v.x, bannerY: v.y, bannerZoom: v.z, bannerH: v.h });
+  };
+  const startPan = (clientX: number, clientY: number) => {
+    const b = liveRef.current ?? stored;
+    gesture.current = { kind: "pan", sx: clientX, sy: clientY, bx: b.x, by: b.y };
+  };
+  const onArtDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!bannerEdit) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pts = [...touches.current.values()];
+    if (pts.length >= 2) {
+      const b = liveRef.current ?? stored;
+      gesture.current = { kind: "pinch", d0: Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)), z0: b.z };
+    } else {
+      startPan(e.clientX, e.clientY);
+    }
+  };
+  const onArtMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!bannerEdit || !touches.current.has(e.pointerId)) return;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    if (!g) return;
+    const base = liveRef.current ?? stored;
+    if (g.kind === "pinch") {
+      const pts = [...touches.current.values()];
+      if (pts.length < 2) return;
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      setLive({ ...base, z: clamp((g.z0 * d) / g.d0, 0.3, 4) });
+    } else {
+      const rect = artRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      setLive({
+        ...base,
+        x: clamp(g.bx + (e.clientX - g.sx) / rect.width, -1, 1),
+        y: clamp(g.by + (e.clientY - g.sy) / rect.height, -1, 1),
+      });
+    }
+  };
+  const onArtUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    touches.current.delete(e.pointerId);
+    if (touches.current.size === 1) {
+      // Soltou um dedo da pinça: continua arrastando com o outro, sem pular.
+      const p = [...touches.current.values()][0];
+      startPan(p.x, p.y);
+      return;
+    }
+    if (touches.current.size === 0) {
+      gesture.current = null;
+      commitBanner();
+    }
+  };
+  const onHandleDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragH.current = { y0: e.clientY, h0: artRef.current?.getBoundingClientRect().height ?? 150 };
+  };
+  const onHandleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = dragH.current;
+    if (!d) return;
+    const base = liveRef.current ?? stored;
+    setLive({ ...base, h: clamp(d.h0 + e.clientY - d.y0, 70, 360) });
+  };
+  const onHandleUp = () => {
+    if (!dragH.current) return;
+    dragH.current = null;
+    commitBanner();
+  };
 
   const table = (
     <SubpagesTable
@@ -383,31 +479,39 @@ function PageView({ id }: { id: string }) {
       </nav>
 
       <section className="subject-banner" style={{ ["--subject-color" as string]: (visual.widgetColor as string | undefined) ?? "#526d62" }}>
-        <div className="subject-banner-art" data-size={bannerSize} style={{ ["--banner-pos" as string]: `${bannerPos}%` }}>
-          <CoverArt id={page.id} visual={visual} name={page.title} photo={page.cover_url ?? null} />
+        <div
+          ref={artRef}
+          className={`subject-banner-art${bannerEdit ? " editing" : ""}`}
+          style={view.h ? { height: view.h } : undefined}
+          onPointerDown={onArtDown}
+          onPointerMove={onArtMove}
+          onPointerUp={onArtUp}
+          onPointerCancel={onArtUp}
+        >
+          <div className="subject-banner-pan" style={{ transform: `translate(${view.x * 100}%, ${view.y * 100}%) scale(${view.z})` }}>
+            <CoverArt id={page.id} visual={visual} name={page.title} photo={page.cover_url ?? null} />
+          </div>
+          {bannerEdit && <p className="subject-banner-hint">Arraste para mover · pince para ampliar · puxe a borda de baixo</p>}
         </div>
+        {bannerEdit && (
+          <div className="subject-banner-handle" role="separator" aria-label="Arraste para ajustar a altura do banner" onPointerDown={onHandleDown} onPointerMove={onHandleMove} onPointerUp={onHandleUp} onPointerCancel={onHandleUp}>
+            <span />
+          </div>
+        )}
         <div className="subject-banner-actions">
-          <details className="subject-action-menu">
-            <summary aria-label="Mais ações">•••</summary>
-            <div className="subject-action-popover">
-              <button type="button" onClick={() => coverInput.current?.click()}>{page.cover_url ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
-              {page.cover_url && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto do banner</button>}
-              {page.cover_url && (
-                <label className="subject-banner-range">
-                  <span>Enquadramento da foto <small>{bannerPos < 34 ? "mais para cima" : bannerPos > 66 ? "mais para baixo" : "centro"}</small></span>
-                  <input type="range" min={0} max={100} step={1} value={bannerPos} aria-label="Enquadramento da foto" onChange={(e) => setBanner({ bannerPos: Number(e.target.value) })} />
-                </label>
-              )}
-              <div className="subject-banner-sizes" role="group" aria-label="Tamanho do banner">
-                <span>Tamanho do banner</span>
-                <div>
-                  {([["s", "Baixo"], ["m", "Médio"], ["l", "Alto"]] as const).map(([key, label]) => (
-                    <button type="button" key={key} aria-pressed={bannerSize === key} onClick={() => setBanner({ bannerSize: key })}>{label}</button>
-                  ))}
-                </div>
+          {bannerEdit ? (
+            <button type="button" className="subject-banner-done" aria-label="Concluir ajuste da capa" onClick={() => setBannerEdit(false)}>✓</button>
+          ) : (
+            <details className="subject-action-menu" ref={menuRef}>
+              <summary aria-label="Mais ações">•••</summary>
+              <div className="subject-action-popover">
+                <button type="button" onClick={() => coverInput.current?.click()}>{page.cover_url ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
+                {page.cover_url && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto do banner</button>}
+                <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBannerEdit(true); }}>Ajustar capa</button>
+                {hasCustomBanner && <button type="button" onClick={() => { setLive(null); setBanner({ bannerX: 0, bannerY: 0, bannerZoom: 1, bannerH: null }); }}>Restaurar enquadramento</button>}
               </div>
-            </div>
-          </details>
+            </details>
+          )}
         </div>
         <div className="subject-banner-heading">
           <span className="subject-banner-icon" aria-hidden>{page.icon || "📓"}</span>
