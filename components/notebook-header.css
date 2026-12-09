@@ -1,19 +1,19 @@
-/* Aulas, páginas e cadernos: só a miniatura do caderno (sem banner) e título uma vez */
-.shell:has(.notebook-paper) .subject-banner{display:none}
-.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{order:-1}
+/* Aulas, páginas e cadernos: banner da capa no topo (como na disciplina) e título centralizado logo abaixo */
+.shell:has(.notebook-paper) .subject-banner{display:block;min-height:0;margin:10px 0 4px;background:transparent}
+.shell:has(.notebook-paper) .subject-banner-art{height:150px;border-radius:14px;box-shadow:0 6px 18px rgba(40,38,30,.10)}
+.shell:has(.notebook-paper) .subject-banner-heading{display:none}
+.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{display:none!important}
 .shell:has(.notebook-paper) .nb-workspace-topline>span{display:none}
 .shell:has(.notebook-paper) .nb-workspace-section-heading{display:none}
 
-/* Cabeçalho: miniatura grande à esquerda, título (quebra em linhas, aparece inteiro) + status ao lado */
-.shell:has(.notebook-paper) .titlebar{display:flex!important;align-items:center;justify-content:flex-start;width:100%}
-.shell:has(.notebook-paper) .titlebar .titlebar-text{flex:1;min-width:0;display:grid!important;gap:4px;text-align:left}
-.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{display:block;width:100%!important;flex:none!important;min-height:0;padding:0;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left!important;border:0;border-radius:0;background:transparent;font-size:clamp(1.35rem,5.4vw,2rem)!important;line-height:1.18}
+/* Título centralizado (quebra em linhas, aparece inteiro) + status embaixo */
+.shell:has(.notebook-paper) .titlebar{display:flex!important;align-items:center;justify-content:center;width:100%;margin:14px 0 6px}
+.shell:has(.notebook-paper) .titlebar .titlebar-text{flex:1;min-width:0;display:grid!important;gap:4px;text-align:center}
+.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{display:block;width:100%!important;flex:none!important;min-height:0;padding:0;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center!important;border:0;border-radius:0;background:transparent;font-size:clamp(1.45rem,5.6vw,2.1rem)!important;line-height:1.18}
 .shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display:focus{outline:none;box-shadow:0 1px 0 var(--line)}
-.shell:has(.notebook-paper) .titlebar-status{margin:0;color:#8d9486}
-.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{cursor:pointer;flex:0 0 96px!important;width:96px!important;height:128px!important;border-radius:10px!important}
-.shell:has(.notebook-paper) .titlebar .nbc-side.cover-side::after{content:"✎";position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,254,250,.95);color:#5f6d5c;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.22)}
+.shell:has(.notebook-paper) .titlebar-status{margin:0;color:#8d9486;text-align:center}
 @media(max-width:560px){
-  .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{flex-basis:86px!important;width:86px!important;height:116px!important}
+  .shell:has(.notebook-paper) .subject-banner-art{height:112px}
 }
 
 /* Barra de ferramentas discreta: só ícones (Papel, Adesivos, +), no canto da folha, sem ocupar uma linha */
