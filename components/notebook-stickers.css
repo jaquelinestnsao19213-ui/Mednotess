@@ -233,3 +233,14 @@
   outline: 1px dashed #9cac94;
   outline-offset: 3px;
 }
+
+
+/* Área de toque ampliada para os controles dos adesivos em telas touch. */
+.nb-sticker-handle::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.nb-placed-sticker.is-editing {
+  -webkit-touch-callout: none;
+}
