@@ -1,0 +1,12 @@
+/* Post-its sobre o PDF */
+.postit {
+  position: absolute; z-index: 7; width: min(78%, 320px); padding: 6px 8px 8px; border-radius: 4px 4px 16px 4px;
+  background: #fde68a; color: #1b2430; box-shadow: 0 10px 24px rgb(0 0 0 / 0.22);
+}
+.postit-head { display: flex; align-items: center; gap: 6px; cursor: grab; touch-action: none; user-select: none; }
+.postit-head > span { flex: 1; padding: 6px 0; opacity: 0.5; }
+.postit-head button { padding: 4px 8px; border: 0; background: rgb(255 255 255 / 0.55); color: inherit; font-size: 0.8rem; }
+.postit textarea {
+  display: block; width: 100%; box-sizing: border-box; margin: 4px 0; resize: none; border: 0; background: transparent; color: inherit;
+  font: 500 1.45rem/1.2 Caveat, "Patrick Hand", cursive; -webkit-user-select: text; user-select: text;
+}

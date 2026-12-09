@@ -3,6 +3,7 @@
 import { Component, type ReactNode } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import PdfNotebook from "../pdf/PdfNotebook";
+import PdfPostIts from "../pdf/PostIts";
 
 // Se o leitor de PDF falhar, só ele sai do ar: o resto do caderno continua funcionando.
 class PdfBoundary extends Component<{ url: string; name: string; children: ReactNode }, { error: Error | null }> {
@@ -32,7 +33,9 @@ export default function PdfCardView({ node, deleteNode, editor }: NodeViewProps)
   return (
     <NodeViewWrapper className="pdf-block" contentEditable={false}>
       <PdfBoundary url={url} name={name}>
-        <PdfNotebook url={url} name={name} onRemove={editor.isEditable ? deleteNode : undefined} />
+        <PdfPostIts url={url}>
+          <PdfNotebook url={url} name={name} onRemove={editor.isEditable ? deleteNode : undefined} />
+        </PdfPostIts>
       </PdfBoundary>
     </NodeViewWrapper>
   );

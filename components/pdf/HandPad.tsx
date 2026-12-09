@@ -7,10 +7,12 @@ import { drawItems } from "./draw";
 import { uid, type InkItem } from "./types";
 
 // Área para escrever à mão no post-it; "Converter" devolve o texto reconhecido.
-export default function HandPad({ onText }: { onText: (text: string) => void }) {
+// Com `auto`, converte sozinho depois de uma pausa na escrita.
+export default function HandPad({ onText, auto }: { onText: (text: string) => void; auto?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<InkItem[]>([]);
   const live = useRef<{ id: number; item: InkItem } | null>(null);
+  const timer = useRef(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -28,6 +30,7 @@ export default function HandPad({ onText }: { onText: (text: string) => void }) 
     if (!c) return;
     c.width = c.clientWidth;
     c.height = c.clientHeight;
+    return () => window.clearTimeout(timer.current);
   }, []);
 
   function point(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -40,15 +43,18 @@ export default function HandPad({ onText }: { onText: (text: string) => void }) 
     strokes.current.push(live.current.item);
     live.current = null;
     paint();
+    if (auto) timer.current = window.setTimeout(() => void convert(), 1800);
   }
 
   function clear() {
+    window.clearTimeout(timer.current);
     strokes.current = [];
     setMsg("");
     paint();
   }
 
   async function convert() {
+    window.clearTimeout(timer.current);
     const c = ref.current;
     if (!c || !strokes.current.length) return;
     setBusy(true);
@@ -77,6 +83,7 @@ export default function HandPad({ onText }: { onText: (text: string) => void }) 
         style={{ width: "100%", height: 160, touchAction: "none", background: "#fff", borderRadius: 8, display: "block" }}
         onPointerDown={(e) => {
           if (busy || live.current) return;
+          window.clearTimeout(timer.current);
           e.currentTarget.setPointerCapture(e.pointerId);
           live.current = { id: e.pointerId, item: { id: uid(), kind: "ink", tool: "pen", color: "#1b2430", width: 0.008, pts: point(e) } };
           paint();
