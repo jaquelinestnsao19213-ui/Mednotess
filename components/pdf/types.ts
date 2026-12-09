@@ -162,7 +162,7 @@ export const TOOLS: { id: Tool; label: string; glyph: string }[] = [
   { id: "circle", label: "Círculo", glyph: "◯" },
   { id: "eraser", label: "Borracha", glyph: "⌫" },
   { id: "lasso", label: "Laço", glyph: "⬚" },
-  { id: "note", label: "Comentário", glyph: "💬" },
+  { id: "note", label: "Post-it", glyph: "💬" },
   { id: "select", label: "Selecionar texto", glyph: "T" },
   { id: "clip", label: "Copiar imagem", glyph: "✂" },
 ];

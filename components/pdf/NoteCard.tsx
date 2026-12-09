@@ -7,6 +7,7 @@ import { extFromFile, extFromMime, formatTime, mediaErrorMessage, pickRecorderMi
 import { putLocalAudio } from "@/lib/local-audio";
 import { isVisitorMode } from "@/lib/shared-view";
 import { looksLikeMarkdown, markdownToHtml } from "@/lib/markdown-paste";
+import HandPad from "./HandPad";
 import { NoteAudioList } from "./NoteAudios";
 
 const ALLOWED = new Set([
@@ -222,6 +223,22 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
     const base = baseTextRef.current;
     if (base.trim() !== "") return base;
     return audiosRef.current.length > 0 || pendingRef.current ? "[áudio]" : base;
+  }
+
+  const [pad, setPad] = useState(false);
+
+  // Texto convertido entra no fim do post-it, com letra manuscrita.
+  function addHandText(text: string) {
+    const el = ed.current;
+    if (!el) return;
+    const line = document.createElement("div");
+    const font = document.createElement("font");
+    font.face = "Patrick Hand";
+    font.textContent = text;
+    line.style.whiteSpace = "pre-wrap";
+    line.appendChild(font);
+    el.appendChild(line);
+    sync();
   }
 
   function sync() {
@@ -570,6 +587,7 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={() => cmd("insertOrderedList")} aria-label="Lista numerada">1. Lista</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={addLink} aria-label="Link">🔗</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={pickImage} aria-label="Inserir imagem">🖼</button>
+        <button type="button" className={pad ? "pdfnb-btn on" : "pdfnb-btn"} onMouseDown={keep} onClick={() => setPad((v) => !v)} aria-pressed={pad}>✍ À mão</button>
         <button
           type="button"
           className={rec !== null ? "pdfnb-btn on" : "pdfnb-btn"}
@@ -586,6 +604,7 @@ export default function NoteCard({ note, onPatch, onDelete, onClose, onCopy, onD
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={() => setFont(2)} aria-label="Aumentar letra">A+</button>
         <button type="button" className="pdfnb-btn" onMouseDown={keep} onClick={toggleBig} aria-label="Expandir ou recolher comentário">⤢</button>
       </div>
+      {pad && <HandPad onText={addHandText} />}
       <div
         ref={ed}
         className="pdfnote-edit"
