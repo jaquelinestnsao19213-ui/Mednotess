@@ -188,8 +188,31 @@ function PageView({ id }: { id: string }) {
       if (list) blocks.push({ type: list.type, content: list.items });
       list = null;
     };
-    for (const raw of text.split(/\n/)) {
-      const line = raw.trim();
+    const lines = text.split(/\n/);
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index].trim();
+      const nextLine = lines[index + 1]?.trim() ?? "";
+      const isTable = line.includes("|") && /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(nextLine);
+      if (isTable) {
+        flush();
+        const parseCells = (value: string) => value.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+        const rows: JSONContent[] = [];
+        for (; index < lines.length; index++) {
+          const rowLine = lines[index].trim();
+          if (!rowLine.includes("|")) { index--; break; }
+          if (/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(rowLine)) continue;
+          const cells = parseCells(rowLine);
+          rows.push({
+            type: "tableRow",
+            content: cells.map((cell, cellIndex) => ({
+              type: rows.length === 0 ? "tableHeader" : "tableCell",
+              content: [{ type: "paragraph", content: inlineNodes(cell) }],
+            })),
+          });
+        }
+        if (rows.length) blocks.push({ type: "table", content: rows });
+        continue;
+      }
       if (!line) { flush(); continue; }
       const heading = line.match(/^(#{1,4})\s+(.*)$/);
       const bullet = line.match(/^[-*•]\s+(.*)$/);
