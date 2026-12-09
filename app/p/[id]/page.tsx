@@ -412,11 +412,14 @@ function PageView({ id }: { id: string }) {
           </button>
         )}
         <div className="titlebar-text">
-          <input
+          <textarea
             className="title-input display"
+            rows={1}
             value={page.title}
             placeholder="Sem título"
-            onChange={(e) => update({ title: e.target.value })}
+            onChange={(e) => update({ title: e.target.value.replace(/\n/g, " ") })}
+            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+            ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }}
             aria-label="Título da página"
           />
           <p className="muted small titlebar-status">{status === "saving" ? "Salvando…" : "Salvo"}</p>

@@ -4,11 +4,11 @@
 .shell:has(.notebook-paper) .nb-workspace-topline>span{display:none}
 .shell:has(.notebook-paper) .nb-workspace-section-heading{display:none}
 
-/* Cabeçalho: miniatura grande à esquerda, título + status ao lado, tudo alinhado à esquerda */
+/* Cabeçalho: miniatura grande à esquerda, título (quebra em linhas, aparece inteiro) + status ao lado */
 .shell:has(.notebook-paper) .titlebar{display:flex!important;align-items:center;justify-content:flex-start;width:100%}
-.shell:has(.notebook-paper) .titlebar .titlebar-text{flex:1;min-width:0;display:grid!important;gap:2px;text-align:left}
-.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{width:100%!important;flex:none!important;padding-left:0;text-align:left!important;border-color:transparent;background:transparent;font-size:clamp(1.5rem,6vw,2.1rem)!important}
-.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display:focus{border-color:var(--line);background:var(--surface)}
+.shell:has(.notebook-paper) .titlebar .titlebar-text{flex:1;min-width:0;display:grid!important;gap:4px;text-align:left}
+.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{display:block;width:100%!important;flex:none!important;min-height:0;padding:0;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left!important;border:0;border-radius:0;background:transparent;font-size:clamp(1.35rem,5.4vw,2rem)!important;line-height:1.18}
+.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display:focus{outline:none;box-shadow:0 1px 0 var(--line)}
 .shell:has(.notebook-paper) .titlebar-status{margin:0;color:#8d9486}
 .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{cursor:pointer;flex:0 0 96px!important;width:96px!important;height:128px!important;border-radius:10px!important}
 .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side::after{content:"✎";position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,254,250,.95);color:#5f6d5c;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.22)}
@@ -16,12 +16,15 @@
   .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{flex-basis:86px!important;width:86px!important;height:116px!important}
 }
 
-/* Barra de ferramentas única: Papel · Adesivos · + Adicionar */
-.shell:has(.notebook-paper) .nb-workspace-topline{display:block;margin:0 0 14px;padding:5px;border:1px solid #e4e7dd;border-radius:16px;background:rgba(255,254,250,.94);box-shadow:0 6px 18px rgba(47,48,38,.06)}
-.shell:has(.notebook-paper) .nb-topline-actions{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;flex-wrap:nowrap}
+/* Barra de ferramentas discreta: só ícones (Papel, Adesivos, +), no canto da folha, sem ocupar uma linha */
+.shell:has(.notebook-paper) .notebook-paper{position:relative}
+.shell:has(.notebook-paper) .nb-workspace-topline{position:absolute;z-index:8;top:10px;right:12px;display:block;width:auto;margin:0;padding:3px;border:1px solid #e4e7dd;border-radius:999px;background:rgba(255,254,250,.94);box-shadow:0 4px 14px rgba(47,48,38,.08)}
+.shell:has(.notebook-paper) .nb-topline-actions{display:flex;flex-wrap:nowrap;gap:2px;width:auto}
 .nb-topline-actions .add-menu{display:block}
-.nb-topline-actions>button,.nb-topline-actions .add-menu-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:10px 6px;border:0;border-radius:11px;background:transparent;color:#5f6d5c;font:inherit;font-size:.8rem;font-weight:650;letter-spacing:0;cursor:pointer}
+.nb-topline-actions>button,.nb-topline-actions .add-menu-btn{display:inline-grid;place-items:center;gap:0;width:38px;height:34px;padding:0;border:0;border-radius:999px;background:transparent;color:#5f6d5c;font-size:0;cursor:pointer}
+.nb-topline-actions>button svg,.nb-topline-actions .add-menu-btn svg{width:17px;height:17px}
 .nb-topline-actions>button[aria-expanded=true],.nb-topline-actions .add-menu-btn[aria-expanded=true]{background:#eef3ea}
+.shell:has(.notebook-paper) .nb-paper-panel,.shell:has(.notebook-paper) .nb-sticker-drawer{margin-top:44px}
 
 /* Celular: botão do Agente vira um círculo só com o ícone, e o texto termina acima dele */
 @media(max-width:640px),(pointer:coarse){
