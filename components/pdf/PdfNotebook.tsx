@@ -98,7 +98,8 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   const [full, setFull] = useState(false);
 
   const [tool, setTool] = useState<Tool>("hand");
-  const [toolsExpanded, setToolsExpanded] = useState(false);
+  // A barra permanece aberta como dock flutuante, igual à do editor do caderno.
+  const [toolsExpanded] = useState(true);
   const [colors, setColors] = useState(toolPrefs.colors);
   const [sizeIdx, setSizeIdx] = useState(toolPrefs.sizeIdx);
   const [fingerDraw, setFingerDraw] = useState(toolPrefs.fingerDraw ?? true);
@@ -864,30 +865,17 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
           <span className="pdfnb-tool-current">
             {activeTool?.glyph} {activeTool?.label ?? "Navegar"}
           </span>
-
-          {!toolsExpanded && (
-            <span className="pdfnb-status" role="status">
-              {ann.status === "error" && !ann.loadError ? (
-                <button type="button" className="pdfnb-btn" onClick={ann.retrySave}>Erro ao salvar — tentar de novo</button>
-              ) : (
-                statusText
-              )}
-            </span>
-          )}
-
-          <button
-            type="button"
-            className="pdfnb-btn pdfnb-tools-toggle"
-            aria-expanded={toolsExpanded}
-            onClick={() => setToolsExpanded((v) => !v)}
-          >
-            {toolsExpanded ? "Recolher ferramentas" : "Ferramentas"}
-            <span aria-hidden="true">{toolsExpanded ? "⌃" : "⌄"}</span>
-          </button>
+          <span className="pdfnb-status" role="status">
+            {ann.status === "error" && !ann.loadError ? (
+              <button type="button" className="pdfnb-btn" onClick={ann.retrySave}>Erro ao salvar — tentar de novo</button>
+            ) : (
+              statusText
+            )}
+          </span>
         </div>
 
         {toolsExpanded && (
-          <div className="pdfnb-bar" role="toolbar" aria-label="Ferramentas de anotação">
+          <div className="pdfnb-bar pdfnb-dock dock" role="toolbar" aria-label="Ferramentas de anotação">
             {TOOLS.map((t) => (
               <button
                 type="button"
