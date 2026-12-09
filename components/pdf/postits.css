@@ -1,12 +1,4 @@
-/* Barra do PDF no estilo da barra do caderno, no mesmo lugar de antes e com todos os botões visíveis */
-.pdfnb .pdfnb-tools-wrap .pdfnb-bar {
-  flex-wrap: wrap; justify-content: center; gap: 3px; padding: 7px 9px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 17px;
-  box-shadow: 0 8px 28px rgb(20 35 50 / 0.16);
-}
-.pdfnb .pdfnb-tools-wrap .pdfnb-bar .pdfnb-btn { height: 40px; border: 0; border-radius: 11px; }
-.pdfnb .pdfnb-tools-wrap .pdfnb-bar .pdfnb-btn.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-
+/* Post-its sobre o PDF */
 .postit {
   position: absolute; z-index: 7; width: min(78%, 320px); padding: 6px 8px 8px; border-radius: 4px 4px 16px 4px;
   background: #fde68a; color: #1b2430; box-shadow: 0 10px 24px rgb(0 0 0 / 0.22);
