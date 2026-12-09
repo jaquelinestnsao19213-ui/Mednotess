@@ -8,10 +8,10 @@
 
 /* Título centralizado (quebra em linhas, aparece inteiro) + status embaixo */
 .shell:has(.notebook-paper) .titlebar{display:flex!important;align-items:center;justify-content:center;width:100%;margin:14px 0 6px}
-.shell:has(.notebook-paper) .titlebar .titlebar-text{flex:1;min-width:0;display:grid!important;gap:4px;text-align:center}
-.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{display:block;width:100%!important;flex:none!important;min-height:0;padding:0;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center!important;border:0;border-radius:0;background:transparent;font-size:clamp(1.45rem,5.6vw,2.1rem)!important;line-height:1.18}
+.shell:has(.notebook-paper) .titlebar .titlebar-text{flex:1;min-width:0;display:grid!important;grid-template-columns:minmax(0,1fr)!important;justify-items:stretch;gap:4px;text-align:center}
+.shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display{grid-column:1!important;grid-row:auto!important;display:block;width:100%!important;flex:none!important;min-height:0;padding:0;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center!important;border:0;border-radius:0;background:transparent;font-size:clamp(1.45rem,5.6vw,2.1rem)!important;line-height:1.18}
 .shell:has(.notebook-paper) .titlebar .titlebar-text .title-input.display:focus{outline:none;box-shadow:0 1px 0 var(--line)}
-.shell:has(.notebook-paper) .titlebar-status{margin:0;color:#8d9486;text-align:center}
+.shell:has(.notebook-paper) .titlebar-status{grid-column:1!important;grid-row:auto!important;margin:0;color:#8d9486;text-align:center}
 @media(max-width:560px){
   .shell:has(.notebook-paper) .subject-banner-art{height:112px}
 }
