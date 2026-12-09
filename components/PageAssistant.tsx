@@ -37,6 +37,7 @@ const STARTERS = [
   "Crie 5 questões de múltipla escolha",
   "Explique os pontos principais",
 ];
+type AssistantMode = "chat" | "create" | "brainstorm";
 
 /** Extrai o texto simples de um documento do editor (Tiptap). */
 function docToText(node: unknown): string {
@@ -204,6 +205,7 @@ const CSS = `
 .pa-send{display:grid;place-items:center;flex:0 0 auto;width:40px;height:40px;padding:0;border:0;border-radius:12px;background:var(--pa-accent);color:var(--pa-accent-ink);font-size:19px;font-weight:700;cursor:pointer}
 .pa-send:hover:not(:disabled){filter:brightness(1.1)}
 .pa-send:disabled{background:var(--pa-line);color:var(--pa-muted);cursor:not-allowed}
+.pa-modebar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.pa-mode{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--pa-line);border-radius:999px;background:var(--pa-bg);color:var(--pa-muted);font-size:.78rem;font-weight:650;cursor:pointer}.pa-mode.on{border-color:var(--pa-accent);background:var(--pa-accent-soft);color:var(--pa-accent)}.pa-mode-hint{margin:0 2px 8px;color:var(--pa-muted);font-size:.74rem;line-height:1.35}
 .pa-note{margin:8px 2px 0;color:var(--pa-muted);font-size:.72rem;line-height:1.35}
 .pa-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
 `;
@@ -224,6 +226,7 @@ export default function PageAssistant({
   const [wide, setWide] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [mode, setMode] = useState<AssistantMode>("chat");
   const [loading, setLoading] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -492,7 +495,7 @@ export default function PageAssistant({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ messages: history, pageContext: { title: (title ?? "").slice(0, 300), text: pageText }, pageFiles }),
+        body: JSON.stringify({ messages: history, pageContext: { title: (title ?? "").slice(0, 300), text: pageText }, pageFiles, mode }),
       });
       const result = (await response.json()) as { message?: string; insertText?: string | null; cards?: unknown; error?: string };
       if (!response.ok || !result.message) throw new Error(result.error ?? "Não foi possível obter uma resposta agora.");
@@ -597,8 +600,8 @@ export default function PageAssistant({
             {messages.length === 0 ? (
               <div className="pa-empty">
                 <div className="pa-big" aria-hidden="true">✦</div>
-                <h3>Como posso ajudar nesta página?</h3>
-                <p>Pergunte sobre o conteúdo, peça um resumo ou gere flashcards e questões (inclusive a partir dos PDFs da página) para guardar em Revisões. Você também pode falar: toque no microfone 🎤.</p>
+                <h3>{mode === "create" ? "Vamos criar dentro desta página" : mode === "brainstorm" ? "Vamos organizar suas ideias" : "Como posso ajudar nesta página?"}</h3>
+                <p>{mode === "create" ? "Peça resumos, tabelas, roteiros, esquemas ou explicações. A Maria prepara uma prévia para você revisar antes de inserir." : mode === "brainstorm" ? "Despeje ideias, conceitos ou dúvidas. A Maria agrupa os assuntos, identifica relações e monta uma estrutura visual em texto para inserir na página." : "Pergunte sobre o conteúdo, peça um resumo ou gere flashcards e questões (inclusive a partir dos PDFs da página) para guardar em Revisões. Você também pode falar: toque no microfone 🎤."}</p>
                 <div className="pa-starters">
                   {STARTERS.map((s) => (
                     <button type="button" key={s} className="pa-starter" onClick={() => void sendMessage(s)}>{s}</button>
@@ -694,6 +697,12 @@ export default function PageAssistant({
         )}
 
         <div className="pa-foot">
+          <div className="pa-modebar" role="group" aria-label="Modo da assistente">
+            <button type="button" className={`pa-mode${mode === "chat" ? " on" : ""}`} aria-pressed={mode === "chat"} onClick={() => setMode("chat")}>✦ Conversar</button>
+            <button type="button" className={`pa-mode${mode === "create" ? " on" : ""}`} aria-pressed={mode === "create"} onClick={() => setMode("create")}>▤ Criar na página</button>
+            <button type="button" className={`pa-mode${mode === "brainstorm" ? " on" : ""}`} aria-pressed={mode === "brainstorm"} onClick={() => setMode("brainstorm")}>✧ Brainstorm</button>
+          </div>
+          {mode !== "chat" && <p className="pa-mode-hint">{mode === "create" ? "A resposta virá como uma proposta editável, com prévia e aprovação antes de entrar no caderno." : "A resposta será organizada em blocos, grupos e conexões para você revisar e inserir."}</p>}
           {notice && <p className="pa-notice" role="alert">{notice}</p>}
           {attachments.length > 0 && (
             <div className="pa-chips">
