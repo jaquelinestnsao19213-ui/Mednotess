@@ -273,6 +273,7 @@ export default function PageAssistant({
   useEffect(() => {
     if (!selectedText) return;
     setOpen(true);
+    setMode("chat");
     setShowHistory(false);
     setNotice("Trecho selecionado. Diga à Maria como deseja modificá-lo; o restante da página não será alterado.");
     window.setTimeout(() => inputRef.current?.focus(), 80);
@@ -836,7 +837,7 @@ export default function PageAssistant({
                         </div>
                       </div>
                     )}
-                    {m.inserted && <p className="pa-done" style={{ padding: "6px 2px 0" }}>✓ Inserido no fim da página</p>}
+                    {m.inserted && <p className="pa-done" style={{ padding: "6px 2px 0" }}>{m.replacesSelection ? "✓ Trecho selecionado substituído" : "✓ Inserido no fim da página"}</p>}
                   </div>
                 );
               })
