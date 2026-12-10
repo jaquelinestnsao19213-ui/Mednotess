@@ -1,3 +1,4 @@
+import { strokePressure } from "../editor/ink-pressure";
 import type { Item } from "./types";
 
 function strokeInk(ctx: CanvasRenderingContext2D, pts: number[], W: number, H: number) {
@@ -42,7 +43,14 @@ export function drawItem(ctx: CanvasRenderingContext2D, it: Item, W: number, H: 
   ctx.lineWidth = Math.max(1, it.width * W);
   if (it.kind === "ink") {
     if (it.tool === "highlighter") ctx.globalAlpha = 0.4;
-    strokeInk(ctx, it.tool === "highlighter" ? straighten(it.pts, W, H) : it.pts, W, H);
+    const pr = (it as { pr?: number[] }).pr;
+    if (it.tool === "pen" && pr && pr.length * 2 === it.pts.length) {
+      // Pressão da S Pen, como no caderno (lá o y também é medido pela largura).
+      ctx.fillStyle = it.color;
+      strokePressure(ctx, it.pts.map((v, i) => (i % 2 ? (v * H) / W : v)), pr, W, ctx.lineWidth);
+    } else {
+      strokeInk(ctx, it.tool === "highlighter" ? straighten(it.pts, W, H) : it.pts, W, H);
+    }
   } else {
     ctx.beginPath();
     ctx.ellipse(it.cx * W, it.cy * H, Math.max(1, it.rx * W), Math.max(1, it.ry * H), 0, 0, Math.PI * 2);

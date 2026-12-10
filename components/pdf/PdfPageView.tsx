@@ -53,7 +53,7 @@ export type PageProps = {
 };
 
 type Session =
-  | { kind: "ink"; pid: number; tool: "pen" | "highlighter"; color: string; width: number; pts: number[] }
+  | { kind: "ink"; pid: number; tool: "pen" | "highlighter"; color: string; width: number; pts: number[]; pr?: number[] }
   | { kind: "ellipse"; pid: number; color: string; width: number; x0: number; y0: number; x1: number; y1: number }
   | { kind: "lasso"; pid: number; pts: number[] }
   | { kind: "drag"; pid: number; sx: number; sy: number; base: PageAnn; ids: Set<string>; moved: boolean }
@@ -462,6 +462,7 @@ function PdfPageView(p: PageProps) {
     }
     if (s.kind === "ink") {
       const it: InkItem = { id: "live", kind: "ink", tool: s.tool, color: s.color, width: s.width, pts: s.pts };
+      Object.assign(it, { pr: s.pr });
       drawItem(ctx, it, live.width, live.height);
     } else {
       const it: EllipseItem = {
@@ -484,13 +485,16 @@ function PdfPageView(p: PageProps) {
     return [clamp01((clientX - r.left) / r.width), clamp01((clientY - r.top) / r.height)];
   }
 
-  function move(s: Session, clientX: number, clientY: number) {
+  function move(s: Session, clientX: number, clientY: number, pressure = 0.5) {
     const [x, y] = toPage(clientX, clientY);
     if (s.kind === "ink") {
       const len = s.pts.length;
       const lx = s.pts[len - 2];
       const ly = s.pts[len - 1];
-      if (Math.hypot((x - lx) * width, (y - ly) * height) >= 0.8) s.pts.push(r4(x), r4(y));
+      if (Math.hypot((x - lx) * width, (y - ly) * height) >= 0.8) {
+        s.pts.push(r4(x), r4(y));
+        s.pr?.push(r4(pressure || 0.5));
+      }
     } else if (s.kind === "lasso") {
       const len = s.pts.length;
       if (Math.hypot((x - s.pts[len - 2]) * width, (y - s.pts[len - 1]) * height) >= 1) s.pts.push(x, y);
@@ -544,6 +548,7 @@ function PdfPageView(p: PageProps) {
     if (p.tool === "pen" || p.tool === "highlighter") {
       if (ghost) setGhost(null); // voltou a escrever: a letra clarinha da conversão anterior some
       s = { kind: "ink", pid: e.pointerId, tool: p.tool, color: p.color, width: p.size, pts: [r4(x), r4(y)] };
+      if (p.tool === "pen" && e.pointerType === "pen") s.pr = [r4(e.pressure || 0.5)];
     } else if (p.tool === "circle") {
       s = { kind: "ellipse", pid: e.pointerId, color: p.color, width: p.size, x0: x, y0: y, x1: x, y1: y };
     } else if (p.tool === "lasso") {
@@ -581,7 +586,7 @@ function PdfPageView(p: PageProps) {
     }
     const coalesced = e.nativeEvent.getCoalescedEvents?.() ?? [];
     const list = coalesced.length > 0 ? coalesced : [e.nativeEvent];
-    for (const ev of list) move(s, ev.clientX, ev.clientY);
+    for (const ev of list) move(s, ev.clientX, ev.clientY, ev.pressure);
     paintLive();
   }
 
@@ -660,6 +665,7 @@ function PdfPageView(p: PageProps) {
       let item: Item | null = null;
       if (s.kind === "ink") {
         item = { id: uid(), kind: "ink", tool: s.tool, color: s.color, width: s.width, pts: s.pts };
+        if (s.pr) Object.assign(item, { pr: s.pr });
       } else {
         const rx = Math.abs(s.x1 - s.x0) / 2;
         const ry = Math.abs(s.y1 - s.y0) / 2;

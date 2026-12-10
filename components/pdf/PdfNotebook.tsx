@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, MessageSquare, Pen, TextSelect } from "lucide-react";
 import { loadPdfjs } from "@/lib/pdfjs";
 import PdfPageView from "./PdfPageView";
 import { usePdfAnnotations } from "./usePdfAnnotations";
@@ -19,6 +20,9 @@ import {
   type NoteClip,
   type Tool,
 } from "./types";
+
+// Mesmos ícones da barra do caderno.
+const ICONS = { hand: Hand, pen: Pen, highlighter: Highlighter, circle: Circle, eraser: Eraser, lasso: LassoSelect, note: MessageSquare, select: TextSelect, clip: Crop };
 
 const PAD = 12;
 const MIN_ZOOM = 0.5;
@@ -862,7 +866,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
       <div className="pdfnb-tools-wrap">
         <div className="pdfnb-tools-head">
           <span className="pdfnb-tool-current">
-            {activeTool?.glyph} {activeTool?.label ?? "Navegar"}
+            {activeTool?.label ?? "Navegar"}
           </span>
 
           {!toolsExpanded && (
@@ -899,7 +903,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 disabled={t.id !== "hand" && t.id !== "select" && t.id !== "clip" && !editable}
                 onClick={() => chooseTool(t.id)}
               >
-                <span aria-hidden="true">{t.glyph}</span>&nbsp;{t.label}
+                {((Icon) => <Icon size={18} aria-hidden="true" />)(ICONS[t.id])}&nbsp;{t.label}
               </button>
             ))}
             {colorKey && (
