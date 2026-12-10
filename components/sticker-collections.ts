@@ -1,5 +1,6 @@
 // Coleções de adesivos ilustrados originais (SVG com fundo transparente). Cada um vira uma imagem que se coloca, move, gira e redimensiona na página.
 import { PLANNER_COLLECTIONS, PLANNER_STICKERS } from "./sticker-collections-planner";
+import { MEDICAL_COLLECTIONS, MEDICAL_STICKERS } from "./sticker-collections-medical";
 
 export type IllustratedSticker = { id: string; name: string; collection: string; tags: string; src: string };
 
@@ -58,6 +59,6 @@ const BASE_ILLUSTRATED: IllustratedSticker[] = [
   pill("t-meta", "Meta", "#cfe3ee", "#2f5568"),
 ];
 
-// Coleções originais + coleções estilo planner (clipes, fotos, papéis, selos, charms, washi, marca-texto).
-export const COLLECTIONS = [...BASE_COLLECTIONS, ...PLANNER_COLLECTIONS];
-export const ILLUSTRATED: IllustratedSticker[] = [...BASE_ILLUSTRATED, ...PLANNER_STICKERS];
+// Coleções ilustradas em PNG + originais + estilo planner (clipes, fotos, papéis, selos, charms, washi, marca-texto).
+export const COLLECTIONS = [...MEDICAL_COLLECTIONS, ...BASE_COLLECTIONS, ...PLANNER_COLLECTIONS];
+export const ILLUSTRATED: IllustratedSticker[] = [...MEDICAL_STICKERS, ...BASE_ILLUSTRATED, ...PLANNER_STICKERS];
