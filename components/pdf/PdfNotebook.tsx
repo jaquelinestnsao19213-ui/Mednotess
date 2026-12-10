@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, MessageSquare, Pen, TextSelect } from "lucide-react";
+import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, MessageSquare, Pen, TextSelect, ChevronDown, Redo2, Undo2 } from "lucide-react";
+import "./dock.css";
 import { loadPdfjs } from "@/lib/pdfjs";
 import PdfPageView from "./PdfPageView";
 import { usePdfAnnotations } from "./usePdfAnnotations";
@@ -102,7 +103,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   const [full, setFull] = useState(false);
 
   const [tool, setTool] = useState<Tool>("hand");
-  const [toolsExpanded, setToolsExpanded] = useState(false);
+  const [toolsExpanded, setToolsExpanded] = useState(true);
   const [colors, setColors] = useState(toolPrefs.colors);
   const [sizeIdx, setSizeIdx] = useState(toolPrefs.sizeIdx);
   const [fingerDraw, setFingerDraw] = useState(toolPrefs.fingerDraw ?? true);
@@ -678,7 +679,6 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   const widths = tool === "highlighter" ? MARK_WIDTHS : PEN_WIDTHS;
   const showSize = tool === "pen" || tool === "highlighter" || tool === "circle";
   const drawingTool = tool === "pen" || tool === "highlighter" || tool === "circle" || tool === "eraser";
-  const activeTool = TOOLS.find((t) => t.id === tool);
 
   function reveal(pg: number | null) {
     if (pg === null) return;
@@ -863,13 +863,14 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
         )}
       </div>
 
-      <div className="pdfnb-tools-wrap">
-        <div className="pdfnb-tools-head">
-          <span className="pdfnb-tool-current">
-            {activeTool?.label ?? "Navegar"}
-          </span>
-
-          {!toolsExpanded && (
+      {/* Barra flutuante, igual à do caderno */}
+      <div className="pdfdock-anchor">
+        {!toolsExpanded ? (
+          <button type="button" className="pdfdock-mini" aria-label="Mostrar as ferramentas" onClick={() => setToolsExpanded(true)}>
+            <Pen size={20} />
+          </button>
+        ) : (
+          <div className="pdfdock" role="toolbar" aria-label="Ferramentas de anotação">
             <span className="pdfnb-status" role="status">
               {ann.status === "error" && !ann.loadError ? (
                 <button type="button" className="pdfnb-btn" onClick={ann.retrySave}>Erro ao salvar — tentar de novo</button>
@@ -877,35 +878,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 statusText
               )}
             </span>
-          )}
-
-          <button
-            type="button"
-            className="pdfnb-btn pdfnb-tools-toggle"
-            aria-expanded={toolsExpanded}
-            onClick={() => setToolsExpanded((v) => !v)}
-          >
-            {toolsExpanded ? "Recolher ferramentas" : "Ferramentas"}
-            <span aria-hidden="true">{toolsExpanded ? "⌃" : "⌄"}</span>
-          </button>
-        </div>
-
-        {toolsExpanded && (
-          <div className="pdfnb-bar" role="toolbar" aria-label="Ferramentas de anotação">
-            {TOOLS.map((t) => (
-              <button
-                type="button"
-                key={t.id}
-                className={tool === t.id ? "pdfnb-btn on" : "pdfnb-btn"}
-                aria-pressed={tool === t.id}
-                aria-label={t.label}
-                title={t.label}
-                disabled={t.id !== "hand" && t.id !== "select" && t.id !== "clip" && !editable}
-                onClick={() => chooseTool(t.id)}
-              >
-                {((Icon) => <Icon size={18} aria-hidden="true" />)(ICONS[t.id])}&nbsp;{t.label}
-              </button>
-            ))}
+            <div className="pdfdock-row">
             {colorKey && (
               <>
                 <span className="pdfnb-sep" />
@@ -937,9 +910,6 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 ))}
               </>
             )}
-            <span className="pdfnb-sep" />
-            <button type="button" className="pdfnb-btn" aria-label="Desfazer" disabled={!ann.canUndo} onClick={() => reveal(undo())}>↶</button>
-            <button type="button" className="pdfnb-btn" aria-label="Refazer" disabled={!ann.canRedo} onClick={() => reveal(redo())}>↷</button>
             {noteClip && editable && (
               <button
                 type="button"
@@ -978,13 +948,32 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 {fingerDraw ? "Dedo risca" : "Só caneta"}
               </button>
             )}
-            <span className="pdfnb-status" role="status">
-              {ann.status === "error" && !ann.loadError ? (
-                <button type="button" className="pdfnb-btn" onClick={ann.retrySave}>Erro ao salvar — tentar de novo</button>
-              ) : (
-                statusText
-              )}
-            </span>
+            </div>
+            <div className="pdfdock-row">
+              {TOOLS.map((t) => {
+                const Icon = ICONS[t.id];
+                return (
+                  <button
+                    type="button"
+                    key={t.id}
+                    className={tool === t.id ? "pdfnb-btn on" : "pdfnb-btn"}
+                    aria-pressed={tool === t.id}
+                    aria-label={t.label}
+                    title={t.label}
+                    disabled={t.id !== "hand" && t.id !== "select" && t.id !== "clip" && !editable}
+                    onClick={() => chooseTool(t.id)}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                  </button>
+                );
+              })}
+              <span className="pdfnb-sep" />
+            <button type="button" className="pdfnb-btn" aria-label="Desfazer" disabled={!ann.canUndo} onClick={() => reveal(undo())}><Undo2 size={18} /></button>
+            <button type="button" className="pdfnb-btn" aria-label="Refazer" disabled={!ann.canRedo} onClick={() => reveal(redo())}><Redo2 size={18} /></button>
+              <button type="button" className="pdfnb-btn" aria-label="Esconder as ferramentas" onClick={() => setToolsExpanded(false)}>
+                <ChevronDown size={18} />
+              </button>
+            </div>
           </div>
         )}
       </div>
