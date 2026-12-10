@@ -2,6 +2,9 @@
 .pdfnb { overflow: clip; }
 .pdfdock-anchor { order: 3; position: sticky; bottom: calc(var(--dock-h, 0px) + env(safe-area-inset-bottom, 0px)); height: 0; z-index: 20; }
 .pdfnb.full .pdfdock-anchor { bottom: 0; }
+/* Barra de cima do PDF (página, zoom, modo, salvar) fica fixa no topo enquanto o PDF está na tela */
+.pdfnb > .pdfnb-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 25; }
+.pdfnb.full > .pdfnb-bar { top: 0; }
 .pdfdock {
   position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); box-sizing: border-box;
   width: max-content; max-width: calc(100% - 12px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 7px 8px;
