@@ -479,6 +479,11 @@ export default function NotebookWorkspace({
             </label>
           )}
           {stickerError && <p className="nb-sticker-error">{stickerError}</p>}
+       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+  {[["circle", "● Círculo"], ["square", "■ Quadrado"], ["arrow", "⇢ Seta"]].map(([shape, label]) => (
+    <button type="button" key={shape} className="nb-sticker-drawer-close" onClick={() => addSticker("image", "polaroid:" + JSON.stringify({ shape }))}>{label}</button>
+  ))}
+</div>
           <button type="button" className="nb-sticker-drawer-close" onClick={() => addSticker("image", "polaroid:{}")}>+ Polaroide com minha foto</button>
           {imagesShown.length > 0 && (
             <div className="nb-sticker-library">
