@@ -415,7 +415,7 @@ export default function NotebookWorkspace({
 
       {stickerDrawer && (
         <section className="nb-sticker-drawer" aria-label="Biblioteca de adesivos">
-          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Toque na ★ para favoritar. Depois arraste, puxe o canto para mudar o tamanho, gire ou duplique.</small></div>
+          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Toque na ★ para favoritar. Depois arraste, puxe o canto para mudar o tamanho, gire ou duplique. Toque fora do adesivo para terminar.</small></div>
           <input
             type="search"
             value={query}
@@ -547,7 +547,10 @@ export default function NotebookWorkspace({
           <div
             className="nb-sticker-canvas"
             ref={canvasRef}
-            onPointerDown={(event) => { if (editStickers && !(event.target as HTMLElement).closest(".nb-placed-sticker")) setSelectedId(null); }}
+            onPointerDown={(event) => {
+              // tocar fora de qualquer adesivo termina a edição: some a moldura e fica só o adesivo na página
+              if (editStickers && !(event.target as HTMLElement).closest(".nb-placed-sticker")) { setSelectedId(null); setEditStickers(false); }
+            }}
           >
             {children}
             {placed.map((item) => {
