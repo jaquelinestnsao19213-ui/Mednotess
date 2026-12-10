@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Sparkles, X, Sticker, Move, Check, Upload, RotateCw, Palette, Copy } from "lucide-react";
+import { Sparkles, X, Sticker, Move, Check, Upload, RotateCw, Palette, Copy, Star, Plus, Trash2 } from "lucide-react";
 import { uploadFile } from "@/lib/upload";
 import { COLLECTIONS, ILLUSTRATED } from "./sticker-collections";
 import "./notebook-stickers.css";
@@ -13,7 +13,11 @@ type StickerItem = { id: string; emoji: string; label: string };
 export type PlacedSticker = { uid: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number };
 export type PaperSetting = { style?: "plain" | "dots" | "grid" | "lines"; color?: string; bg?: string };
 // scope: "geral" (todos os cadernos) ou o nome do estilo (wellness, girly...) para aparecer só nos cadernos desse estilo
-type LibraryImage = { id: string; src: string; name: string; scope?: string };
+// folder: pasta criada pela usuária (imagens com pasta aparecem na aba "Minhas pastas")
+type LibraryImage = { id: string; src: string; name: string; scope?: string; folder?: string };
+// referência leve a um adesivo, usada em favoritos e recentes
+type StickerRef = { key: string; kind: "emoji" | "image"; value: string; label: string };
+type LibTab = "favoritos" | "recentes" | "estilo" | "geral" | "ilustrados" | "pastas";
 
 const stickerCatalog: Record<string, StickerItem[]> = {
   wellness: [{id:"avocado",emoji:"🥑",label:"Abacate"},{id:"matcha",emoji:"🍵",label:"Matcha"},{id:"glasses",emoji:"🕶️",label:"Óculos"},{id:"tennis",emoji:"🎾",label:"Tênis"},{id:"headphones",emoji:"🎧",label:"Fones"},{id:"weights",emoji:"🏋️",label:"Treino"},{id:"journal",emoji:"📔",label:"Diário"},{id:"skincare",emoji:"🧴",label:"Skincare"},{id:"flower",emoji:"🌿",label:"Folhas"},{id:"water",emoji:"💧",label:"Água"},{id:"sun",emoji:"☀️",label:"Sol"},{id:"heart",emoji:"💚",label:"Coração"}],
@@ -41,11 +45,33 @@ const PAPER_STYLES: { id: NonNullable<PaperSetting["style"]>; label: string }[] 
 const PAPER_BG = ["#ffffff", "#faf8f4", "#fdf1f4", "#f1f6fb", "#f5f1fb", "#f1f7f0"];
 const PAPER_INK = ["#8d9c8a", "#d49aaa", "#8fa8c8", "#c9b06a", "#a999c9", "#8a8a8a"];
 const LIBRARY_KEY = "mednotes:sticker-library";
+const FAVS_KEY = "mednotes:sticker-favs";
+const RECENT_KEY = "mednotes:sticker-recent";
+const FOLDERS_KEY = "mednotes:sticker-folders";
 // contorno branco de adesivo para as ilustrações em SVG
 const OUTLINE = "drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 3px rgba(40,36,30,.2))";
+// linha de chips que rola para o lado (cabe no celular sem quebrar em várias linhas)
+const CHIP_ROW: React.CSSProperties = { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none" };
+const CHIP: React.CSSProperties = { flex: "0 0 auto", whiteSpace: "nowrap" };
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const newUid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+
+function readList<T>(key: string, ok: (x: unknown) => x is T): T[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(key) || "[]");
+    return Array.isArray(saved) ? saved.filter(ok) : [];
+  } catch { return []; }
+}
+const isRef = (x: unknown): x is StickerRef => {
+  const r = x as Record<string, unknown> | null;
+  return !!r && typeof r.key === "string" && typeof r.value === "string" && typeof r.label === "string" && (r.kind === "emoji" || r.kind === "image");
+};
+const isLibraryImage = (x: unknown): x is LibraryImage => {
+  const r = x as Record<string, unknown> | null;
+  return !!r && typeof r.id === "string" && typeof r.src === "string";
+};
+const isText = (x: unknown): x is string => typeof x === "string";
 
 function sanitizePlaced(raw: unknown): PlacedSticker[] {
   if (!Array.isArray(raw)) return [];
@@ -79,7 +105,7 @@ export default function NotebookWorkspace({
   children: ReactNode;
 }) {
   const [stickerDrawer, setStickerDrawer] = useState(false);
-  const [libTab, setLibTab] = useState<"estilo" | "geral" | "ilustrados">("estilo");
+  const [libTab, setLibTab] = useState<LibTab>("estilo");
   const [collection, setCollection] = useState("todas");
   const [query, setQuery] = useState("");
   const [paperOpen, setPaperOpen] = useState(false);
@@ -88,6 +114,11 @@ export default function NotebookWorkspace({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [library, setLibrary] = useState<LibraryImage[]>([]);
   const [libraryReady, setLibraryReady] = useState(false);
+  const [favs, setFavs] = useState<StickerRef[]>([]);
+  const [recent, setRecent] = useState<StickerRef[]>([]);
+  const [folders, setFolders] = useState<string[]>([]);
+  const [activeFolder, setActiveFolder] = useState("todas");
+  const [newFolder, setNewFolder] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [stickerError, setStickerError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -102,16 +133,38 @@ export default function NotebookWorkspace({
   const scope = libTab === "estilo" ? packId : "geral";
   const q = query.trim().toLowerCase();
   const has = (text: string) => text.toLowerCase().includes(q);
-  // com busca, procura em tudo (estilo, geral, ilustrados e importados); sem busca, mostra só a aba aberta
-  const shownEmoji = q
-    ? [...stickerCatalog[packId], ...generalPack].filter((s) => has(s.label))
-    : libTab === "estilo" ? stickerCatalog[packId] : libTab === "geral" ? generalPack : [];
-  const shownImages = q
-    ? library.filter((image) => has(image.name))
-    : libTab === "ilustrados" ? [] : library.filter((image) => (image.scope ?? "geral") === scope);
-  const shownIllustrated = q
-    ? ILLUSTRATED.filter((s) => has(s.name + " " + s.tags))
-    : libTab === "ilustrados" ? ILLUSTRATED.filter((s) => collection === "todas" || s.collection === collection) : [];
+  const favKeys = new Set(favs.map((f) => f.key));
+  const allFolders = Array.from(new Set([...folders, ...library.map((i) => i.folder).filter((f): f is string => !!f)]));
+
+  const emojiRef = (s: StickerItem): StickerRef => ({ key: "e:" + s.emoji, kind: "emoji", value: s.emoji, label: s.label });
+  const libRef = (i: LibraryImage): StickerRef => ({ key: "l:" + i.id, kind: "image", value: i.src, label: i.name });
+  const illusRef = (s: { id: string; name: string; src: string }): StickerRef => ({ key: "s:" + s.id, kind: "image", value: s.src, label: s.name });
+  const collectionLabel = (id: string) => COLLECTIONS.find((c) => c.id === id)?.label ?? "";
+
+  // O que aparece na gaveta: com busca, procura em tudo (estilo, geral, ilustrados, importados e pastas); sem busca, só a aba aberta.
+  let emojiShown: StickerRef[] = [];
+  let imagesShown: { ref: StickerRef; lib?: LibraryImage }[] = [];
+  if (q) {
+    emojiShown = [...stickerCatalog[packId], ...generalPack].filter((s) => has(s.label)).map(emojiRef);
+    imagesShown = [
+      ...ILLUSTRATED.filter((s) => has(s.name + " " + s.tags + " " + collectionLabel(s.collection))).map((s) => ({ ref: illusRef(s) })),
+      ...library.filter((i) => has(i.name + " " + (i.folder ?? ""))).map((i) => ({ ref: libRef(i), lib: i })),
+    ];
+  } else if (libTab === "estilo") {
+    emojiShown = stickerCatalog[packId].map(emojiRef);
+    imagesShown = library.filter((i) => !i.folder && (i.scope ?? "geral") === packId).map((i) => ({ ref: libRef(i), lib: i }));
+  } else if (libTab === "geral") {
+    emojiShown = generalPack.map(emojiRef);
+    imagesShown = library.filter((i) => !i.folder && (i.scope ?? "geral") === "geral").map((i) => ({ ref: libRef(i), lib: i }));
+  } else if (libTab === "ilustrados") {
+    imagesShown = ILLUSTRATED.filter((s) => collection === "todas" || s.collection === collection).map((s) => ({ ref: illusRef(s) }));
+  } else if (libTab === "pastas") {
+    imagesShown = library.filter((i) => activeFolder === "todas" || i.folder === activeFolder).map((i) => ({ ref: libRef(i), lib: i }));
+  } else {
+    const refs = libTab === "favoritos" ? favs : recent;
+    emojiShown = refs.filter((r) => r.kind === "emoji");
+    imagesShown = refs.filter((r) => r.kind === "image").map((r) => ({ ref: r, lib: r.key.startsWith("l:") ? library.find((i) => "l:" + i.id === r.key) : undefined }));
+  }
 
   useEffect(() => {
     if (placedRef.current.length > 0) return;
@@ -123,28 +176,63 @@ export default function NotebookWorkspace({
   }, [pageId]);
 
   useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) || "[]");
-      if (Array.isArray(saved)) setLibrary(saved.filter((x): x is LibraryImage => x && typeof x.id === "string" && typeof x.src === "string"));
-    } catch { /* sem biblioteca salva */ }
+    setLibrary(readList(LIBRARY_KEY, isLibraryImage));
+    setFavs(readList(FAVS_KEY, isRef));
+    setRecent(readList(RECENT_KEY, isRef));
+    setFolders(readList(FOLDERS_KEY, isText));
     setLibraryReady(true);
   }, []);
   useEffect(() => {
     if (!libraryReady) return;
     try { window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(library)); } catch { /* armazenamento local indisponível */ }
   }, [library, libraryReady]);
+  useEffect(() => {
+    if (!libraryReady) return;
+    try { window.localStorage.setItem(FAVS_KEY, JSON.stringify(favs)); } catch { /* armazenamento local indisponível */ }
+  }, [favs, libraryReady]);
+  useEffect(() => {
+    if (!libraryReady) return;
+    try { window.localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* armazenamento local indisponível */ }
+  }, [recent, libraryReady]);
+  useEffect(() => {
+    if (!libraryReady) return;
+    try { window.localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders)); } catch { /* armazenamento local indisponível */ }
+  }, [folders, libraryReady]);
 
   function commit(next: PlacedSticker[]) {
     setPlaced(next);
     notifyRef.current?.(next);
   }
 
-  function addSticker(kind: "emoji" | "image", value: string) {
+  function addSticker(kind: "emoji" | "image", value: string, ref?: StickerRef) {
     const count = placedRef.current.length;
     const item: PlacedSticker = { uid: newUid(), kind, value, x: 50 + ((count % 4) - 1.5) * 10, y: 8 + (count % 5) * 6, size: kind === "image" ? 120 : 72, rotate: 0 };
     commit([...placedRef.current, item].slice(-120));
     setSelectedId(item.uid);
     setEditStickers(true);
+    if (ref) setRecent((cur) => [ref, ...cur.filter((r) => r.key !== ref.key)].slice(0, 18));
+  }
+
+  function toggleFav(ref: StickerRef) {
+    setFavs((cur) => (cur.some((f) => f.key === ref.key) ? cur.filter((f) => f.key !== ref.key) : [ref, ...cur].slice(0, 150)));
+  }
+
+  function createFolder() {
+    const name = (newFolder ?? "").trim().slice(0, 24);
+    if (!name) { setNewFolder(null); return; }
+    if (!allFolders.some((f) => f.toLowerCase() === name.toLowerCase())) setFolders((cur) => [...cur, name]);
+    setActiveFolder(allFolders.find((f) => f.toLowerCase() === name.toLowerCase()) ?? name);
+    setNewFolder(null);
+  }
+
+  function deleteFolder(name: string) {
+    setFolders((cur) => cur.filter((f) => f !== name));
+    setLibrary((cur) => cur.map((i) => (i.folder === name ? { ...i, folder: undefined } : i)));
+    setActiveFolder("todas");
+  }
+
+  function moveImage(id: string, folder: string) {
+    setLibrary((cur) => cur.map((i) => (i.id === id ? { ...i, folder: folder || undefined } : i)));
   }
 
   function duplicateSticker(uid: string) {
@@ -165,10 +253,11 @@ export default function NotebookWorkspace({
     setUploading(true);
     setStickerError(null);
     const added: LibraryImage[] = [];
+    const folder = libTab === "pastas" && activeFolder !== "todas" ? activeFolder : undefined;
     for (const file of Array.from(files).slice(0, 30)) {
       if (!file.type.startsWith("image/")) continue;
       try {
-        added.push({ id: newUid(), src: await uploadFile(file), name: file.name, scope });
+        added.push({ id: newUid(), src: await uploadFile(file), name: file.name, scope, folder });
       } catch {
         setStickerError("Não foi possível enviar “" + file.name + "”. Tente de novo.");
       }
@@ -262,7 +351,22 @@ export default function NotebookWorkspace({
     css["--paper-dot"] = "color-mix(in srgb, " + paper.color + " 80%, transparent)";
   }
   const patchPaper = (patch: PaperSetting) => onPaperChange?.({ ...paper, ...patch });
-  const nothingShown = shownEmoji.length + shownImages.length + shownIllustrated.length === 0;
+  const nothingShown = emojiShown.length + imagesShown.length === 0;
+  const emptyMessage = q
+    ? "Nenhum adesivo encontrado."
+    : libTab === "favoritos" ? "Toque na ★ de qualquer adesivo para guardar aqui."
+    : libTab === "recentes" ? "Os adesivos que você usar aparecem aqui."
+    : libTab === "pastas" ? (activeFolder === "todas" ? "Importe imagens e organize em pastas." : "Esta pasta está vazia. Importe imagens ou mova de outra pasta.")
+    : "Nada aqui ainda. Importe imagens para esta aba.";
+  const tabs: { id: LibTab; label: string }[] = [
+    { id: "favoritos", label: "★ Favoritos" },
+    { id: "recentes", label: "Recentes" },
+    { id: "estilo", label: "Estilo " + packName },
+    { id: "geral", label: "Geral" },
+    { id: "ilustrados", label: "Ilustrados" },
+    { id: "pastas", label: "Minhas pastas" },
+  ];
+  const favButtonStyle: React.CSSProperties = { left: 2, top: 2, right: "auto" };
 
   return (
     <section className="nb-workspace notebook-paper" data-paper={paperStyle} style={css as React.CSSProperties}>
@@ -311,7 +415,7 @@ export default function NotebookWorkspace({
 
       {stickerDrawer && (
         <section className="nb-sticker-drawer" aria-label="Biblioteca de adesivos">
-          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Depois arraste, puxe o canto para mudar o tamanho, gire ou duplique.</small></div>
+          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Toque na ★ para favoritar. Depois arraste, puxe o canto para mudar o tamanho, gire ou duplique.</small></div>
           <input
             type="search"
             value={query}
@@ -321,59 +425,115 @@ export default function NotebookWorkspace({
             style={{ padding: "9px 12px", border: "1px solid #e4e7dd", borderRadius: 12, font: "inherit", fontSize: ".85rem", background: "#fffefa" }}
           />
           {!q && (
-            <div className="nb-paper-styles" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
-              <button type="button" role="tab" aria-pressed={libTab === "estilo"} onClick={() => setLibTab("estilo")}>Estilo {packName}</button>
-              <button type="button" role="tab" aria-pressed={libTab === "geral"} onClick={() => setLibTab("geral")}>Geral</button>
-              <button type="button" role="tab" aria-pressed={libTab === "ilustrados"} onClick={() => setLibTab("ilustrados")}>Ilustrados</button>
+            <div className="nb-paper-styles" role="tablist" style={CHIP_ROW}>
+              {tabs.map((tab) => (
+                <button type="button" key={tab.id} role="tab" style={CHIP} aria-pressed={libTab === tab.id} onClick={() => setLibTab(tab.id)}>{tab.label}</button>
+              ))}
             </div>
           )}
           {!q && libTab === "ilustrados" && (
-            <div className="nb-paper-styles" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
-              {[{ id: "todas", label: "Todas" }, ...COLLECTIONS].map((c) => (
-                <button type="button" key={c.id} aria-pressed={collection === c.id} onClick={() => setCollection(c.id)}>{c.label}</button>
-              ))}
+            <div className="nb-paper-styles" style={CHIP_ROW}>
+              {[{ id: "todas", label: "Todas" }, ...COLLECTIONS].map((c) => {
+                const count = c.id === "todas" ? ILLUSTRATED.length : ILLUSTRATED.filter((s) => s.collection === c.id).length;
+                return <button type="button" key={c.id} style={CHIP} aria-pressed={collection === c.id} onClick={() => setCollection(c.id)}>{c.label} ({count})</button>;
+              })}
             </div>
           )}
-          <label className="nb-sticker-upload">
-            <Upload size={15} /> {uploading ? "Enviando…" : libTab === "estilo" ? "Importar para o estilo " + packName : "Importar para a biblioteca geral"}
-            <input type="file" accept="image/*" multiple hidden disabled={uploading} onChange={(e) => { void importImages(e.target.files); e.target.value = ""; }} />
-          </label>
-          {stickerError && <p className="nb-sticker-error">{stickerError}</p>}
-          {shownIllustrated.length > 0 && (
-            <div className="nb-sticker-library">
-              {shownIllustrated.map((sticker) => (
-                <div className="nb-sticker-library-item" key={sticker.id}>
-                  <button type="button" onClick={() => addSticker("image", sticker.src)} title={"Adicionar " + sticker.name}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={sticker.src} alt={sticker.name} draggable={false} />
+          {!q && libTab === "pastas" && (
+            <>
+              <div className="nb-paper-styles" style={CHIP_ROW}>
+                {["todas", ...allFolders].map((f) => (
+                  <button type="button" key={f} style={CHIP} aria-pressed={activeFolder === f} onClick={() => setActiveFolder(f)}>
+                    {f === "todas" ? "Todas" : f} ({f === "todas" ? library.length : library.filter((i) => i.folder === f).length})
                   </button>
+                ))}
+                <button type="button" style={CHIP} onClick={() => setNewFolder(newFolder === null ? "" : null)}><Plus size={13} /> Nova pasta</button>
+              </div>
+              {newFolder !== null && (
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    autoFocus
+                    value={newFolder}
+                    maxLength={24}
+                    onChange={(e) => setNewFolder(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") createFolder(); }}
+                    placeholder="Nome da pasta (ex.: Farmaco, Pediatria)"
+                    aria-label="Nome da nova pasta"
+                    style={{ flex: 1, padding: "8px 12px", border: "1px solid #e4e7dd", borderRadius: 12, font: "inherit", fontSize: ".85rem", background: "#fffefa" }}
+                  />
+                  <button type="button" className="nb-sticker-drawer-close" onClick={createFolder}>Criar</button>
                 </div>
-              ))}
-            </div>
-          )}
-          {shownImages.length > 0 && (
-            <div className="nb-sticker-library">
-              {shownImages.map((image) => (
-                <div className="nb-sticker-library-item" key={image.id}>
-                  <button type="button" onClick={() => addSticker("image", image.src)} title={"Adicionar " + image.name}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image.src} alt={image.name} draggable={false} />
-                  </button>
-                  <button type="button" className="nb-lib-remove" aria-label={"Tirar " + image.name + " da biblioteca"} onClick={() => setLibrary((current) => current.filter((entry) => entry.id !== image.id))}><X size={12} /></button>
-                </div>
-              ))}
-            </div>
-          )}
-          {shownEmoji.length > 0 && (
-            <div className="nb-sticker-drawer-grid">
-              {shownEmoji.map((sticker) => (
-                <button type="button" key={sticker.id} onClick={() => addSticker("emoji", sticker.emoji)} title={"Adicionar " + sticker.label}>
-                  <span>{sticker.emoji}</span><small>{sticker.label}</small>
+              )}
+              {activeFolder !== "todas" && (
+                <button type="button" onClick={() => deleteFolder(activeFolder)} style={{ display: "inline-flex", alignItems: "center", gap: 6, alignSelf: "flex-start", background: "none", border: 0, color: "#a0615a", font: "inherit", fontSize: ".78rem", padding: 0, cursor: "pointer" }}>
+                  <Trash2 size={13} /> Excluir pasta “{activeFolder}” (as imagens ficam na biblioteca)
                 </button>
-              ))}
+              )}
+            </>
+          )}
+          {(libTab === "estilo" || libTab === "geral" || libTab === "pastas") && !q && (
+            <label className="nb-sticker-upload">
+              <Upload size={15} /> {uploading ? "Enviando…" : libTab === "estilo" ? "Importar para o estilo " + packName : libTab === "pastas" ? "Importar para " + (activeFolder === "todas" ? "minhas pastas" : "a pasta " + activeFolder) : "Importar para a biblioteca geral"}
+              <input type="file" accept="image/*" multiple hidden disabled={uploading} onChange={(e) => { void importImages(e.target.files); e.target.value = ""; }} />
+            </label>
+          )}
+          {stickerError && <p className="nb-sticker-error">{stickerError}</p>}
+          {imagesShown.length > 0 && (
+            <div className="nb-sticker-library">
+              {imagesShown.map(({ ref, lib }) => {
+                const fav = favKeys.has(ref.key);
+                return (
+                  <div className="nb-sticker-library-item" key={ref.key} style={{ position: "relative" }}>
+                    <button type="button" onClick={() => addSticker("image", ref.value, ref)} title={"Adicionar " + ref.label}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={ref.value} alt={ref.label} draggable={false} />
+                    </button>
+                    <button type="button" className="nb-lib-remove" style={{ ...favButtonStyle, color: fav ? "#d9a53b" : undefined }} aria-pressed={fav} aria-label={(fav ? "Tirar dos favoritos: " : "Favoritar: ") + ref.label} onClick={() => toggleFav(ref)}>
+                      <Star size={12} fill={fav ? "currentColor" : "none"} />
+                    </button>
+                    {lib && libTab !== "favoritos" && libTab !== "recentes" && (
+                      <button type="button" className="nb-lib-remove" aria-label={"Tirar " + lib.name + " da biblioteca"} onClick={() => setLibrary((current) => current.filter((entry) => entry.id !== lib.id))}><X size={12} /></button>
+                    )}
+                    {lib && libTab === "pastas" && (
+                      <select
+                        value={lib.folder ?? ""}
+                        aria-label={"Mover " + lib.name + " para uma pasta"}
+                        onChange={(e) => moveImage(lib.id, e.target.value)}
+                        style={{ position: "absolute", left: 2, right: 2, bottom: 2, width: "calc(100% - 4px)", fontSize: 10, padding: "1px 2px", border: "1px solid #e4e7dd", borderRadius: 8, background: "rgba(255,254,250,.94)", color: "#5d6657" }}
+                      >
+                        <option value="">Sem pasta</option>
+                        {allFolders.map((f) => <option key={f} value={f}>{f}</option>)}
+                      </select>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
-          {nothingShown && <p className="nb-sticker-error" style={{ color: "#8d9486" }}>{q ? "Nenhum adesivo encontrado." : "Nada aqui ainda. Importe imagens para esta aba."}</p>}
+          {emojiShown.length > 0 && (
+            <div className="nb-sticker-drawer-grid">
+              {emojiShown.map((ref) => {
+                const fav = favKeys.has(ref.key);
+                return (
+                  <button type="button" key={ref.key} style={{ position: "relative" }} onClick={() => addSticker("emoji", ref.value, ref)} title={"Adicionar " + ref.label}>
+                    <span>{ref.value}</span><small>{ref.label}</small>
+                    <i
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={fav}
+                      aria-label={(fav ? "Tirar dos favoritos: " : "Favoritar: ") + ref.label}
+                      style={{ position: "absolute", top: 3, right: 3, lineHeight: 0, padding: 3, fontStyle: "normal", cursor: "pointer", color: fav ? "#d9a53b" : "#b9bfb2" }}
+                      onClick={(e) => { e.stopPropagation(); toggleFav(ref); }}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleFav(ref); } }}
+                    >
+                      <Star size={13} fill={fav ? "currentColor" : "none"} />
+                    </i>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {nothingShown && <p className="nb-sticker-error" style={{ color: "#8d9486" }}>{emptyMessage}</p>}
           <button type="button" className="nb-sticker-drawer-close" onClick={() => setStickerDrawer(false)}>Concluir</button>
         </section>
       )}
