@@ -2,17 +2,25 @@
 
 import { useRef, useState, type PointerEvent } from "react";
 import { uploadFile } from "@/lib/upload";
+import Shape, { type ShapeData } from "./Shape";
 
 type Data = { src?: string; x?: number; y?: number; zoom?: number; caption?: string };
+type Props = { value: string; selected: boolean; onChange: (value: string) => void };
 
-function read(value: string): Data {
-  try { return JSON.parse(value.slice("polaroid:".length)) as Data; } catch { return {}; }
+function read(value: string): Data & ShapeData {
+  try { return JSON.parse(value.slice("polaroid:".length)) as Data & ShapeData; } catch { return {}; }
 }
 const limit = (n: number) => Math.max(0, Math.min(100, n));
 const stop = (e: PointerEvent) => e.stopPropagation();
 
-export default function Polaroid({ value, selected, onChange }: { value: string; selected: boolean; onChange: (value: string) => void }) {
-  const data = read(value);
+export default function Polaroid(props: Props) {
+  const data = read(props.value);
+  if (data.shape) return <Shape data={data} selected={props.selected} onChange={(next) => props.onChange("polaroid:" + JSON.stringify(next))} />;
+  return <Photo {...props} />;
+}
+
+function Photo({ value, selected, onChange }: Props) {
+  const data: Data = read(value);
   const { src, x = 50, y = 50, zoom = 1, caption = "" } = data;
   const [status, setStatus] = useState("");
   const [adjusting, setAdjusting] = useState(false);
