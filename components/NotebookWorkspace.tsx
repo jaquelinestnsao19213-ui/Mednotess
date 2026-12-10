@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Sparkles, X, Sticker, Move, Check, Upload, RotateCw, Palette, Copy, Star, Plus, Trash2 } from "lucide-react";
 import { uploadFile } from "@/lib/upload";
+import Polaroid from "./Polaroid";
 import { COLLECTIONS, ILLUSTRATED } from "./sticker-collections";
 import "./notebook-stickers.css";
 import "./notebook-freeform.css";
@@ -478,6 +479,7 @@ export default function NotebookWorkspace({
             </label>
           )}
           {stickerError && <p className="nb-sticker-error">{stickerError}</p>}
+          <button type="button" className="nb-sticker-drawer-close" onClick={() => addSticker("image", "polaroid:{}")}>+ Polaroide com minha foto</button>
           {imagesShown.length > 0 && (
             <div className="nb-sticker-library">
               {imagesShown.map(({ ref, lib }) => {
@@ -559,7 +561,9 @@ export default function NotebookWorkspace({
                   style={{ left: item.x + "%", top: item.y + "%", width: item.size, height: item.size, fontSize: item.size * 0.72, transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)" }}
                   onPointerDown={(event) => begin(event, item, "move")}
                 >
-                  {item.kind === "image"
+                  {item.value.startsWith("polaroid:")
+  ? <Polaroid value={item.value} selected={selected} onChange={(value) => commit(placedRef.current.map((p) => (p.uid === item.uid ? { ...p, value } : p)))} />
+  : item.kind === "image"
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={item.value} alt="" draggable={false} style={item.value.startsWith("data:image/svg") ? { filter: OUTLINE } : undefined} />
                     : <span>{item.value}</span>}
