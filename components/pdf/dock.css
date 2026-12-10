@@ -1,0 +1,21 @@
+/* Barra do PDF flutuante, no mesmo estilo da barra do caderno (.ink-bar) */
+.pdfnb { overflow: clip; }
+.pdfdock-anchor { order: 3; position: sticky; bottom: calc(var(--dock-h, 0px) + env(safe-area-inset-bottom, 0px)); height: 0; z-index: 20; }
+.pdfnb.full .pdfdock-anchor { bottom: 0; }
+.pdfdock {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); box-sizing: border-box;
+  width: max-content; max-width: calc(100% - 12px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 7px 8px;
+  border: 1px solid var(--line); border-radius: 17px; box-shadow: 0 8px 28px rgb(20 35 50 / 0.16);
+  background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(16px);
+}
+.pdfdock-row { display: flex; align-items: center; gap: 3px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.pdfdock-row:empty, .pdfdock .pdfnb-status:empty { display: none; }
+.pdfdock-row > * { flex: 0 0 auto; }
+.pdfdock .pdfnb-status { text-align: center; white-space: normal; }
+.pdfdock .pdfnb-btn { min-width: 40px; height: 40px; border: 0; border-radius: 11px; }
+.pdfdock .pdfnb-btn.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.pdfdock-mini {
+  position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 8px 28px rgb(20 35 50 / 0.2);
+}
+.pdfnb .pdfnb-inner { padding-bottom: 140px; }
