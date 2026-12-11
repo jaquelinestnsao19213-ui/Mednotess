@@ -66,8 +66,7 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
       {arrow && canvas && end && createPortal(
         <svg viewBox="0 0 100 1" preserveAspectRatio="xMinYMin meet" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none", opacity, zIndex: 5 }}>
           <g fill="none" stroke={line} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
-            <path d={toPath(points)} strokeDasharray={dash ? "0.01 " + w * 2.2 : undefined} style={{ pointerEvents: "stroke" }} />
-            <path d={"M" + -head + " " + -head + " L0 0 L" + -head + " " + head} transform={"translate(" + end + ") rotate(" + angle + ")"} />
+            <path d={toPath(points)} strokeDasharray={dash ? "0.18 1.05" : undefined} style={{ pointerEvents: "stroke" }} />
           </g>
         </svg>,
         canvas,
@@ -88,7 +87,7 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
               onPointerCancel={() => setTrace([])}
             >
               <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => { setDrawing(false); setTrace([]); }} style={{ position: "absolute", bottom: 70, left: "50%", transform: "translateX(-50%)", padding: "10px 16px", borderRadius: 99, border: 0, background: "#3b2b30", color: "#fff", whiteSpace: "nowrap" }}>
-                Trace com o dedo · Cancelar
+                Desenhe a linha · Cancelar
               </button>
             </div>
           ) : (
