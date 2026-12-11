@@ -14,7 +14,8 @@ const toPath = (p: Point[]) =>
 
 export default function Shape({ data, selected, onChange }: { data: ShapeData; selected: boolean; onChange: (data: ShapeData) => void }) {
   const arrow = data.shape === "arrow";
-  const { fill = "#f2a9bd", line = "#c45c84", width = 2, dash = arrow, opacity = 1 } = data;\n  const arrowHead = data.arrowHead ?? true;
+  const { fill = "#f2a9bd", line = "#c45c84", width = 2, dash = arrow, opacity = 1 } = data;
+  const arrowHead = data.arrowHead ?? true;
   const save = (patch: ShapeData) => onChange({ ...data, ...patch });
   const [canvas, setCanvas] = useState<Element | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -34,6 +35,9 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
 
   const points = drawing ? trace : data.points ?? [];
   const end = points[points.length - 1];
+  const back = end && ([...points].reverse().find((p) => Math.hypot(end[0] - p[0], end[1] - p[1]) > 4) ?? points[0]);
+  const angle = end && back ? (Math.atan2(end[1] - back[1], end[0] - back[0]) * 180) / Math.PI : 0;
+  const head = 1.5 + (width / 4) * 1.3;
   const w = width / 4;
 
   const swatches = (label: string, current: string, key: "fill" | "line") => (
@@ -66,7 +70,8 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
       {arrow && canvas && end && createPortal(
         <svg viewBox="0 0 100 1" preserveAspectRatio="xMinYMin meet" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none", opacity, zIndex: 5 }}>
           <g fill="none" stroke={line} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
-            <path d={toPath(points)} strokeDasharray={dash ? "0.18 1.05" : undefined} style={{ pointerEvents: "stroke" }} />\n            {arrowHead && end && back && <path d={"M" + -head + " " + -head + " L0 0 L" + -head + " " + head} transform={"translate(" + end + ") rotate(" + angle + ")"} /> }
+            <path d={toPath(points)} strokeDasharray={dash ? "0.18 1.05" : undefined} style={{ pointerEvents: "stroke" }} />
+            {arrowHead && end && back && <path d={"M" + -head + " " + -head + " L0 0 L" + -head + " " + head} transform={"translate(" + end + ") rotate(" + angle + ")"} /> }
           </g>
         </svg>,
         canvas,
