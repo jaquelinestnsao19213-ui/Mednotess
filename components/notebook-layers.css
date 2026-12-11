@@ -1,0 +1,55 @@
+/* Polaroide e adesivos: sem contorno tracejado, camadas (frente / atrás do texto) e texto contornando o adesivo */
+
+/* Sem linha tracejada (nem moldura) atrás do adesivo; a seleção aparece pelas alças de mover, girar, duplicar e apagar. */
+.nb-sticker-canvas .nb-placed-sticker.nb-free.is-editing,
+.nb-sticker-canvas .nb-placed-sticker.nb-free.is-selected {
+  outline: none;
+}
+
+/* Enquanto edita adesivos, o texto não captura o toque: assim dá para pegar um adesivo que está atrás do texto. */
+.nb-sticker-canvas.is-editing-stickers > :not(.nb-placed-sticker):not(.nb-wrap-spacer) {
+  pointer-events: none;
+}
+
+/* Espaço reservado para o texto contornar o adesivo (invisível). */
+.nb-wrap-spacer {
+  box-sizing: content-box;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* Barra de camadas do adesivo selecionado. */
+.nb-layer-bar {
+  position: sticky;
+  bottom: 64px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px 0 0;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(251, 252, 248, .96);
+  box-shadow: 0 4px 14px rgba(32, 36, 30, .14);
+}
+.nb-layer-bar button {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid #dfe4d9;
+  border-radius: 999px;
+  background: #fbfcf8;
+  color: #71816d;
+  font: inherit;
+  font-size: .74rem;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.nb-layer-bar button[aria-pressed="true"] {
+  border-color: #8fa78b;
+  background: #eaf1e6;
+  color: #4f6a4b;
+  font-weight: 600;
+}
