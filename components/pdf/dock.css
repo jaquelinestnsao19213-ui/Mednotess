@@ -22,3 +22,9 @@
   border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 8px 28px rgb(20 35 50 / 0.2);
 }
 .pdfnb .pdfnb-inner { padding-bottom: 140px; }
+
+/* Adesivos sobre a página do PDF: a camada cobre a página inteira e só os adesivos recebem toque (com a ferramenta Adesivos ligada) */
+.pdfpage .pdf-stickers { position: absolute; inset: 0; min-height: 0; pointer-events: none; }
+/* Biblioteca de adesivos (a mesma do caderno) aberta em cima da barra */
+.pdfsticker-sheet { width: min(560px, calc(100vw - 28px)); max-width: 100%; max-height: min(46vh, 430px); overflow-y: auto; overscroll-behavior: contain; border-radius: 12px; }
+.pdfsticker-sheet .nb-sticker-drawer { margin: 0; box-shadow: none; }

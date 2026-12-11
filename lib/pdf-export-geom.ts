@@ -75,3 +75,35 @@ export function hexToRgb01(hex: string): [number, number, number] {
   if (h.length === 3) h = h.split("").map((c) => c + c).join("");
   return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
 }
+
+// Linha reta por vários pontos normalizados (usada na ponta da seta).
+export function polylinePath(pts: number[], box: Box, rot: Rot): string {
+  const n = Math.floor(pts.length / 2);
+  if (n < 2) return "";
+  const q: [number, number][] = [];
+  for (let i = 0; i < n; i++) q.push(toUser(pts[2 * i], pts[2 * i + 1], box, rot));
+  return `M ${P(q[0])} ${q.slice(1).map((p) => `L ${P(p)}`).join(" ")}`;
+}
+
+// Onde gravar um adesivo (quadrado de lado size × largura da página, centro em x,y, girado `rotate` graus no sentido horário
+// na tela) no PDF. O pdf-lib gira a imagem em volta do canto inferior esquerdo, então devolvemos esse canto já deslocado.
+// angle = graus no sentido anti-horário no espaço do PDF (a rotação da página também entra).
+export function stickerPlacement(
+  x: number,
+  y: number,
+  size: number,
+  rotate: number,
+  box: Box,
+  rot: Rot
+): { x: number; y: number; side: number; angle: number } {
+  const { W } = viewSize(box, rot);
+  const side = size * W;
+  const [cx, cy] = toUser(x, y, box, rot);
+  const angle = rot - rotate;
+  const a = (angle * Math.PI) / 180;
+  const h = side / 2;
+  // canto inferior esquerdo (-h, -h) depois de girar `angle` em volta do centro
+  const ox = -h * Math.cos(a) + h * Math.sin(a);
+  const oy = -h * Math.sin(a) - h * Math.cos(a);
+  return { x: cx + ox, y: cy + oy, side, angle };
+}
