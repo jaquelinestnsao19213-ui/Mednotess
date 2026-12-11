@@ -106,7 +106,8 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
               {swatches(arrow ? "Cor" : "Borda", line, "line")}
               {slider("Espessura", width, arrow ? 1 : 0, 14, 1, "width")}
               {slider("Opacidade", opacity, 0.1, 1, 0.05, "opacity")}
-              <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> Tracejado</label>\n              {arrow && <label><input type="checkbox" checked={arrowHead} onChange={(e) => save({ arrowHead: e.target.checked })} /> Ponta da seta</label>}
+              <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> Tracejado</label>
+              {arrow && <label><input type="checkbox" checked={arrowHead} onChange={(e) => save({ arrowHead: e.target.checked })} /> Ponta da seta</label>}
             </div>
           )}
         </div>,
