@@ -16,6 +16,7 @@ import {
   opAddNote,
   opMoveNote,
   opTextChange,
+  type PdfSticker,
   uid,
   type EllipseItem,
   type InkItem,
@@ -26,6 +27,7 @@ import {
   type PageAnn,
   type Tool,
 } from "./types";
+import PdfStickers from "./PdfStickers";
 
 export type PageProps = {
   doc: PDFDocumentProxy;
@@ -50,6 +52,11 @@ export type PageProps = {
   onCopyNote: (clip: NoteClip) => void;
   claim: (pointerId: number) => boolean;
   isPinching: () => boolean;
+  selectedStickerId: string | null;
+  onStickerSelect: (id: string | null) => void;
+  onStickerChange: (from: PdfSticker, to: PdfSticker, kind: "gesture" | "edit") => void;
+  onStickerDuplicate: (id: string) => void;
+  onStickerDelete: (id: string) => void;
 };
 
 type Session =
@@ -1139,6 +1146,19 @@ function PdfPageView(p: PageProps) {
         </>
       ) : (
         <span className="pdfpage-wait">Página {n}</span>
+      )}
+
+      {active && (
+        <PdfStickers
+          stickers={p.ann.stickers ?? []}
+          width={width}
+          editing={p.tool === "sticker" && p.editable}
+          selectedId={p.selectedStickerId}
+          onSelect={p.onStickerSelect}
+          onChange={p.onStickerChange}
+          onDuplicate={p.onStickerDuplicate}
+          onDelete={p.onStickerDelete}
+        />
       )}
 
       {active && p.tool === "clip" && (
