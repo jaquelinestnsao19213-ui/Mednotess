@@ -4,7 +4,7 @@ import { useCallback, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 
 type Point = [number, number];
-export type ShapeData = { shape?: "circle" | "square" | "arrow"; fill?: string; line?: string; width?: number; dash?: boolean; opacity?: number; arrowHead?: boolean; headSize?: number; points?: Point[] };
+export type ShapeData = { shape?: "circle" | "square" | "arrow"; fill?: string; line?: string; width?: number; dash?: boolean; opacity?: number; arrowHead?: boolean; headSize?: number; points?: Point[]; widthRatio?: number; heightRatio?: number };
 
 const COLORS = ["#c45c84", "#f2a9bd", "#f6d36b", "#8d9c5a", "#8fa8c8", "#a999c9", "#3b2b30", "#ffffff", "none"];
 
@@ -18,6 +18,8 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
   const arrow = data.shape === "arrow";
   const { fill = "#f2a9bd", line = "#c45c84", width = 2, dash = arrow, opacity = 1 } = data;
   const arrowHead = data.arrowHead ?? true;
+  const widthRatio = Math.max(0.45, Math.min(2.4, data.widthRatio ?? 1));
+  const heightRatio = Math.max(0.45, Math.min(2.4, data.heightRatio ?? 1));
   const headScale = Math.max(0.5, Math.min(2.5, data.headSize ?? 1));
   const save = (patch: ShapeData) => onChange({ ...data, ...patch });
   const [canvas, setCanvas] = useState<Element | null>(null);
@@ -68,7 +70,7 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
       ))}
     </div>
   );
-  const slider = (label: string, value: number, min: number, max: number, step: number, key: "width" | "opacity" | "headSize") => (
+  const slider = (label: string, value: number, min: number, max: number, step: number, key: "width" | "opacity" | "headSize" | "widthRatio" | "heightRatio") => (
     <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
       <span style={{ width: 70 }}>{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => save({ [key]: Number(e.target.value) })} style={{ flex: 1 }} />
@@ -78,7 +80,7 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
   return (
     <>
       {!arrow && (
-        <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ opacity, overflow: "visible" }}>
+        <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" style={{ opacity, overflow: "visible", transform: data.shape === "square" ? `scale(${widthRatio}, ${heightRatio})` : undefined, transformOrigin: "center" }}>
           {data.shape === "circle" && <circle cx="50" cy="50" r="46" fill={fill} stroke={line} strokeWidth={width} strokeLinecap="round" strokeDasharray={dash ? "0.1 " + width * 2 : undefined} />}
           {data.shape === "square" && <rect x="4" y="4" width="92" height="92" rx="6" fill={fill} stroke={line} strokeWidth={width} strokeLinecap="round" strokeDasharray={dash ? "0.1 " + width * 2 : undefined} />}
         </svg>
@@ -121,6 +123,10 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
                 </button>
               )}
               {!arrow && swatches("Cor", fill, "fill")}
+              {data.shape === "square" && <>
+                {slider("Largura", widthRatio, 0.45, 2.4, 0.05, "widthRatio")}
+                {slider("Altura", heightRatio, 0.45, 2.4, 0.05, "heightRatio")}
+              </>}
               {swatches(arrow ? "Cor" : "Borda", line, "line")}
               {slider("Espessura", width, arrow ? 1 : 0, 14, 1, "width")}
               {slider("Opacidade", opacity, 0.1, 1, 0.05, "opacity")}
