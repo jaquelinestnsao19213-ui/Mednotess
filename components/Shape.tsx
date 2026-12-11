@@ -4,7 +4,7 @@ import { useCallback, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 
 type Point = [number, number];
-export type ShapeData = { shape?: "circle" | "square" | "arrow"; fill?: string; line?: string; width?: number; dash?: boolean; opacity?: number; arrowHead?: boolean; points?: Point[] };
+export type ShapeData = { shape?: "circle" | "square" | "arrow"; fill?: string; line?: string; width?: number; dash?: boolean; opacity?: number; arrowHead?: boolean; headSize?: number; points?: Point[] };
 
 const COLORS = ["#c45c84", "#f2a9bd", "#f6d36b", "#8d9c5a", "#8fa8c8", "#a999c9", "#3b2b30", "#ffffff", "none"];
 
@@ -12,10 +12,13 @@ const COLORS = ["#c45c84", "#f2a9bd", "#f6d36b", "#8d9c5a", "#8fa8c8", "#a999c9"
 const toPath = (p: Point[]) =>
   p.length < 2 ? "" : "M" + p[0] + p.slice(1, -1).map((a, i) => " Q" + a + " " + [(a[0] + p[i + 2][0]) / 2, (a[1] + p[i + 2][1]) / 2]).join("") + " L" + p[p.length - 1];
 
+const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
 export default function Shape({ data, selected, onChange }: { data: ShapeData; selected: boolean; onChange: (data: ShapeData) => void }) {
   const arrow = data.shape === "arrow";
   const { fill = "#f2a9bd", line = "#c45c84", width = 2, dash = arrow, opacity = 1 } = data;
   const arrowHead = data.arrowHead ?? true;
+  const headScale = Math.max(0.5, Math.min(2.5, data.headSize ?? 1));
   const save = (patch: ShapeData) => onChange({ ...data, ...patch });
   const [canvas, setCanvas] = useState<Element | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -35,10 +38,24 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
 
   const points = drawing ? trace : data.points ?? [];
   const end = points[points.length - 1];
-  const back = end && ([...points].reverse().find((p) => Math.hypot(end[0] - p[0], end[1] - p[1]) > 4) ?? points[0]);
+  const w = width / 4; // espessura do traço (em % da largura da página)
+  const length = points.reduce((sum, p, i) => (i ? sum + dist(p, points[i - 1]) : 0), 0);
+  // A ponta cresce junto com a espessura (traço fino = ponta pequena) e nunca passa de 40% do comprimento da linha.
+  const head = Math.min((0.5 + w * 2.2) * headScale, Math.max(0.8, length * 0.4));
+  // Direção da ponta: olha para um trecho atrás do fim (proporcional à ponta), assim um tremidinha no fim do traço não entorta a seta.
+  let back: Point | undefined;
+  if (end) {
+    const reach = Math.max(2.5, head * 2);
+    let run = 0;
+    for (let i = points.length - 1; i > 0; i--) {
+      run += dist(points[i], points[i - 1]);
+      back = points[i - 1];
+      if (run >= reach) break;
+    }
+  }
   const angle = end && back ? (Math.atan2(end[1] - back[1], end[0] - back[0]) * 180) / Math.PI : 0;
-  const head = 1.5 + (width / 4) * 1.3;
-  const w = width / 4;
+  // Pontilhado acompanha a espessura: bolinhas sempre separadas, mesmo com traço grosso.
+  const dots = "0.02 " + Math.max(1.2, w * 2.6);
 
   const swatches = (label: string, current: string, key: "fill" | "line") => (
     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -51,7 +68,7 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
       ))}
     </div>
   );
-  const slider = (label: string, value: number, min: number, max: number, step: number, key: "width" | "opacity") => (
+  const slider = (label: string, value: number, min: number, max: number, step: number, key: "width" | "opacity" | "headSize") => (
     <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
       <span style={{ width: 70 }}>{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => save({ [key]: Number(e.target.value) })} style={{ flex: 1 }} />
@@ -70,8 +87,9 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
       {arrow && canvas && end && createPortal(
         <svg viewBox="0 0 100 1" preserveAspectRatio="xMinYMin meet" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none", opacity, zIndex: 5 }}>
           <g fill="none" stroke={line} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
-            <path d={toPath(points)} strokeDasharray={dash ? "0.18 1.05" : undefined} style={{ pointerEvents: "stroke" }} />
-            {arrowHead && end && back && <path d={"M" + -head + " " + -head + " L0 0 L" + -head + " " + head} transform={"translate(" + end + ") rotate(" + angle + ")"} /> }
+            {selected && !drawing && <path d={toPath(points)} stroke="#6f8a6c" strokeOpacity={0.28} strokeWidth={w + 1.4} />}
+            <path d={toPath(points)} strokeDasharray={dash ? dots : undefined} style={{ pointerEvents: "stroke" }} />
+            {arrowHead && end && back && <path d={"M" + -head + " " + -head * 0.62 + " L0 0 L" + -head + " " + head * 0.62} transform={"translate(" + end + ") rotate(" + angle + ")"} /> }
           </g>
         </svg>,
         canvas,
@@ -106,8 +124,9 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
               {swatches(arrow ? "Cor" : "Borda", line, "line")}
               {slider("Espessura", width, arrow ? 1 : 0, 14, 1, "width")}
               {slider("Opacidade", opacity, 0.1, 1, 0.05, "opacity")}
-              <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> Tracejado</label>
+              <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> {arrow ? "Pontilhado" : "Tracejado"}</label>
               {arrow && <label><input type="checkbox" checked={arrowHead} onChange={(e) => save({ arrowHead: e.target.checked })} /> Ponta da seta</label>}
+              {arrow && arrowHead && slider("Ponta", headScale, 0.5, 2.5, 0.1, "headSize")}
             </div>
           )}
         </div>,
