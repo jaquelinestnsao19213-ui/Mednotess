@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, MessageSquare, Pen, TextSelect, ChevronDown, Redo2, Undo2 } from "lucide-react";
+import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, MessageSquare, Pen, TextSelect, ChevronDown, Redo2, Undo2, Sticker } from "lucide-react";
 import "./dock.css";
 import { loadPdfjs } from "@/lib/pdfjs";
 import PdfPageView from "./PdfPageView";
+import { StickerDrawer, useStickerLibrary, useStickerPack, type StickerRef } from "../StickerLibrary";
 import { usePdfAnnotations } from "./usePdfAnnotations";
 import {
   EMPTY,
@@ -14,6 +15,8 @@ import {
   MARK_WIDTHS,
   PEN_WIDTHS,
   TOOLS,
+  opAddSticker,
+  type PdfSticker,
   opAddNote,
   opRemoveNote,
   uid,
@@ -23,7 +26,24 @@ import {
 } from "./types";
 
 // Mesmos ícones da barra do caderno.
-const ICONS = { hand: Hand, pen: Pen, highlighter: Highlighter, circle: Circle, eraser: Eraser, lasso: LassoSelect, note: MessageSquare, select: TextSelect, clip: Crop };
+const ICONS = { hand: Hand, pen: Pen, highlighter: Highlighter, circle: Circle, eraser: Eraser, lasso: LassoSelect, note: MessageSquare, select: TextSelect, clip: Crop, sticker: Sticker };
+
+// A mesma biblioteca do caderno; só é montada enquanto está aberta.
+function StickerSheet({ onAdd, onClose }: { onAdd: (kind: "emoji" | "image", value: string) => void; onClose: () => void }) {
+  const lib = useStickerLibrary(useStickerPack());
+  return (
+    <div className="pdfsticker-sheet">
+      <StickerDrawer
+        lib={lib}
+        onClose={onClose}
+        onAdd={(kind: "emoji" | "image", value: string, ref?: StickerRef) => {
+          if (ref) lib.noteRecent(ref);
+          onAdd(kind, value);
+        }}
+      />
+    </div>
+  );
+}
 
 const PAD = 12;
 const MIN_ZOOM = 0.5;
@@ -104,6 +124,9 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
 
   const [tool, setTool] = useState<Tool>("hand");
   const [toolsExpanded, setToolsExpanded] = useState(true);
+  const [stickersOpen, setStickersOpen] = useState(false);
+  const [sticker, setSticker] = useState<{ page: number; id: string } | null>(null);
+  const onSelectSticker = useCallback((page: number, id: string | null) => setSticker(id ? { page, id } : null), []);
   const [colors, setColors] = useState(toolPrefs.colors);
   const [sizeIdx, setSizeIdx] = useState(toolPrefs.sizeIdx);
   const [fingerDraw, setFingerDraw] = useState(toolPrefs.fingerDraw ?? true);
@@ -690,6 +713,21 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
     closeNote();
     setPasteMode(false);
     setTool(t);
+    setStickersOpen(t === "sticker" && !(tool === "sticker" && stickersOpen));
+    if (t !== "sticker") setSticker(null);
+  }
+
+  // O adesivo entra na página atual, na parte que está visível acima da biblioteca.
+  function addSticker(kind: "emoji" | "image", value: string) {
+    const n = clamp(currentRef.current, 1, Math.max(1, numPages));
+    const view = scroller.current?.getBoundingClientRect();
+    const page = scroller.current?.querySelector(`[data-pdfpage="${n}"]`)?.getBoundingClientRect();
+    const y = view && page?.height ? clamp((view.top + view.height * 0.3 - page.top) / page.height, 0.08, 0.92) : 0.4;
+    const s: PdfSticker = { id: uid(), kind, value, x: 0.5, y, size: value.startsWith("polaroid:") ? 0.3 : 0.16, rotate: 0 };
+    const op = opAddSticker(n, s);
+    apply(n, op.redo(get(n)));
+    record(op);
+    setSticker({ page: n, id: s.id });
   }
 
   // Copia todo o texto da página atual (atalho para quando não quer selecionar pedaço por pedaço).
@@ -871,6 +909,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
           </button>
         ) : (
           <div className="pdfdock" role="toolbar" aria-label="Ferramentas de anotação">
+            {tool === "sticker" && stickersOpen && editable && <StickerSheet onAdd={addSticker} onClose={() => setStickersOpen(false)} />}
             <span className="pdfnb-status" role="status">
               {ann.status === "error" && !ann.loadError ? (
                 <button type="button" className="pdfnb-btn" onClick={ann.retrySave}>Erro ao salvar — tentar de novo</button>
@@ -1025,6 +1064,8 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 onCopyNote={onCopyNote}
                 claim={claim}
                 isPinching={isPinching}
+                selectedSticker={sticker?.page === n ? sticker.id : null}
+                onSelectSticker={onSelectSticker}
               />
             ))}
           </div>

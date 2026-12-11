@@ -207,8 +207,7 @@ export const opPatchSticker = (page: number, from: PdfSticker, to: PdfSticker): 
 });
 
 // ---------- Ferramentas ----------
-// "sticker" fica fora da barra até a escolha de adesivos ser ligada ao PdfNotebook.
-export const TOOLS: { id: Exclude<Tool, "sticker">; label: string; glyph: string }[] = [
+export const TOOLS: { id: Tool; label: string; glyph: string }[] = [
   { id: "hand", label: "Navegar", glyph: "✋" },
   { id: "pen", label: "Caneta", glyph: "✎" },
   { id: "highlighter", label: "Marca-texto", glyph: "▮" },
@@ -216,6 +215,7 @@ export const TOOLS: { id: Exclude<Tool, "sticker">; label: string; glyph: string
   { id: "eraser", label: "Borracha", glyph: "⌫" },
   { id: "lasso", label: "Laço", glyph: "⬚" },
   { id: "note", label: "Comentário", glyph: "💬" },
+  { id: "sticker", label: "Adesivos", glyph: "🏷" },
   { id: "select", label: "Selecionar texto", glyph: "T" },
   { id: "clip", label: "Copiar imagem", glyph: "✂" },
 ];

@@ -5,6 +5,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { drawItem, drawItems, hitItem } from "./draw";
 import NoteCard from "./NoteCard";
+import PdfStickers from "./PdfStickers";
 import ReadOnlyNote from "./ReadOnlyNote";
 import { CONV_FONTS, setConvPrefs, useConvPrefs } from "./conv";
 import { recognizeInk, shapeIds, type Anchor } from "../editor/ink-recognize";
@@ -12,6 +13,10 @@ import { findMate, joinText } from "../editor/ink-merge";
 import { boundsOf, pickedByLasso } from "../editor/ink-geometry";
 import { drawText, hitText, loadHandwritingFonts, textBounds, textFromLine, textInPoly, type TextItem } from "../editor/ink-text";
 import {
+  opAddSticker,
+  opPatchSticker,
+  opRemoveSticker,
+  type PdfSticker,
   opAddItem,
   opAddNote,
   opMoveNote,
@@ -50,6 +55,8 @@ export type PageProps = {
   onCopyNote: (clip: NoteClip) => void;
   claim: (pointerId: number) => boolean;
   isPinching: () => boolean;
+  selectedSticker: string | null;
+  onSelectSticker: (n: number, id: string | null) => void;
 };
 
 type Session =
@@ -155,6 +162,7 @@ function PdfPageView(p: PageProps) {
 
   const wrap = useRef<HTMLDivElement>(null);
   const pdfCanvas = useRef<HTMLCanvasElement>(null);
+  const lastStickerEdit = useRef<{ op: Op; to: PdfSticker; at: number } | null>(null);
   const markCanvas = useRef<HTMLCanvasElement>(null);
   const baseCanvas = useRef<HTMLCanvasElement>(null);
   const liveCanvas = useRef<HTMLCanvasElement>(null);
@@ -1076,6 +1084,26 @@ function PdfPageView(p: PageProps) {
     }
   }
 
+  function commit(op: Op) {
+    p.onApply(n, op.redo(p.ann));
+    p.onRecord(op);
+  }
+
+  // Digitar na legenda da polaroide chega letra por letra: junta tudo num único passo do desfazer.
+  function changeSticker(from: PdfSticker, to: PdfSticker, kind: "gesture" | "edit") {
+    const op = opPatchSticker(n, from, to);
+    const last = lastStickerEdit.current;
+    if (kind === "edit" && last && p.ann.stickers?.includes(last.to) && last.to.id === to.id && Date.now() - last.at < 2000) {
+      p.onApply(n, op.redo(p.ann));
+      last.op.redo = op.redo;
+      last.to = to;
+      last.at = Date.now();
+      return;
+    }
+    lastStickerEdit.current = kind === "edit" ? { op, to, at: Date.now() } : null;
+    commit(op);
+  }
+
   const drawingTool = p.tool === "pen" || p.tool === "highlighter" || p.tool === "circle" || p.tool === "eraser" || p.tool === "lasso";
   const hasOpenNote = p.ann.notes.some((x) => x.id === p.openNoteId);
 
@@ -1129,6 +1157,26 @@ function PdfPageView(p: PageProps) {
             onPointerLeave={onLeave}
             onPointerUp={(e) => finish(e, false)}
             onPointerCancel={(e) => finish(e, true)}
+          />
+          <PdfStickers
+            stickers={p.ann.stickers ?? []}
+            width={width}
+            editing={p.editable && p.tool === "sticker"}
+            selectedId={p.selectedSticker}
+            onSelect={(id) => p.onSelectSticker(n, id)}
+            onChange={changeSticker}
+            onDuplicate={(id) => {
+              const src = p.ann.stickers?.find((x) => x.id === id);
+              if (!src) return;
+              const copy = { ...src, id: uid(), x: Math.min(1, src.x + 0.05), y: Math.min(1, src.y + 0.05) };
+              commit(opAddSticker(n, copy));
+              p.onSelectSticker(n, copy.id);
+            }}
+            onDelete={(id) => {
+              const src = p.ann.stickers?.find((x) => x.id === id);
+              if (src) commit(opRemoveSticker(n, src));
+              p.onSelectSticker(n, null);
+            }}
           />
           <div
             ref={textDiv}
