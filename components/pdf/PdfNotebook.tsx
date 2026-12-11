@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, MessageSquare, Pen, TextSelect, ChevronDown, Redo2, Undo2 } from "lucide-react";
+import { Circle, Crop, Eraser, Hand, Highlighter, LassoSelect, MessageSquare, Pen, TextSelect, ChevronDown, Redo2, Undo2, Sticker } from "lucide-react";
 import "./dock.css";
 import { loadPdfjs } from "@/lib/pdfjs";
 import PdfPageView from "./PdfPageView";
+import { StickerDrawer, StickerPackContext, useStickerLibrary, type StickerRef } from "../StickerLibrary";
 import { usePdfAnnotations } from "./usePdfAnnotations";
 import {
   EMPTY,
@@ -16,14 +17,18 @@ import {
   TOOLS,
   opAddNote,
   opRemoveNote,
+  opAddSticker,
+  opRemoveSticker,
+  opPatchSticker,
   uid,
   type Note,
   type NoteClip,
+  type PdfSticker,
   type Tool,
 } from "./types";
 
 // Mesmos ícones da barra do caderno.
-const ICONS = { hand: Hand, pen: Pen, highlighter: Highlighter, circle: Circle, eraser: Eraser, lasso: LassoSelect, note: MessageSquare, select: TextSelect, clip: Crop };
+const ICONS = { hand: Hand, pen: Pen, highlighter: Highlighter, circle: Circle, eraser: Eraser, lasso: LassoSelect, note: MessageSquare, select: TextSelect, clip: Crop, sticker: Sticker };
 
 const PAD = 12;
 const MIN_ZOOM = 0.5;
@@ -82,6 +87,8 @@ function readTools(): ToolPrefs {
 }
 
 export default function PdfNotebook({ url, name, onRemove }: { url: string; name: string; onRemove?: () => void }) {
+  const stickerPack = useContext(StickerPackContext);
+  const stickerLib = useStickerLibrary(stickerPack);
   const ann = usePdfAnnotations(url);
   const { get, apply, record, undo, redo } = ann;
 
@@ -108,6 +115,8 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   const [sizeIdx, setSizeIdx] = useState(toolPrefs.sizeIdx);
   const [fingerDraw, setFingerDraw] = useState(toolPrefs.fingerDraw ?? true);
   const [openNote, setOpenNote] = useState<{ page: number; id: string } | null>(null);
+  const [stickerLibraryOpen, setStickerLibraryOpen] = useState(false);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
 
   // Comentário copiado (para colar em outro ponto do PDF) e aviso rápido na barra.
   const [noteClip, setNoteClip] = useState<NoteClip | null>(null);
@@ -690,6 +699,44 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
     closeNote();
     setPasteMode(false);
     setTool(t);
+    setStickerLibraryOpen(t === "sticker");
+  }
+
+  function addPdfSticker(kind: "emoji" | "image", value: string, ref?: StickerRef) {
+    const page = clamp(currentRef.current, 1, Math.max(1, numPages));
+    const sticker: PdfSticker = { id: uid(), kind, value, x: 0.5, y: 0.5, size: 0.16, rotate: 0 };
+    const a = get(page);
+    apply(page, { ...a, stickers: [...(a.stickers ?? []), sticker] });
+    record(opAddSticker(page, sticker));
+    if (ref) stickerLib.noteRecent(ref);
+    setSelectedStickerId(sticker.id);
+    setStickerLibraryOpen(false);
+    setTool("sticker");
+  }
+
+  function changePdfSticker(page: number, from: PdfSticker, to: PdfSticker) {
+    const a = get(page);
+    apply(page, { ...a, stickers: (a.stickers ?? []).map((item) => item.id === to.id ? to : item) });
+    record(opPatchSticker(page, from, to));
+  }
+
+  function duplicatePdfSticker(page: number, id: string) {
+    const a = get(page);
+    const original = (a.stickers ?? []).find((item) => item.id === id);
+    if (!original) return;
+    const copy: PdfSticker = { ...original, id: uid(), x: clamp(original.x + 0.04, 0, 1), y: clamp(original.y + 0.04, 0, 1) };
+    apply(page, { ...a, stickers: [...(a.stickers ?? []), copy] });
+    record(opAddSticker(page, copy));
+    setSelectedStickerId(copy.id);
+  }
+
+  function deletePdfSticker(page: number, id: string) {
+    const a = get(page);
+    const sticker = (a.stickers ?? []).find((item) => item.id === id);
+    if (!sticker) return;
+    apply(page, { ...a, stickers: (a.stickers ?? []).filter((item) => item.id !== id) });
+    record(opRemoveSticker(page, sticker));
+    setSelectedStickerId(null);
   }
 
   // Copia todo o texto da página atual (atalho para quando não quer selecionar pedaço por pedaço).
@@ -865,6 +912,16 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
 
       {/* Barra flutuante, igual à do caderno */}
       <div className="pdfdock-anchor">
+        {stickerLibraryOpen && (
+          <div className="pdfsticker-sheet" style={{ position: "absolute", bottom: 76, left: "50%", transform: "translateX(-50%)", zIndex: 30 }}>
+            <StickerDrawer
+              lib={stickerLib}
+              onAdd={addPdfSticker}
+              onClose={() => { setStickerLibraryOpen(false); setTool("hand"); }}
+              hint="Escolha um adesivo para colocar nesta página do PDF. Depois arraste, redimensione, gire ou duplique."
+            />
+          </div>
+        )}
         {!toolsExpanded ? (
           <button type="button" className="pdfdock-mini" aria-label="Mostrar as ferramentas" onClick={() => setToolsExpanded(true)}>
             <Pen size={20} />
@@ -1025,6 +1082,11 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 onCopyNote={onCopyNote}
                 claim={claim}
                 isPinching={isPinching}
+                selectedStickerId={selectedStickerId}
+                onStickerSelect={setSelectedStickerId}
+                onStickerChange={(from, to) => changePdfSticker(n, from, to)}
+                onStickerDuplicate={(id) => duplicatePdfSticker(n, id)}
+                onStickerDelete={(id) => deletePdfSticker(n, id)}
               />
             ))}
           </div>
