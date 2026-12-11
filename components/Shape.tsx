@@ -14,7 +14,7 @@ const toPath = (p: Point[]) =>
 
 export default function Shape({ data, selected, onChange }: { data: ShapeData; selected: boolean; onChange: (data: ShapeData) => void }) {
   const arrow = data.shape === "arrow";
-  const { fill = "#f2a9bd", line = "#c45c84", width = arrow ? 6 : 2, dash = arrow, opacity = 1 } = data;
+  const { fill = "#f2a9bd", line = "#c45c84", width = arrow ? 2 : 2, dash = arrow, opacity = 1 } = data;
   const save = (patch: ShapeData) => onChange({ ...data, ...patch });
   const [canvas, setCanvas] = useState<Element | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -34,10 +34,7 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
 
   const points = drawing ? trace : data.points ?? [];
   const end = points[points.length - 1];
-  const back = end && ([...points].reverse().find((p) => Math.hypot(end[0] - p[0], end[1] - p[1]) > 4) ?? points[0]);
-  const angle = end && back ? (Math.atan2(end[1] - back[1], end[0] - back[0]) * 180) / Math.PI : 0;
   const w = width / 4;
-  const head = 1.5 + w * 1.3;
 
   const swatches = (label: string, current: string, key: "fill" | "line") => (
     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -98,12 +95,12 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
             <div style={{ position: "fixed", left: 8, right: 8, bottom: 70, margin: "0 auto", maxWidth: 380, zIndex: 1000, display: "grid", gap: 8, padding: 12, borderRadius: 16, background: "#fff", boxShadow: "0 6px 24px rgba(0,0,0,.2)", fontSize: 12 }}>
               {arrow && canvas && (
                 <button type="button" onClick={() => setDrawing(true)} style={{ padding: 9, borderRadius: 99, border: 0, background: "#c45c84", color: "#fff" }}>
-                  {data.points?.length ? "Traçar de novo" : "Traçar a seta"}
+                  {data.points?.length ? "Traçar novamente" : "Desenhar linha pontilhada"}
                 </button>
               )}
               {!arrow && swatches("Cor", fill, "fill")}
               {swatches(arrow ? "Cor" : "Borda", line, "line")}
-              {slider("Espessura", width, arrow ? 2 : 0, 14, 1, "width")}
+              {slider("Espessura", width, arrow ? 1 : 0, 14, 1, "width")}
               {slider("Opacidade", opacity, 0.1, 1, 0.05, "opacity")}
               <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> Tracejado</label>
             </div>
