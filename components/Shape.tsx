@@ -4,7 +4,7 @@ import { useCallback, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 
 type Point = [number, number];
-export type ShapeData = { shape?: "circle" | "square" | "arrow"; fill?: string; line?: string; width?: number; dash?: boolean; opacity?: number; points?: Point[] };
+export type ShapeData = { shape?: "circle" | "square" | "arrow"; fill?: string; line?: string; width?: number; dash?: boolean; opacity?: number; arrowHead?: boolean; points?: Point[] };
 
 const COLORS = ["#c45c84", "#f2a9bd", "#f6d36b", "#8d9c5a", "#8fa8c8", "#a999c9", "#3b2b30", "#ffffff", "none"];
 
@@ -14,7 +14,7 @@ const toPath = (p: Point[]) =>
 
 export default function Shape({ data, selected, onChange }: { data: ShapeData; selected: boolean; onChange: (data: ShapeData) => void }) {
   const arrow = data.shape === "arrow";
-  const { fill = "#f2a9bd", line = "#c45c84", width = arrow ? 2 : 2, dash = arrow, opacity = 1 } = data;
+  const { fill = "#f2a9bd", line = "#c45c84", width = 2, dash = arrow, opacity = 1 } = data;\n  const arrowHead = data.arrowHead ?? true;
   const save = (patch: ShapeData) => onChange({ ...data, ...patch });
   const [canvas, setCanvas] = useState<Element | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -62,11 +62,11 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
           {data.shape === "square" && <rect x="4" y="4" width="92" height="92" rx="6" fill={fill} stroke={line} strokeWidth={width} strokeLinecap="round" strokeDasharray={dash ? "0.1 " + width * 2 : undefined} />}
         </svg>
       )}
-      {arrow && <span ref={anchor} style={{ fontSize: 28, color: line }}>{selected || !data.points?.length ? "⇢" : ""}</span>}
+      {arrow && <span ref={anchor} aria-hidden="true" style={{ position: "absolute", width: 0, height: 0, overflow: "hidden", pointerEvents: "none" }} /> }
       {arrow && canvas && end && createPortal(
         <svg viewBox="0 0 100 1" preserveAspectRatio="xMinYMin meet" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none", opacity, zIndex: 5 }}>
           <g fill="none" stroke={line} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
-            <path d={toPath(points)} strokeDasharray={dash ? "0.18 1.05" : undefined} style={{ pointerEvents: "stroke" }} />
+            <path d={toPath(points)} strokeDasharray={dash ? "0.18 1.05" : undefined} style={{ pointerEvents: "stroke" }} />\n            {arrowHead && end && back && <path d={"M" + -head + " " + -head + " L0 0 L" + -head + " " + head} transform={"translate(" + end + ") rotate(" + angle + ")"} /> }
           </g>
         </svg>,
         canvas,
@@ -101,7 +101,7 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
               {swatches(arrow ? "Cor" : "Borda", line, "line")}
               {slider("Espessura", width, arrow ? 1 : 0, 14, 1, "width")}
               {slider("Opacidade", opacity, 0.1, 1, 0.05, "opacity")}
-              <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> Tracejado</label>
+              <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> Tracejado</label>\n              {arrow && <label><input type="checkbox" checked={arrowHead} onChange={(e) => save({ arrowHead: e.target.checked })} /> Ponta da seta</label>}
             </div>
           )}
         </div>,
