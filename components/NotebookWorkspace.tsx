@@ -7,11 +7,14 @@ import Polaroid from "./Polaroid";
 import { COLLECTIONS, ILLUSTRATED } from "./sticker-collections";
 import "./notebook-stickers.css";
 import "./notebook-freeform.css";
+import "./notebook-layers.css";
 
 type NotebookChild = { id: string; title: string | null };
 type StickerItem = { id: string; emoji: string; label: string };
 
-export type PlacedSticker = { uid: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number };
+// layer: "front" (padrão, na frente do texto), "behind" (atrás do texto) ou "wrap" (o texto contorna o adesivo)
+export type StickerLayer = "front" | "behind" | "wrap";
+export type PlacedSticker = { uid: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; layer?: StickerLayer };
 export type PaperSetting = { style?: "plain" | "dots" | "grid" | "lines"; color?: string; bg?: string };
 // scope: "geral" (todos os cadernos) ou o nome do estilo (wellness, girly...) para aparecer só nos cadernos desse estilo
 // folder: pasta criada pela usuária (imagens com pasta aparecem na aba "Minhas pastas")
@@ -55,8 +58,81 @@ const OUTLINE = "drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shado
 const CHIP_ROW: React.CSSProperties = { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none" };
 const CHIP: React.CSSProperties = { flex: "0 0 auto", whiteSpace: "nowrap" };
 
+const LAYER_OPTIONS: { id: StickerLayer; label: string }[] = [
+  { id: "front", label: "Na frente do texto" },
+  { id: "behind", label: "Atrás do texto" },
+  { id: "wrap", label: "Texto contorna" },
+];
+
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const newUid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+
+// A polaroide com foto é mais estreita que alta (0,82); formas e demais adesivos continuam quadrados.
+// Assim a caixa do adesivo acompanha o desenho, sem sobrar espaço vazio ao redor.
+function boxWidth(item: PlacedSticker): number {
+  if (!item.value.startsWith("polaroid:")) return item.size;
+  try {
+    const data = JSON.parse(item.value.slice("polaroid:".length)) as { shape?: unknown } | null;
+    return data && data.shape ? item.size : Math.round(item.size * 0.82);
+  } catch {
+    return Math.round(item.size * 0.82);
+  }
+}
+
+// Espaços invisíveis (floats) no começo da folha, um para cada adesivo "Texto contorna":
+// o texto passa ao lado do adesivo em vez de ficar por baixo dele.
+function wrapSpacers(list: PlacedSticker[], width: number, height: number): { uid: string; style: React.CSSProperties }[] {
+  if (width < 50 || height < 50) return [];
+  const GAP = 10;
+  const boxes = list
+    .filter((item) => item.layer === "wrap")
+    .map((item) => {
+      const w = boxWidth(item);
+      const h = item.size;
+      const rad = (item.rotate * Math.PI) / 180;
+      const bw = Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad));
+      const bh = Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad));
+      const cx = (item.x / 100) * width;
+      const cy = (item.y / 100) * height;
+      return { uid: item.uid, left: cx - bw / 2, top: cy - bh / 2, w: bw, h: bh };
+    })
+    .sort((a, b) => a.top - b.top);
+
+  const out: { uid: string; style: React.CSSProperties }[] = [];
+  let cursor = 0; // topo do último espaço colocado (um float nunca fica acima do anterior)
+  const bottom = { left: 0, right: 0 }; // fim do último espaço de cada lado
+  for (const box of boxes) {
+    const side: "left" | "right" = box.left + box.w / 2 < width / 2 ? "left" : "right";
+    const top = Math.max(0, box.top - GAP);
+    const h = box.h + GAP * 2;
+    let w = Math.min(width, box.w + GAP * 2);
+    let offset = side === "left" ? Math.max(0, box.left - GAP) : Math.max(0, width - (box.left + box.w) - GAP);
+    if (offset + w > width) offset = Math.max(0, width - w);
+    // Sobrou pouco espaço para o texto: ocupa a linha inteira (o texto passa só acima e abaixo).
+    const full = width - (offset + w) < 140;
+    if (full) { offset = 0; w = width; }
+    const natural = Math.max(cursor, bottom[side]);
+    const marginTop = Math.max(0, top - natural);
+    cursor = natural;
+    const end = natural + marginTop + h;
+    bottom[side] = end;
+    if (full) { bottom.left = Math.max(bottom.left, end); bottom.right = Math.max(bottom.right, end); }
+    out.push({
+      uid: box.uid,
+      style: {
+        float: side,
+        clear: side,
+        width: w,
+        height: h,
+        marginTop,
+        marginBottom: 0,
+        marginLeft: side === "left" ? offset : 0,
+        marginRight: side === "right" ? offset : 0,
+      },
+    });
+  }
+  return out;
+}
 
 function readList<T>(key: string, ok: (x: unknown) => x is T): T[] {
   try {
@@ -85,7 +161,8 @@ function sanitizePlaced(raw: unknown): PlacedSticker[] {
     const y = clamp(Number(r.y), 0, 100);
     const rotate = Number.isFinite(r.rotate) ? Number(r.rotate) : 0;
     if (typeof r.uid === "string" && typeof r.value === "string" && (r.kind === "emoji" || r.kind === "image")) {
-      out.push({ uid: r.uid, kind: r.kind, value: r.value, x, y, rotate, size: Number.isFinite(r.size) ? clamp(Number(r.size), 24, 500) : 72 });
+      const layer: StickerLayer | undefined = r.layer === "behind" || r.layer === "wrap" ? r.layer : undefined;
+      out.push({ uid: r.uid, kind: r.kind, value: r.value, x, y, rotate, size: Number.isFinite(r.size) ? clamp(Number(r.size), 24, 500) : 72, ...(layer ? { layer } : {}) });
     } else if (typeof r.id === "string") {
       const found = all.find((item) => item.id === r.id);
       if (found) out.push({ uid: newUid(), kind: "emoji", value: found.emoji, x, y, rotate, size: 56 });
@@ -122,6 +199,7 @@ export default function NotebookWorkspace({
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [stickerError, setStickerError] = useState<string | null>(null);
+  const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
   const canvasRef = useRef<HTMLDivElement>(null);
   const placedRef = useRef(placed);
   placedRef.current = placed;
@@ -200,6 +278,22 @@ export default function NotebookWorkspace({
     try { window.localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders)); } catch { /* armazenamento local indisponível */ }
   }, [folders, libraryReady]);
 
+  // Mede a folha (largura e altura em pixels) para calcular o espaço dos adesivos "Texto contorna".
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const read = () => {
+      const w = Math.round(el.clientWidth);
+      const h = Math.round(el.clientHeight);
+      setCanvasSize((cur) => (Math.abs(cur.w - w) < 3 && Math.abs(cur.h - h) < 3 ? cur : { w, h }));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   function commit(next: PlacedSticker[]) {
     setPlaced(next);
     notifyRef.current?.(next);
@@ -247,6 +341,20 @@ export default function NotebookWorkspace({
   function removeSticker(uid: string) {
     commit(placedRef.current.filter((item) => item.uid !== uid));
     setSelectedId(null);
+  }
+
+  // Camada do adesivo: na frente do texto (padrão), atrás do texto ou com o texto contornando.
+  function setLayer(uid: string, layer: StickerLayer) {
+    commit(placedRef.current.map((item) => (item.uid === uid ? { ...item, layer: layer === "front" ? undefined : layer } : item)));
+  }
+
+  // Ordem entre adesivos: trazer para frente ou enviar para trás dos outros adesivos.
+  function reorderSticker(uid: string, where: "front" | "back") {
+    const current = placedRef.current;
+    const item = current.find((entry) => entry.uid === uid);
+    if (!item) return;
+    const rest = current.filter((entry) => entry.uid !== uid);
+    commit(where === "front" ? [...rest, item] : [item, ...rest]);
   }
 
   async function importImages(files: FileList | null) {
@@ -368,6 +476,8 @@ export default function NotebookWorkspace({
     { id: "pastas", label: "Minhas pastas" },
   ];
   const favButtonStyle: React.CSSProperties = { left: 2, top: 2, right: "auto" };
+  const spacers = wrapSpacers(placed, canvasSize.w, canvasSize.h);
+  const selectedItem = editStickers && selectedId ? placed.find((entry) => entry.uid === selectedId) : undefined;
 
   return (
     <section className="nb-workspace notebook-paper" data-paper={paperStyle} style={css as React.CSSProperties}>
@@ -552,10 +662,11 @@ export default function NotebookWorkspace({
             <span className="nb-workspace-count">{items.length} {items.length === 1 ? "página" : "páginas"}</span>
           </div>
           <div
-            className="nb-sticker-canvas"
+            className={"nb-sticker-canvas" + (editStickers ? " is-editing-stickers" : "")}
             ref={canvasRef}
             onPointerDown={(event) => { if (editStickers && !(event.target as HTMLElement).closest(".nb-placed-sticker")) setSelectedId(null); }}
           >
+            {spacers.map((spacer) => <div key={spacer.uid} className="nb-wrap-spacer" aria-hidden style={spacer.style} />)}
             {children}
             {placed.map((item) => {
               const selected = editStickers && selectedId === item.uid;
@@ -563,7 +674,7 @@ export default function NotebookWorkspace({
                 <div
                   key={item.uid}
                   className={"nb-placed-sticker nb-free" + (editStickers ? " is-editing" : "") + (selected ? " is-selected" : "")}
-                  style={{ left: item.x + "%", top: item.y + "%", width: item.size, height: item.size, fontSize: item.size * 0.72, transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)" }}
+                  style={{ left: item.x + "%", top: item.y + "%", width: boxWidth(item), height: item.size, fontSize: item.size * 0.72, transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)", zIndex: item.layer === "behind" ? -1 : undefined }}
                   onPointerDown={(event) => begin(event, item, "move")}
                 >
                   {item.value.startsWith("polaroid:")
@@ -594,6 +705,15 @@ export default function NotebookWorkspace({
                 {editStickers ? "Concluir edição" : "Editar adesivos"}
               </button>
               {editStickers && <span className="nb-hint">Arraste para mover · pinça com 2 dedos para aumentar</span>}
+            </div>
+          )}
+          {selectedItem && (
+            <div className="nb-layer-bar" role="group" aria-label="Camadas do adesivo selecionado">
+              {LAYER_OPTIONS.map((option) => (
+                <button type="button" key={option.id} aria-pressed={(selectedItem.layer ?? "front") === option.id} onClick={() => setLayer(selectedItem.uid, option.id)}>{option.label}</button>
+              ))}
+              <button type="button" onClick={() => reorderSticker(selectedItem.uid, "front")}>Trazer para frente</button>
+              <button type="button" onClick={() => reorderSticker(selectedItem.uid, "back")}>Enviar para trás</button>
             </div>
           )}
         </main>
