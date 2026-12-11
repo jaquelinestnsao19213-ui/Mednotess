@@ -2,7 +2,7 @@
 // em relação à página, então o desenho acompanha qualquer zoom ou tamanho de tela.
 import type { TextItem } from "../editor/ink-text";
 
-export type Tool = "hand" | "pen" | "highlighter" | "circle" | "eraser" | "lasso" | "note" | "select" | "clip";
+export type Tool = "hand" | "pen" | "highlighter" | "circle" | "eraser" | "lasso" | "note" | "select" | "clip" | "sticker";
 
 export type InkItem = {
   id: string;
@@ -62,8 +62,40 @@ export function readAudios(value: unknown): NoteAudio[] {
   });
 }
 
+// Adesivo colocado numa página do PDF (os mesmos da biblioteca do caderno: emoji, imagem, polaroide e formas).
+// x e y = centro do adesivo (0 a 1, fração da largura/altura da página); size = lado do adesivo (fração da LARGURA da página);
+// rotate = graus. Tudo em fração da página, então o adesivo fica no mesmo lugar em qualquer zoom ou tamanho de tela.
+// ro = adesivo da dona do caderno (link publicado) visto por um visitante (só leitura; nunca é salvo)
+export type PdfSticker = { id: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; ro?: boolean };
+
+export const STICKER_MIN = 0.04;
+export const STICKER_MAX = 0.9;
+
+// Aceita só adesivos bem formados (os dados vêm do banco ou do aparelho e podem estar incompletos).
+export function readStickers(value: unknown): PdfSticker[] {
+  if (!Array.isArray(value)) return [];
+  const out: PdfSticker[] = [];
+  for (const entry of value) {
+    const r = entry as Partial<PdfSticker> | null;
+    if (!r || typeof r.id !== "string" || r.id === "" || typeof r.value !== "string") continue;
+    if (r.kind !== "emoji" && r.kind !== "image") continue;
+    if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) continue;
+    out.push({
+      id: r.id,
+      kind: r.kind,
+      value: r.value,
+      x: Math.min(1, Math.max(0, Number(r.x))),
+      y: Math.min(1, Math.max(0, Number(r.y))),
+      size: Number.isFinite(r.size) ? Math.min(STICKER_MAX, Math.max(STICKER_MIN, Number(r.size))) : 0.16,
+      rotate: Number.isFinite(r.rotate) ? Number(r.rotate) : 0,
+      ...(r.ro ? { ro: true } : {}),
+    });
+  }
+  return out.slice(0, 200);
+}
+
 // texts = escrita à mão convertida em fonte. Mesmo formato do caderno: x, y e size divididos pela LARGURA da página.
-export type PageAnn = { items: Item[]; notes: Note[]; texts?: TextItem[] };
+export type PageAnn = { items: Item[]; notes: Note[]; texts?: TextItem[]; stickers?: PdfSticker[] };
 
 export const EMPTY: PageAnn = { items: [], notes: [] };
 
@@ -79,6 +111,7 @@ export function normalizeAnn(data: unknown): PageAnn {
     items: Array.isArray(d.items) ? (d.items as Item[]) : [],
     notes: Array.isArray(d.notes) ? (d.notes as Note[]) : [],
     texts: Array.isArray(d.texts) ? (d.texts as TextItem[]) : [],
+    stickers: readStickers(d.stickers),
   };
 }
 
@@ -154,8 +187,28 @@ export const opMoveNote = (
   undo: (a) => ({ ...a, notes: a.notes.map((n) => (n.id === id ? { ...n, x: from.x, y: from.y } : n)) }),
 });
 
+export const opAddSticker = (page: number, s: PdfSticker): Op => ({
+  page,
+  redo: (a) => ({ ...a, stickers: [...(a.stickers ?? []), s] }),
+  undo: (a) => ({ ...a, stickers: (a.stickers ?? []).filter((x) => x.id !== s.id) }),
+});
+
+export const opRemoveSticker = (page: number, s: PdfSticker): Op => ({
+  page,
+  redo: (a) => ({ ...a, stickers: (a.stickers ?? []).filter((x) => x.id !== s.id) }),
+  undo: (a) => ({ ...a, stickers: [...(a.stickers ?? []), s] }),
+});
+
+// Mover, redimensionar, girar ou editar (polaroide/forma) um adesivo: desfazer volta ao estado anterior.
+export const opPatchSticker = (page: number, from: PdfSticker, to: PdfSticker): Op => ({
+  page,
+  redo: (a) => ({ ...a, stickers: (a.stickers ?? []).map((x) => (x.id === to.id ? to : x)) }),
+  undo: (a) => ({ ...a, stickers: (a.stickers ?? []).map((x) => (x.id === from.id ? from : x)) }),
+});
+
 // ---------- Ferramentas ----------
-export const TOOLS: { id: Tool; label: string; glyph: string }[] = [
+// "sticker" fica fora da barra até a escolha de adesivos ser ligada ao PdfNotebook.
+export const TOOLS: { id: Exclude<Tool, "sticker">; label: string; glyph: string }[] = [
   { id: "hand", label: "Navegar", glyph: "✋" },
   { id: "pen", label: "Caneta", glyph: "✎" },
   { id: "highlighter", label: "Marca-texto", glyph: "▮" },

@@ -31,7 +31,12 @@ function writePending(url: string, obj: Record<string, PageAnn>) {
 function combine(base: PageAnn | undefined, mine: PageAnn | undefined): PageAnn {
   const m = mine ?? EMPTY;
   if (!base) return m;
-  return { items: [...base.items, ...m.items], notes: [...base.notes, ...m.notes], texts: [...(base.texts ?? []), ...(m.texts ?? [])] };
+  return {
+    items: [...base.items, ...m.items],
+    notes: [...base.notes, ...m.notes],
+    texts: [...(base.texts ?? []), ...(m.texts ?? [])],
+    stickers: [...(base.stickers ?? []), ...(m.stickers ?? [])],
+  };
 }
 
 // Tira de volta as anotações da dona, para que só o que é do visitante seja salvo.
@@ -40,10 +45,12 @@ function stripBase(base: PageAnn | undefined, a: PageAnn): PageAnn {
   const itemIds = new Set(base.items.map((i) => i.id));
   const noteIds = new Set(base.notes.map((n) => n.id));
   const textIds = new Set((base.texts ?? []).map((t) => t.id));
+  const stickerIds = new Set((base.stickers ?? []).map((s) => s.id));
   return {
     items: a.items.filter((i) => !itemIds.has(i.id)),
     notes: a.notes.filter((n) => !noteIds.has(n.id) && !n.ro),
     texts: (a.texts ?? []).filter((t) => !textIds.has(t.id)),
+    stickers: (a.stickers ?? []).filter((s) => !stickerIds.has(s.id) && !s.ro),
   };
 }
 
@@ -216,7 +223,12 @@ export function usePdfAnnotations(url: string) {
         if (!error && Array.isArray(data)) {
           for (const row of data as { page_number: number; data: unknown }[]) {
             const a = normalizeAnn(row.data);
-            owner[row.page_number] = { items: a.items, notes: a.notes.map((x) => ({ ...x, ro: true })), texts: a.texts };
+            owner[row.page_number] = {
+              items: a.items,
+              notes: a.notes.map((x) => ({ ...x, ro: true })),
+              texts: a.texts,
+              stickers: (a.stickers ?? []).map((x) => ({ ...x, ro: true })),
+            };
           }
         }
         baseRef.current = owner;
