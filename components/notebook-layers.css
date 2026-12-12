@@ -6,11 +6,6 @@
   outline: none;
 }
 
-/* Enquanto edita adesivos, o texto não captura o toque: assim dá para pegar um adesivo que está atrás do texto. */
-.nb-sticker-canvas.is-editing-stickers > :not(.nb-placed-sticker):not(.nb-wrap-spacer) {
-  pointer-events: none;
-}
-
 /* Espaço reservado para o texto contornar o adesivo (invisível).
    O espaço é empurrado para baixo por uma margem até a altura do adesivo. Sem o shape-outside, o navegador
    tratava essa margem vazia como parte do obstáculo e todo o texto ACIMA do adesivo ficava com recuo.
