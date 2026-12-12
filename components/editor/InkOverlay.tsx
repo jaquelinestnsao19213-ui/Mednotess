@@ -1629,7 +1629,7 @@ export default function InkOverlay({
   const doneChip = active && autoMsg === "Convertido." && lastConv.length > 0 && !editIds;
 
   // Modo automático: o desenho só captura a caneta (e só quando ela está perto); no modo clássico captura tudo.
-  const capture = active && writing && (!auto || penNear);
+  const capture = active && writing && (!auto || penNear || tool === "lasso");
   // Modo automático: a barra some sozinha enquanto você só digita (e volta quando a caneta se aproxima ou ao tocar no ✍).
   const barVisible =
     !auto || barOn || convOpen || enhance || selIds.length > 0 || (!!autoMsg && autoMsg !== "Convertido.") || convBusy || !!editIds;
