@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { Check, Minus, Pencil, Trash2 } from "lucide-react";
 
 type Point = [number, number];
 export type ShapeData = { shape?: "circle" | "square" | "arrow"; fill?: string; line?: string; width?: number; dash?: boolean; opacity?: number; arrowHead?: boolean; headSize?: number; points?: Point[]; widthRatio?: number; heightRatio?: number };
+type Panel = "color" | "width" | "more" | null;
 
 const COLORS = ["#c45c84", "#f2a9bd", "#f6d36b", "#8d9c5a", "#8fa8c8", "#a999c9", "#3b2b30", "#ffffff", "none"];
 
@@ -14,7 +16,23 @@ const toPath = (p: Point[]) =>
 
 const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export default function Shape({ data, selected, onChange }: { data: ShapeData; selected: boolean; onChange: (data: ShapeData) => void }) {
+const barButton = (active = false): CSSProperties => ({
+  width: 40, height: 40, display: "grid", placeItems: "center", padding: 0, border: 0, borderRadius: 999,
+  background: active ? "#f6e7ec" : "transparent", color: "#3b2b30", cursor: "pointer",
+});
+const popover: CSSProperties = {
+  position: "absolute", left: "50%", bottom: "calc(100% + 8px)", transform: "translateX(-50%)", width: "min(92vw, 320px)",
+  display: "grid", gap: 10, padding: 12, borderRadius: 16, background: "#fff", boxShadow: "0 6px 24px rgba(0,0,0,.18)", fontSize: 12, color: "#3b2b30",
+};
+
+export default function Shape({ data, selected, onChange, onSelect, onDelete, onDone }: {
+  data: ShapeData;
+  selected: boolean;
+  onChange: (data: ShapeData) => void;
+  onSelect?: () => void;
+  onDelete?: () => void;
+  onDone?: () => void;
+}) {
   const arrow = data.shape === "arrow";
   const { fill = "#f2a9bd", line = "#c45c84", width = 2, dash = arrow, opacity = 1 } = data;
   const arrowHead = data.arrowHead ?? true;
@@ -25,7 +43,22 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
   const [canvas, setCanvas] = useState<Element | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [trace, setTrace] = useState<Point[]>([]);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [shift, setShift] = useState<Point | null>(null);
+  const dragRef = useRef<{ start: Point; moved: boolean; last: Point | null } | null>(null);
+  const autoStarted = useRef(false);
   const anchor = useCallback((el: HTMLElement | null) => { if (el) setCanvas(el.closest(".nb-sticker-canvas")); }, []);
+
+  // Fechou a seleção: fecha também o painel aberto da barra.
+  useEffect(() => { if (!selected) setPanel(null); }, [selected]);
+
+  // Linha nova (ainda sem traço): já abre o desenho, sem precisar tocar em outro botão.
+  useEffect(() => {
+    if (arrow && selected && canvas && !data.points?.length && !autoStarted.current) {
+      autoStarted.current = true;
+      setDrawing(true);
+    }
+  }, [arrow, selected, canvas, data.points]);
 
   // coordenadas em % da largura da página, para o desenho acompanhar o tamanho da tela
   function at(e: PointerEvent): Point {
@@ -36,6 +69,55 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
   function finish() {
     if (trace.length > 2) { save({ points: trace }); setDrawing(false); }
     setTrace([]);
+  }
+  function cancelDrawing() {
+    setDrawing(false);
+    setTrace([]);
+    // Cancelou uma linha que nunca chegou a existir: tira o adesivo vazio da página.
+    if (!data.points?.length) onDelete?.();
+  }
+
+  // Mover a linha inteira: arraste a linha já selecionada.
+  function clampShift(dx: number, dy: number): Point {
+    const pts = data.points ?? [];
+    if (!pts.length) return [0, 0];
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const loX = Math.min(0, -Math.min(...xs));
+    const hiX = Math.max(0, 100 - Math.max(...xs));
+    const loY = Math.min(0, -Math.min(...ys));
+    return [Math.min(hiX, Math.max(loX, dx)), Math.max(loY, dy)];
+  }
+  function lineDown(e: PointerEvent<SVGPathElement>) {
+    e.stopPropagation();
+    if (drawing) return;
+    // Primeiro toque só seleciona; com a linha selecionada, arrastar move.
+    if (!selected) { onSelect?.(); return; }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { start: at(e), moved: false, last: null };
+  }
+  function lineMove(e: PointerEvent<SVGPathElement>) {
+    const d = dragRef.current;
+    if (!d) return;
+    const p = at(e);
+    const next = clampShift(p[0] - d.start[0], p[1] - d.start[1]);
+    if (!d.moved && Math.hypot(next[0], next[1]) < 0.8) return;
+    d.moved = true;
+    d.last = next;
+    setShift(next);
+  }
+  function lineUp() {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (d?.moved && d.last) {
+      const [dx, dy] = d.last;
+      save({ points: (data.points ?? []).map(([x, y]) => [Math.round((x + dx) * 10) / 10, Math.round((y + dy) * 10) / 10] as Point) });
+    }
+    setShift(null);
+  }
+  function lineCancel() {
+    dragRef.current = null;
+    setShift(null);
   }
 
   const points = drawing ? trace : data.points ?? [];
@@ -58,24 +140,28 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
   const angle = end && back ? (Math.atan2(end[1] - back[1], end[0] - back[0]) * 180) / Math.PI : 0;
   // Pontilhado acompanha a espessura: bolinhas sempre separadas, mesmo com traço grosso.
   const dots = "0.02 " + Math.max(1.2, w * 2.6);
+  // Área de toque da linha: bem mais larga que o traço, para não precisar acertar o pontilhado.
+  const hit = Math.max(w + 1.6, 3.4);
 
   const swatches = (label: string, current: string, key: "fill" | "line") => (
-    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-      <span style={{ width: 52 }}>{label}</span>
+    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+      <span style={{ width: 62 }}>{label}</span>
       {COLORS.map((c) => (
         <button type="button" key={c} aria-label={label + " " + c} aria-pressed={current === c} onClick={() => save({ [key]: c })}
-          style={{ width: 22, height: 22, padding: 0, borderRadius: "50%", background: c === "none" ? "#fff" : c, border: current === c ? "3px solid #6f8a6c" : "1px solid #ccc" }}>
+          style={{ width: 24, height: 24, padding: 0, borderRadius: "50%", background: c === "none" ? "#fff" : c, border: current === c ? "3px solid #6f8a6c" : "1px solid #ccc", lineHeight: 1 }}>
           {c === "none" ? "×" : ""}
         </button>
       ))}
     </div>
   );
   const slider = (label: string, value: number, min: number, max: number, step: number, key: "width" | "opacity" | "headSize" | "widthRatio" | "heightRatio") => (
-    <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+    <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
       <span style={{ width: 70 }}>{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => save({ [key]: Number(e.target.value) })} style={{ flex: 1 }} />
     </label>
   );
+  const toggle = (next: Exclude<Panel, null>) => setPanel((cur) => (cur === next ? null : next));
+  const dotColor = arrow ? line : fill;
 
   return (
     <>
@@ -88,10 +174,28 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
       {arrow && <span ref={anchor} aria-hidden="true" style={{ position: "absolute", width: 0, height: 0, overflow: "hidden", pointerEvents: "none" }} /> }
       {arrow && canvas && end && createPortal(
         <svg viewBox="0 0 100 1" preserveAspectRatio="xMinYMin meet" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none", opacity, zIndex: 5 }}>
-          <g fill="none" stroke={line} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
-            {selected && !drawing && <path d={toPath(points)} stroke="#6f8a6c" strokeOpacity={0.28} strokeWidth={w + 1.4} />}
-            <path d={toPath(points)} strokeDasharray={dash ? dots : undefined} style={{ pointerEvents: "stroke" }} />
-            {arrowHead && end && back && <path d={"M" + -head + " " + -head * 0.62 + " L0 0 L" + -head + " " + head * 0.62} transform={"translate(" + end + ") rotate(" + angle + ")"} /> }
+          <g transform={shift ? `translate(${shift[0]} ${shift[1]})` : undefined}>
+            <g fill="none" stroke={line} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
+              {selected && !drawing && <path d={toPath(points)} stroke="#6f8a6c" strokeOpacity={0.28} strokeWidth={w + 1.4} />}
+              <path d={toPath(points)} strokeDasharray={dash ? dots : undefined} />
+              {arrowHead && end && back && <path d={"M" + -head + " " + -head * 0.62 + " L0 0 L" + -head + " " + head * 0.62} transform={"translate(" + end + ") rotate(" + angle + ")"} /> }
+            </g>
+            {/* Tocar na linha seleciona; com ela selecionada, arrastar move. */}
+            {!drawing && (
+              <path
+                d={toPath(points)}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={hit}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pointerEvents: "stroke", cursor: selected ? "move" : "pointer", touchAction: selected ? "none" : undefined }}
+                onPointerDown={lineDown}
+                onPointerMove={lineMove}
+                onPointerUp={lineUp}
+                onPointerCancel={lineCancel}
+              />
+            )}
           </g>
         </svg>,
         canvas,
@@ -111,28 +215,48 @@ export default function Shape({ data, selected, onChange }: { data: ShapeData; s
               onPointerUp={finish}
               onPointerCancel={() => setTrace([])}
             >
-              <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => { setDrawing(false); setTrace([]); }} style={{ position: "absolute", bottom: 70, left: "50%", transform: "translateX(-50%)", padding: "10px 16px", borderRadius: 99, border: 0, background: "#3b2b30", color: "#fff", whiteSpace: "nowrap" }}>
-                Desenhe a linha · Cancelar
+              <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={cancelDrawing} style={{ position: "absolute", bottom: 70, left: "50%", transform: "translateX(-50%)", padding: "10px 16px", borderRadius: 99, border: 0, background: "#3b2b30", color: "#fff", whiteSpace: "nowrap" }}>
+                Desenhe a linha com o dedo · Cancelar
               </button>
             </div>
           ) : (
-            <div style={{ position: "fixed", left: 8, right: 8, bottom: 70, margin: "0 auto", maxWidth: 380, zIndex: 1000, display: "grid", gap: 8, padding: 12, borderRadius: 16, background: "#fff", boxShadow: "0 6px 24px rgba(0,0,0,.2)", fontSize: 12 }}>
-              {arrow && canvas && (
-                <button type="button" onClick={() => setDrawing(true)} style={{ padding: 9, borderRadius: 99, border: 0, background: "#c45c84", color: "#fff" }}>
-                  {data.points?.length ? "Traçar novamente" : "Desenhar linha pontilhada"}
-                </button>
+            <div
+              role="toolbar"
+              aria-label="Ajustes da forma"
+              style={{ position: "fixed", left: "50%", bottom: "calc(76px + env(safe-area-inset-bottom, 0px))", transform: "translateX(-50%)", zIndex: 1000, display: "flex", alignItems: "center", gap: 2, padding: 4, borderRadius: 999, background: "#fff", boxShadow: "0 6px 24px rgba(0,0,0,.2)" }}
+            >
+              {panel === "color" && (
+                <div style={popover}>
+                  {!arrow && swatches("Preenchimento", fill, "fill")}
+                  {swatches(arrow ? "Cor" : "Borda", line, "line")}
+                </div>
               )}
-              {!arrow && swatches("Cor", fill, "fill")}
-              {data.shape === "square" && <>
-                {slider("Largura", widthRatio, 0.45, 2.4, 0.05, "widthRatio")}
-                {slider("Altura", heightRatio, 0.45, 2.4, 0.05, "heightRatio")}
-              </>}
-              {swatches(arrow ? "Cor" : "Borda", line, "line")}
-              {slider("Espessura", width, arrow ? 1 : 0, 14, 1, "width")}
-              {slider("Opacidade", opacity, 0.1, 1, 0.05, "opacity")}
-              <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> {arrow ? "Pontilhado" : "Tracejado"}</label>
-              {arrow && <label><input type="checkbox" checked={arrowHead} onChange={(e) => save({ arrowHead: e.target.checked })} /> Ponta da seta</label>}
-              {arrow && arrowHead && slider("Ponta", headScale, 0.5, 2.5, 0.1, "headSize")}
+              {panel === "width" && (
+                <div style={popover}>{slider("Espessura", width, arrow ? 1 : 0, 14, 1, "width")}</div>
+              )}
+              {panel === "more" && (
+                <div style={popover}>
+                  {data.shape === "square" && <>
+                    {slider("Largura", widthRatio, 0.45, 2.4, 0.05, "widthRatio")}
+                    {slider("Altura", heightRatio, 0.45, 2.4, 0.05, "heightRatio")}
+                  </>}
+                  {slider("Opacidade", opacity, 0.1, 1, 0.05, "opacity")}
+                  <label><input type="checkbox" checked={dash} onChange={(e) => save({ dash: e.target.checked })} /> {arrow ? "Pontilhado" : "Tracejado"}</label>
+                  {arrow && <label><input type="checkbox" checked={arrowHead} onChange={(e) => save({ arrowHead: e.target.checked })} /> Ponta da seta</label>}
+                  {arrow && arrowHead && slider("Ponta", headScale, 0.5, 2.5, 0.1, "headSize")}
+                </div>
+              )}
+              {arrow && canvas && (
+                <button type="button" style={barButton()} aria-label="Desenhar a linha de novo" title="Desenhar de novo" onClick={() => { setPanel(null); setDrawing(true); }}><Pencil size={18} /></button>
+              )}
+              <button type="button" style={barButton(panel === "color")} aria-label="Cor" aria-expanded={panel === "color"} title="Cor" onClick={() => toggle("color")}>
+                <span style={{ width: 22, height: 22, borderRadius: "50%", background: dotColor === "none" ? "#fff" : dotColor, border: "2px solid #fff", boxShadow: "0 0 0 1.5px #c9bcc0" }} />
+              </button>
+              <button type="button" style={barButton(panel === "width")} aria-label="Espessura" aria-expanded={panel === "width"} title="Espessura" onClick={() => toggle("width")}><Minus size={20} strokeWidth={3} /></button>
+              <button type="button" style={{ ...barButton(panel === "more"), fontSize: 20, lineHeight: 1, paddingBottom: 6 }} aria-label="Mais opções" aria-expanded={panel === "more"} title="Mais opções" onClick={() => toggle("more")}>⋯</button>
+              <span aria-hidden="true" style={{ width: 1, height: 22, background: "#eadfe2", margin: "0 2px" }} />
+              {onDelete && <button type="button" style={{ ...barButton(), color: "#b34a4a" }} aria-label="Apagar" title="Apagar" onClick={onDelete}><Trash2 size={18} /></button>}
+              {onDone && <button type="button" style={barButton()} aria-label="Concluir" title="Concluir" onClick={onDone}><Check size={20} /></button>}
             </div>
           )}
         </div>,

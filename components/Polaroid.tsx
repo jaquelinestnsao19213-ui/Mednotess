@@ -5,7 +5,7 @@ import { uploadFile } from "@/lib/upload";
 import Shape, { type ShapeData } from "./Shape";
 
 type Data = { src?: string; x?: number; y?: number; zoom?: number; caption?: string };
-type Props = { value: string; selected: boolean; onChange: (value: string) => void };
+type Props = { value: string; selected: boolean; onChange: (value: string) => void; onSelect?: () => void; onDelete?: () => void; onDone?: () => void };
 
 function read(value: string): Data & ShapeData {
   try { return JSON.parse(value.slice("polaroid:".length)) as Data & ShapeData; } catch { return {}; }
@@ -15,7 +15,7 @@ const stop = (e: PointerEvent) => e.stopPropagation();
 
 export default function Polaroid(props: Props) {
   const data = read(props.value);
-  if (data.shape) return <Shape data={data} selected={props.selected} onChange={(next) => props.onChange("polaroid:" + JSON.stringify(next))} />;
+  if (data.shape) return <Shape data={data} selected={props.selected} onChange={(next) => props.onChange("polaroid:" + JSON.stringify(next))} onSelect={props.onSelect} onDelete={props.onDelete} onDone={props.onDone} />;
   return <Photo {...props} />;
 }
 
