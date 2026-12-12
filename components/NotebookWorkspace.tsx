@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Sparkles, X, Sticker, Move, Check, Upload, RotateCw, Palette, Copy, Star, Plus, Trash2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Sparkles, X, Sticker, Move, Check, Upload, RotateCw, Palette, Copy, Star, Plus, Trash2, Layers } from "lucide-react";
 import { uploadFile } from "@/lib/upload";
 import Polaroid from "./Polaroid";
 import { SHAPE_CHOICES, ShapeIcon } from "./Shape";
@@ -66,8 +67,10 @@ const LAYER_OPTIONS: { id: StickerLayer; label: string }[] = [
   { id: "wrap", label: "Texto contorna" },
 ];
 
-// Alças de redimensionar das formas: [lado horizontal, lado vertical] (-1 esquerda/topo, 1 direita/base, 0 meio).
+// Alças de redimensionar: [lado horizontal, lado vertical] (-1 esquerda/topo, 1 direita/base, 0 meio).
+// As formas usam as 8 (esticam livremente); os demais adesivos usam só os 4 cantos (mantêm a proporção).
 const SHAPE_HANDLES: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]];
+const CORNER_HANDLES = SHAPE_HANDLES.slice(0, 4);
 const SHAPE_MIN = 28;
 const SHAPE_MAX = 900;
 const HANDLE_CURSOR: Record<string, string> = { "-1,-1": "nwse-resize", "1,1": "nwse-resize", "1,-1": "nesw-resize", "-1,1": "nesw-resize", "0,-1": "ns-resize", "0,1": "ns-resize", "1,0": "ew-resize", "-1,0": "ew-resize" };
@@ -94,7 +97,7 @@ function boxHeight(item: PlacedSticker): number {
 
 // Linha pontilhada/seta: ela é selecionada tocando na própria linha (não pela caixa do adesivo).
 // "drawn" = já tem traço desenhado; nesse caso a caixa fica escondida, pois só atrapalharia.
-// "solid" = forma fechada (retângulo, círculo, triângulo...): seleciona com um toque, sem o modo "Editar adesivos".
+// "solid" = forma fechada (retângulo, círculo, triângulo...): estica livremente e tem a própria barra de ajustes.
 function lineKind(item: PlacedSticker): { arrow: boolean; drawn: boolean; solid: boolean } {
   if (!item.value.startsWith("polaroid:")) return { arrow: false, drawn: false, solid: false };
   try {
@@ -198,6 +201,52 @@ function sanitizePlaced(raw: unknown): PlacedSticker[] {
     }
   }
   return out.slice(0, 120);
+}
+
+const barBtn = (active = false): React.CSSProperties => ({
+  width: 40, height: 40, display: "grid", placeItems: "center", padding: 0, border: 0, borderRadius: 999,
+  background: active ? "#f6e7ec" : "transparent", color: "#3b2b30", cursor: "pointer",
+});
+const chipBtn = (active = false): React.CSSProperties => ({
+  padding: "7px 12px", borderRadius: 999, border: "1px solid " + (active ? "#6f8a6c" : "#e4d5d8"), background: active ? "#f1f6f0" : "#fff",
+  color: "#3b2b30", font: "inherit", fontSize: 12, cursor: "pointer", whiteSpace: "nowrap",
+});
+
+// Barra de ajustes dos adesivos (emoji, imagem e polaroide): mesma barra flutuante minimalista das formas e da seta.
+function StickerBar({ layer, onLayer, onOrder, onDuplicate, onDelete, onDone }: {
+  layer: StickerLayer;
+  onLayer: (layer: StickerLayer) => void;
+  onOrder: (where: "front" | "back") => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return createPortal(
+    <div onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        role="toolbar"
+        aria-label="Ajustes do adesivo"
+        style={{ position: "fixed", left: "50%", bottom: "calc(76px + env(safe-area-inset-bottom, 0px))", transform: "translateX(-50%)", zIndex: 1000, display: "flex", alignItems: "center", gap: 2, padding: 4, borderRadius: 999, background: "#fff", boxShadow: "0 6px 24px rgba(0,0,0,.2)" }}
+      >
+        {open && (
+          <div style={{ position: "absolute", left: "50%", bottom: "calc(100% + 8px)", transform: "translateX(-50%)", width: "min(92vw, 320px)", display: "flex", flexWrap: "wrap", gap: 6, padding: 12, borderRadius: 16, background: "#fff", boxShadow: "0 6px 24px rgba(0,0,0,.18)" }}>
+            {LAYER_OPTIONS.map((option) => (
+              <button type="button" key={option.id} style={chipBtn(layer === option.id)} aria-pressed={layer === option.id} onClick={() => onLayer(option.id)}>{option.label}</button>
+            ))}
+            <button type="button" style={chipBtn()} onClick={() => onOrder("front")}>Trazer para frente</button>
+            <button type="button" style={chipBtn()} onClick={() => onOrder("back")}>Enviar para trás</button>
+          </div>
+        )}
+        <button type="button" style={barBtn(open)} aria-label="Camadas" aria-expanded={open} title="Camadas" onClick={() => setOpen((value) => !value)}><Layers size={18} /></button>
+        <button type="button" style={barBtn()} aria-label="Duplicar" title="Duplicar" onClick={onDuplicate}><Copy size={18} /></button>
+        <span aria-hidden="true" style={{ width: 1, height: 22, background: "#eadfe2", margin: "0 2px" }} />
+        <button type="button" style={{ ...barBtn(), color: "#b34a4a" }} aria-label="Apagar" title="Apagar" onClick={onDelete}><Trash2 size={18} /></button>
+        <button type="button" style={barBtn()} aria-label="Concluir" title="Concluir" onClick={onDone}><Check size={20} /></button>
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 export default function NotebookWorkspace({
@@ -329,31 +378,33 @@ export default function NotebookWorkspace({
     notifyRef.current?.(next);
   }
 
+  // Altura (em % da folha) do meio do que a usuária está vendo agora: itens novos nascem ali, não no topo da página.
+  function visibleY(): number {
+    const canvas = canvasRef.current;
+    if (!canvas) return 12;
+    const rect = canvas.getBoundingClientRect();
+    return Math.round(clamp(((window.innerHeight / 2 - rect.top) / Math.max(1, rect.height)) * 100, 6, 94) * 10) / 10;
+  }
+
+  // Adesivo novo: aparece no meio da tela, já selecionado (barra de ajustes e alças prontas), sem precisar do modo "Editar adesivos".
   function addSticker(kind: "emoji" | "image", value: string, ref?: StickerRef) {
     const count = placedRef.current.length;
-    const item: PlacedSticker = { uid: newUid(), kind, value, x: 50 + ((count % 4) - 1.5) * 10, y: 8 + (count % 5) * 6, size: kind === "image" ? 120 : 72, rotate: 0 };
+    const item: PlacedSticker = { uid: newUid(), kind, value, x: 50 + ((count % 4) - 1.5) * 10, y: visibleY(), size: kind === "image" ? 120 : 72, rotate: 0 };
     commit([...placedRef.current, item].slice(-120));
     setSelectedId(item.uid);
-    setEditStickers(true);
     if (ref) setRecent((cur) => [ref, ...cur.filter((r) => r.key !== ref.key)].slice(0, 18));
   }
 
   // Forma nova: aparece no meio do que a usuária está vendo, já selecionada e pronta para editar
   // (cor, borda, tamanho pelas alças), sem precisar ligar o modo "Editar adesivos".
   function addShape(shape: string, ratio: number) {
-    let y = 12;
-    const canvas = canvasRef.current;
-    if (canvas) {
-      const rect = canvas.getBoundingClientRect();
-      y = clamp(((window.innerHeight / 2 - rect.top) / Math.max(1, rect.height)) * 100, 6, 94);
-    }
     const size = 150;
     const item: PlacedSticker = {
       uid: newUid(),
       kind: "image",
       value: "polaroid:" + JSON.stringify({ shape }),
       x: 50,
-      y: Math.round(y * 10) / 10,
+      y: visibleY(),
       size,
       rotate: 0,
       ...(ratio !== 1 ? { h: Math.round(size * ratio) } : {}),
@@ -433,14 +484,16 @@ export default function NotebookWorkspace({
 
   // handle: só nas formas. [-1|0|1, -1|0|1] diz qual lado/canto está sendo puxado; o lado oposto fica parado.
   function begin(event: ReactPointerEvent<HTMLElement>, item: PlacedSticker, mode: "move" | "resize" | "rotate", handle?: [number, number]) {
-    const solid = lineKind(item).solid;
-    if (!editStickers && !solid) return;
+    const kind = lineKind(item);
+    const solid = kind.solid;
+    // A seta se seleciona pela própria linha; todos os outros adesivos, tocando neles.
+    if (!editStickers && kind.arrow) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     event.stopPropagation();
-    // Forma fora do modo de edição: o primeiro toque só seleciona (a página continua rolando);
-    // com a forma selecionada, arrastar move.
-    if (solid && !editStickers && selectedId !== item.uid) {
+    // Fora do modo de edição, o primeiro toque só seleciona (a página continua rolando);
+    // com o adesivo selecionado, arrastar move.
+    if (!editStickers && selectedId !== item.uid) {
       setSelectedId(item.uid);
       return;
     }
@@ -574,7 +627,12 @@ export default function NotebookWorkspace({
   ];
   const favButtonStyle: React.CSSProperties = { left: 2, top: 2, right: "auto" };
   const spacers = wrapSpacers(placed, canvasSize.w, canvasSize.h);
-  const selectedItem = editStickers && selectedId ? placed.find((entry) => entry.uid === selectedId && !lineKind(entry).arrow) : undefined;
+  const picked = selectedId ? placed.find((entry) => entry.uid === selectedId) : undefined;
+  const pickedKind = picked ? lineKind(picked) : undefined;
+  // Adesivo comum (não é seta nem forma) selecionado: ganha a barra de ajustes. Forma e seta têm a própria barra.
+  const barItem = picked && pickedKind && !pickedKind.arrow && !pickedKind.solid ? picked : undefined;
+  // Formas só ganham a barra de camadas no modo "Editar adesivos" (a barra das formas não tem camadas).
+  const selectedItem = editStickers && picked && pickedKind?.solid ? picked : undefined;
 
   return (
     <section className="nb-workspace notebook-paper" data-paper={paperStyle} style={css as React.CSSProperties}>
@@ -623,7 +681,7 @@ export default function NotebookWorkspace({
 
       {stickerDrawer && (
         <section className="nb-sticker-drawer" aria-label="Biblioteca de adesivos">
-          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Toque na ★ para favoritar. Depois arraste, puxe o canto para mudar o tamanho, gire ou duplique.</small></div>
+          <div><strong>Biblioteca de adesivos</strong><small>Toque para colocar na página. Toque na ★ para favoritar. Depois toque no adesivo na página para mover, mudar o tamanho, girar ou duplicar.</small></div>
           <input
             type="search"
             value={query}
@@ -784,11 +842,14 @@ export default function NotebookWorkspace({
             {children}
             {placed.map((item) => {
               const kind = lineKind(item);
-              // A linha pontilhada e as formas se selecionam com um toque, sem precisar do modo "Editar adesivos".
-              const selected = selectedId === item.uid && (editStickers || kind.arrow || kind.solid);
+              // Todos os adesivos (e as formas) se selecionam com um toque, sem precisar do modo "Editar adesivos".
+              // A seta continua sendo selecionada tocando na própria linha.
+              const selected = selectedId === item.uid;
+              const direct = !kind.arrow;
               const bw = boxWidth(item);
               const bh = boxHeight(item);
               const small = Math.min(bw, bh) < 70;
+              const handles = kind.solid ? SHAPE_HANDLES.filter(([sx, sy]) => !small || (sx !== 0 && sy !== 0)) : CORNER_HANDLES;
               return (
                 <div
                   key={item.uid}
@@ -802,8 +863,11 @@ export default function NotebookWorkspace({
                     transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)",
                     zIndex: item.layer === "behind" ? -1 : undefined,
                     display: kind.drawn ? "none" : undefined,
-                    // Forma selecionada: contorno fino e contínuo (no lugar do tracejado dos adesivos).
-                    ...(kind.solid ? { outline: selected ? "1px solid rgba(111,138,108,.6)" : "none", outlineOffset: 0 } : {}),
+                    // As formas só respondem ao toque no próprio desenho (veja Shape); os demais adesivos, na caixa toda.
+                    ...(direct && !kind.solid ? { pointerEvents: "auto" as const } : {}),
+                    ...(direct && selected ? { touchAction: "none" as const } : {}),
+                    // Selecionado: contorno fino e contínuo (no lugar do tracejado).
+                    ...(direct ? { outline: selected ? "1px solid rgba(111,138,108,.6)" : "none", outlineOffset: 0 } : {}),
                   }}
                   onPointerDown={(event) => begin(event, item, "move")}
                 >
@@ -813,14 +877,14 @@ export default function NotebookWorkspace({
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={item.value} alt="" draggable={false} style={item.value.startsWith("data:image/svg") ? { filter: OUTLINE } : undefined} />
                     : <span>{item.value}</span>}
-                  {selected && kind.solid && (
+                  {selected && direct && (
                     <>
-                      {SHAPE_HANDLES.filter(([sx, sy]) => !small || (sx !== 0 && sy !== 0)).map(([sx, sy]) => (
+                      {handles.map(([sx, sy]) => (
                         <button
                           type="button"
                           key={sx + "," + sy}
-                          aria-label="Redimensionar forma"
-                          onPointerDown={(event) => begin(event, item, "resize", [sx, sy])}
+                          aria-label="Redimensionar"
+                          onPointerDown={(event) => begin(event, item, "resize", kind.solid ? [sx, sy] : undefined)}
                           style={{
                             position: "absolute",
                             left: sx < 0 ? -14 : sx > 0 ? "calc(100% - 14px)" : "calc(50% - 14px)",
@@ -843,7 +907,7 @@ export default function NotebookWorkspace({
                       ))}
                       <button
                         type="button"
-                        aria-label="Girar forma"
+                        aria-label="Girar"
                         onPointerDown={(event) => begin(event, item, "rotate")}
                         style={{ position: "absolute", left: "calc(50% - 14px)", top: -46, width: 28, height: 28, padding: 0, border: 0, background: "transparent", display: "grid", placeItems: "center", pointerEvents: "auto", touchAction: "none", cursor: "grab", zIndex: 6 }}
                       >
@@ -851,18 +915,21 @@ export default function NotebookWorkspace({
                       </button>
                     </>
                   )}
-                  {selected && !kind.solid && !kind.drawn && (
-                    <>
-                      <button type="button" className="nb-sticker-handle nb-sticker-resize" aria-label="Redimensionar adesivo" onPointerDown={(event) => begin(event, item, "resize")}><Move size={13} /></button>
-                      <button type="button" className="nb-sticker-handle nb-sticker-rotate" aria-label="Girar adesivo" onPointerDown={(event) => begin(event, item, "rotate")}><RotateCw size={13} /></button>
-                      <button type="button" className="nb-sticker-handle" style={{ left: -14, bottom: -14 }} aria-label="Duplicar adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => duplicateSticker(item.uid)}><Copy size={13} /></button>
-                      <button type="button" className="nb-sticker-handle nb-sticker-delete" aria-label="Remover adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => removeSticker(item.uid)}><X size={13} /></button>
-                    </>
-                  )}
                 </div>
               );
             })}
           </div>
+          {barItem && (
+            <StickerBar
+              key={barItem.uid}
+              layer={barItem.layer ?? "front"}
+              onLayer={(layer) => setLayer(barItem.uid, layer)}
+              onOrder={(where) => reorderSticker(barItem.uid, where)}
+              onDuplicate={() => duplicateSticker(barItem.uid)}
+              onDelete={() => removeSticker(barItem.uid)}
+              onDone={() => setSelectedId(null)}
+            />
+          )}
           {placed.length > 0 && (
             <div
               className="nb-sticker-controls"
@@ -876,7 +943,7 @@ export default function NotebookWorkspace({
             </div>
           )}
           {selectedItem && (
-            <div className="nb-layer-bar" role="group" aria-label="Camadas do adesivo selecionado">
+            <div className="nb-layer-bar" role="group" aria-label="Camadas da forma selecionada">
               {LAYER_OPTIONS.map((option) => (
                 <button type="button" key={option.id} aria-pressed={(selectedItem.layer ?? "front") === option.id} onClick={() => setLayer(selectedItem.uid, option.id)}>{option.label}</button>
               ))}
