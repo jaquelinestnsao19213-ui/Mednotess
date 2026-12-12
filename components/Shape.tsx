@@ -197,17 +197,42 @@ export default function Shape({ data, selected, onChange, onSelect, onDelete, on
   const legacyScale = data.shape === "square" && (widthRatio !== 1 || heightRatio !== 1);
   const kindNow = data.shape === "square" ? "rect" : data.shape;
 
-  const swatches = (label: string, current: string, key: "fill" | "line") => (
-    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-      <span style={{ width: 62 }}>{label}</span>
-      {COLORS.map((c) => (
-        <button type="button" key={c} aria-label={label + " " + c} aria-pressed={current === c} onClick={() => save({ [key]: c })}
-          style={{ width: 24, height: 24, padding: 0, borderRadius: "50%", background: c === "none" ? "#fff" : c, border: current === c ? "3px solid #6f8a6c" : "1px solid #ccc", lineHeight: 1 }}>
-          {c === "none" ? "×" : ""}
-        </button>
-      ))}
-    </div>
-  );
+  const swatches = (label: string, current: string, key: "fill" | "line") => {
+    const validHex = /^#[0-9a-fA-F]{6}$/.test(current) ? current : "#c45c84";
+    return (
+      <div style={{ display: "grid", gap: 8 }}>
+        <span style={{ fontWeight: 600 }}>{label}</span>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          {COLORS.map((c) => (
+            <button type="button" key={c} aria-label={label + " " + c} aria-pressed={current === c} onClick={() => save({ [key]: c })}
+              style={{ width: 24, height: 24, padding: 0, borderRadius: "50%", background: c === "none" ? "#fff" : c, border: current === c ? "3px solid #6f8a6c" : "1px solid #ccc", lineHeight: 1 }}>
+              {c === "none" ? "×" : ""}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <label title="Escolher qualquer cor" style={{ width: 38, height: 38, flex: "0 0 38px", borderRadius: 10, overflow: "hidden", border: "1px solid #ddd", background: validHex, cursor: "pointer", position: "relative" }}>
+            <input aria-label={"Seletor completo de " + label} type="color" value={validHex}
+              onChange={(e) => save({ [key]: e.target.value })} style={{ position: "absolute", inset: -8, width: 54, height: 54, opacity: 0, cursor: "pointer" }} />
+          </label>
+          <input aria-label={"Código hexadecimal de " + label} type="text" inputMode="text" spellCheck={false}
+            value={current === "none" ? "none" : current}
+            onChange={(e) => {
+              const value = e.target.value.trim();
+              if (value.toLowerCase() === "none") save({ [key]: "none" });
+              else if (/^#?[0-9a-fA-F]{6}$/.test(value)) save({ [key]: value.startsWith("#") ? value : "#" + value });
+            }}
+            onBlur={(e) => {
+              const value = e.currentTarget.value.trim();
+              if (!/^#?[0-9a-fA-F]{6}$/.test(value) && value.toLowerCase() !== "none") e.currentTarget.value = current;
+            }}
+            placeholder="#RRGGBB" style={{ minWidth: 0, flex: 1, height: 36, boxSizing: "border-box", border: "1px solid #e4d5d8", borderRadius: 9, padding: "0 10px", color: "#3b2b30", font: "12px ui-monospace, monospace" }} />
+          <span aria-label="Prévia da cor" title={current} style={{ width: 30, height: 30, flex: "0 0 30px", borderRadius: "50%", background: current === "none" ? "repeating-conic-gradient(#ddd 0% 25%, white 0% 50%) 50% / 10px 10px" : current, border: "1px solid #ccc" }} />
+        </div>
+        <span style={{ color: "#887b7e", fontSize: 11 }}>Escolha no espectro ou digite o código hexadecimal.</span>
+      </div>
+    );
+  };
   const slider = (label: string, value: number, min: number, max: number, step: number, key: "width" | "opacity" | "headSize") => (
     <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
       <span style={{ width: 70 }}>{label}</span>
