@@ -648,8 +648,8 @@ export default function NotebookWorkspace({
   const pickedKind = picked ? lineKind(picked) : undefined;
   // Adesivo comum (não é seta nem forma) selecionado: ganha a barra de ajustes. Forma e seta têm a própria barra.
   const barItem = picked && pickedKind && !pickedKind.arrow && !pickedKind.solid ? picked : undefined;
-  // Formas só ganham a barra de camadas no modo "Editar adesivos" (a barra das formas não tem camadas).
-  const selectedItem = editStickers && picked && pickedKind?.solid ? picked : undefined;
+  // A barra de camadas aparece sempre que uma forma estiver selecionada, sem exigir "Editar adesivos".
+  const selectedItem = picked && pickedKind?.solid ? picked : undefined;
 
   return (
     <section className="nb-workspace notebook-paper" data-paper={paperStyle} style={css as React.CSSProperties}>
