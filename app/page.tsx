@@ -133,8 +133,6 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <RecentPages />
-
       <HomeChat />
       {error && <p className="notice">{error}</p>}
 
@@ -302,33 +300,7 @@ export default function Dashboard() {
         </aside>
       </section>
 
-      {subjects?.length ? (
-        <section className="subject-shortcuts">
-          <div className="section-heading compact-heading">
-            <div>
-              <span className="eyebrow">SEUS TEMAS</span>
-              <h2>Suas disciplinas</h2>
-            </div>
-            <Link href="/disciplinas" className="text-link">
-              Todos <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-          <div className="subject-shortcut-list">
-            {subjects.slice(0, 4).map((subject) => (
-              <Link
-                key={subject.id}
-                href={subject.notebook_page_id ? `/p/${subject.notebook_page_id}` : `/disciplinas/${subject.id}`}
-                className="subject-shortcut"
-              >
-                <span className="subject-shortcut-icon" aria-hidden="true">
-                  {subject.icon || "✦"}
-                </span>
-                <span>{subject.name}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      <RecentPages />
 
       {notebooks.length > 0 && (
         <p className="dashboard-footnote">
