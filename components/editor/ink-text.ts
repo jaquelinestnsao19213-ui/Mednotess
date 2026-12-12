@@ -1,6 +1,7 @@
 import { boundsOf } from "./ink-geometry";
 import { uid, type Item } from "../pdf/types";
 import "./ink-bar.css";
+import "./ink-menu";
 
 // Texto digitado que substitui a escrita à mão (conversão automática), guardado na própria camada de escrita.
 // x e y: início e centro vertical da linha; size: altura da letra. Tudo dividido pela LARGURA da página.
