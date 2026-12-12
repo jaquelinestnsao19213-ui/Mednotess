@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import HomeChat from "@/components/HomeChat";
+import RecentPages from "@/components/RecentPages";
 import { supabase } from "@/lib/supabase";
 import type { PageRow, StudyExam, StudyTask, Subject } from "@/lib/types";
 
@@ -131,6 +132,8 @@ export default function Dashboard() {
           <b>◷</b>
         </div>
       </section>
+
+      <RecentPages />
 
       <HomeChat />
       {error && <p className="notice">{error}</p>}
@@ -304,7 +307,7 @@ export default function Dashboard() {
           <div className="section-heading compact-heading">
             <div>
               <span className="eyebrow">SEUS TEMAS</span>
-              <h2>Continue de onde parou</h2>
+              <h2>Suas disciplinas</h2>
             </div>
             <Link href="/disciplinas" className="text-link">
               Todos <span aria-hidden="true">→</span>
