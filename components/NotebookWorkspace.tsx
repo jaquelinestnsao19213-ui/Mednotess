@@ -883,7 +883,7 @@ export default function NotebookWorkspace({
                     zIndex: item.layer === "behind" && !selected ? -1 : undefined,
                     display: kind.drawn ? "none" : undefined,
                     // As formas só respondem ao toque no próprio desenho (veja Shape); os demais adesivos, na caixa toda.
-                    ...(direct && !kind.solid ? { pointerEvents: "auto" as const } : {}),
+                    ...(direct ? { pointerEvents: "auto" as const } : {}),
                     ...(direct && selected ? { touchAction: "none" as const } : {}),
                     // Selecionado: contorno fino e contínuo (no lugar do tracejado).
                     ...(direct ? { outline: selected ? "1px solid rgba(111,138,108,.6)" : "none", outlineOffset: 0 } : {}),
