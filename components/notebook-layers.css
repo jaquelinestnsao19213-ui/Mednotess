@@ -11,11 +11,17 @@
   pointer-events: none;
 }
 
-/* Espaço reservado para o texto contornar o adesivo (invisível). */
+/* Espaço reservado para o texto contornar o adesivo (invisível).
+   O espaço é empurrado para baixo por uma margem até a altura do adesivo. Sem o shape-outside, o navegador
+   tratava essa margem vazia como parte do obstáculo e todo o texto ACIMA do adesivo ficava com recuo.
+   Com shape-outside: border-box só a caixa do adesivo (com a folga) empurra o texto: acima e abaixo
+   dele o texto segue com a largura normal da página. */
 .nb-wrap-spacer {
   box-sizing: content-box;
   pointer-events: none;
   visibility: hidden;
+  -webkit-shape-outside: border-box;
+  shape-outside: border-box;
 }
 
 /* Barra de camadas do adesivo selecionado. */
