@@ -79,6 +79,19 @@ function boxWidth(item: PlacedSticker): number {
   }
 }
 
+// Linha pontilhada/seta: ela é selecionada tocando na própria linha (não pela caixa do adesivo).
+// "drawn" = já tem traço desenhado; nesse caso a caixa fica escondida, pois só atrapalharia.
+function lineKind(item: PlacedSticker): { arrow: boolean; drawn: boolean } {
+  if (!item.value.startsWith("polaroid:")) return { arrow: false, drawn: false };
+  try {
+    const data = JSON.parse(item.value.slice("polaroid:".length)) as { shape?: unknown; points?: unknown } | null;
+    const arrow = !!data && data.shape === "arrow";
+    return { arrow, drawn: arrow && Array.isArray(data?.points) && (data?.points as unknown[]).length > 1 };
+  } catch {
+    return { arrow: false, drawn: false };
+  }
+}
+
 // Espaços invisíveis (floats) no começo da folha, um para cada adesivo "Texto contorna":
 // o texto passa ao lado do adesivo em vez de ficar por baixo dele.
 function wrapSpacers(list: PlacedSticker[], width: number, height: number): { uid: string; style: React.CSSProperties }[] {
@@ -477,7 +490,7 @@ export default function NotebookWorkspace({
   ];
   const favButtonStyle: React.CSSProperties = { left: 2, top: 2, right: "auto" };
   const spacers = wrapSpacers(placed, canvasSize.w, canvasSize.h);
-  const selectedItem = editStickers && selectedId ? placed.find((entry) => entry.uid === selectedId) : undefined;
+  const selectedItem = editStickers && selectedId ? placed.find((entry) => entry.uid === selectedId && !lineKind(entry).arrow) : undefined;
 
   return (
     <section className="nb-workspace notebook-paper" data-paper={paperStyle} style={css as React.CSSProperties}>
@@ -591,7 +604,7 @@ export default function NotebookWorkspace({
           {stickerError && <p className="nb-sticker-error">{stickerError}</p>}
        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
   {[["circle", "● Círculo"], ["square", "■ Quadrado"], ["arrow", "┄ Linha pontilhada"]].map(([shape, label]) => (
-    <button type="button" key={shape} className="nb-sticker-drawer-close" onClick={() => addSticker("image", "polaroid:" + JSON.stringify({ shape, ...(shape === "arrow" ? { arrowHead: false } : {}) }))}>{label}</button>
+    <button type="button" key={shape} className="nb-sticker-drawer-close" onClick={() => { addSticker("image", "polaroid:" + JSON.stringify({ shape, ...(shape === "arrow" ? { arrowHead: false } : {}) })); if (shape === "arrow") setStickerDrawer(false); }}>{label}</button>
   ))}
 </div>
           <button type="button" className="nb-sticker-drawer-close" onClick={() => addSticker("image", "polaroid:{}")}>+ Polaroide com minha foto</button>
@@ -664,26 +677,28 @@ export default function NotebookWorkspace({
           <div
             className={"nb-sticker-canvas" + (editStickers ? " is-editing-stickers" : "")}
             ref={canvasRef}
-            onPointerDown={(event) => { if (editStickers && !(event.target as HTMLElement).closest(".nb-placed-sticker")) setSelectedId(null); }}
+            onPointerDown={(event) => { if (!(event.target as HTMLElement).closest(".nb-placed-sticker")) setSelectedId(null); }}
           >
             {spacers.map((spacer) => <div key={spacer.uid} className="nb-wrap-spacer" aria-hidden style={spacer.style} />)}
             {children}
             {placed.map((item) => {
-              const selected = editStickers && selectedId === item.uid;
+              const kind = lineKind(item);
+              // A linha pontilhada se seleciona tocando nela, sem precisar do modo "Editar adesivos".
+              const selected = selectedId === item.uid && (editStickers || kind.arrow);
               return (
                 <div
                   key={item.uid}
                   className={"nb-placed-sticker nb-free" + (editStickers ? " is-editing" : "") + (selected ? " is-selected" : "")}
-                  style={{ left: item.x + "%", top: item.y + "%", width: boxWidth(item), height: item.size, fontSize: item.size * 0.72, transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)", zIndex: item.layer === "behind" ? -1 : undefined }}
+                  style={{ left: item.x + "%", top: item.y + "%", width: boxWidth(item), height: item.size, fontSize: item.size * 0.72, transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)", zIndex: item.layer === "behind" ? -1 : undefined, display: kind.drawn ? "none" : undefined }}
                   onPointerDown={(event) => begin(event, item, "move")}
                 >
                   {item.value.startsWith("polaroid:")
-  ? <Polaroid value={item.value} selected={selected} onChange={(value) => commit(placedRef.current.map((p) => (p.uid === item.uid ? { ...p, value } : p)))} />
+  ? <Polaroid value={item.value} selected={selected} onChange={(value) => commit(placedRef.current.map((p) => (p.uid === item.uid ? { ...p, value } : p)))} onSelect={() => setSelectedId(item.uid)} onDelete={() => removeSticker(item.uid)} onDone={() => setSelectedId(null)} />
   : item.kind === "image"
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={item.value} alt="" draggable={false} style={item.value.startsWith("data:image/svg") ? { filter: OUTLINE } : undefined} />
                     : <span>{item.value}</span>}
-                  {selected && (
+                  {selected && !kind.drawn && (
                     <>
                       <button type="button" className="nb-sticker-handle nb-sticker-resize" aria-label="Redimensionar adesivo" onPointerDown={(event) => begin(event, item, "resize")}><Move size={13} /></button>
                       <button type="button" className="nb-sticker-handle nb-sticker-rotate" aria-label="Girar adesivo" onPointerDown={(event) => begin(event, item, "rotate")}><RotateCw size={13} /></button>
