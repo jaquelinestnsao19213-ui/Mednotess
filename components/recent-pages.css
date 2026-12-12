@@ -1,0 +1,82 @@
+/* ===== Continue de onde parou (páginas abertas recentemente) ===== */
+.recent-section {
+  margin: 0 0 32px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(30, 55, 75, .03);
+}
+.recent-section .section-heading { margin-bottom: 14px; }
+.recent-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recent-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-areas: "icon copy" "when when";
+  align-items: center;
+  gap: 6px 12px;
+  height: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.recent-card.is-latest {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.recent-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  font-size: 1.2rem;
+}
+.recent-copy { grid-area: copy; display: grid; gap: 2px; min-width: 0; }
+.recent-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: .92rem;
+}
+.recent-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: .75rem;
+}
+.recent-when { grid-area: when; color: var(--accent); font-size: .72rem; font-weight: 700; }
+.recent-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (hover: hover) {
+  .recent-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(30, 55, 75, .08);
+  }
+}
+
+@media (max-width: 650px) {
+  .recent-section { padding: 16px; margin-bottom: 28px; }
+  .recent-list { grid-template-columns: 1fr; gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recent-card { transition: none; }
+  .recent-card:hover { transform: none; }
+}
