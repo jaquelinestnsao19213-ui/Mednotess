@@ -1,5 +1,7 @@
 "use client";
 
+import { CONTEXT_EVENT, type ContextDetail } from "./context-switch";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eraser, Hand, Highlighter, LassoSelect, Pause, Pen, PenLine, Redo2, Shapes, Sparkles, Trash2, Type, Undo2, Zap } from "lucide-react";
 import { INK_COLORS, MARK_COLORS, MARK_WIDTHS, PEN_WIDTHS, uid, type InkItem, type Item } from "../pdf/types";
@@ -265,6 +267,15 @@ export default function InkOverlay({
   const prefsLoadedRef = useRef(false);
 
   const show = active || layer.items.length > 0;
+  const cancelRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const onContext = (event: Event) => {
+      if ((event as CustomEvent<ContextDetail>).detail.kind !== "none") cancelRef.current();
+    };
+    window.addEventListener(CONTEXT_EVENT, onContext);
+    return () => window.removeEventListener(CONTEXT_EVENT, onContext);
+  }, []);
+
 
   // Preferências de conversão (fonte e pausa) e das formas automáticas: lembradas entre cadernos e sessões.
   useEffect(() => {
@@ -615,6 +626,11 @@ export default function InkOverlay({
     pointerRef.current = null;
     clearLive();
     schedule();
+  };
+
+  cancelRef.current = () => {
+    if (pointerRef.current === null) return;
+    cancelGesture(); clearLive(); schedule();
   };
 
   const touchCentroid = () => {

@@ -25,6 +25,8 @@ import { FontFamilyPicker, TableFormatting } from "./editor/FormatExtras";
 import TableGrip from "./editor/TableGrip";
 import { AudioNote, VideoNote } from "./editor/media-extensions";
 import { InkBlock } from "./editor/ink-extension";
+import { CONTEXT_EVENT, type ContextDetail } from "./editor/context-switch";
+import { NodeSelection, Selection } from "@tiptap/pm/state";
 import InkOverlay, { readInkLayer, type InkLayer, type InkReflow } from "./editor/InkOverlay";
 import { PasteEnhancer } from "./editor/paste-enhancer";
 import AudioRecorder, { type RecordingData } from "./editor/AudioRecorder";
@@ -159,7 +161,47 @@ export default function Editor({
     if (e) onChangeRef.current(withLayer(e.getJSON()));
   }
 
+  const elementRef = useRef(false);
+  const resumeRef = useRef(false);
+  useEffect(() => {
+    const onContext = (event: Event) => {
+      const detail = (event as CustomEvent<ContextDetail>).detail;
+      const current = editorRef.current;
+      if (!current) return;
+      const element = detail.kind === "sticker" || detail.kind === "image";
+      if (element && overlayOnRef.current) resumeRef.current = true;
+      elementRef.current = element;
+      if (detail.kind !== "image" && current.state.selection instanceof NodeSelection) {
+        current.view.dispatch(current.state.tr.setSelection(Selection.near(current.state.doc.resolve(current.state.selection.to))));
+      }
+      if (element) {
+        setSheet(null); setOverlayOn(false); overlayOnRef.current = false; current.commands.blur();
+        if (detail.kind === "image") {
+          const target = detail.el.closest(".node-image") ?? detail.el;
+          try {
+            const pos = current.view.posAtDOM(target, 0);
+            const at = [pos, pos - 1].find((p) => p >= 0 && current.state.doc.nodeAt(p)?.type.name === "image");
+            if (at !== undefined) current.view.dispatch(current.state.tr.setSelection(NodeSelection.create(current.state.doc, at)));
+          } catch { /* o nó pode ter sido removido durante o toque */ }
+        }
+      } else if (detail.kind === "text") {
+        resumeRef.current = false;
+        if (overlayOnRef.current) {
+          setOverlayOn(false); overlayOnRef.current = false;
+          const hit = current.view.posAtCoords({ left: detail.x, top: detail.y });
+          if (hit) current.chain().focus().setTextSelection(hit.pos).run();
+        }
+      } else if (resumeRef.current) {
+        resumeRef.current = false; setOverlayOn(true); overlayOnRef.current = true;
+      }
+    };
+    window.addEventListener(CONTEXT_EVENT, onContext);
+    return () => window.removeEventListener(CONTEXT_EVENT, onContext);
+  }, []);
+
   function startOverlay() {
+    elementRef.current = false;
+    resumeRef.current = false;
     penPausedRef.current = false;
     editorRef.current?.commands.blur();
     setSheet(null);
@@ -412,7 +454,8 @@ export default function Editor({
     if (!el || !editor) return;
     const onPen = (e: PointerEvent) => {
       if (e.pointerType !== "pen") return;
-      if (!penAutoRef.current || overlayOnRef.current || penPausedRef.current) return;
+      if (!penAutoRef.current || overlayOnRef.current || penPausedRef.current || elementRef.current) return;
+      if (editor.state.selection instanceof NodeSelection) return;
       setOverlayOn(true);
     };
     el.addEventListener("pointermove", onPen, { passive: true });
