@@ -1,5 +1,6 @@
 import { boundsOf } from "./ink-geometry";
 import { uid, type Item } from "../pdf/types";
+import "./ink-bar.css";
 
 // Texto digitado que substitui a escrita à mão (conversão automática), guardado na própria camada de escrita.
 // x e y: início e centro vertical da linha; size: altura da letra. Tudo dividido pela LARGURA da página.
@@ -24,22 +25,29 @@ export function textWidth(text: string, px: number, font: string | null): number
   return c.measureText(text).width;
 }
 
+// A barra vertical "|" no texto quebra a linha: o que vem depois desce para baixo.
+const LINE_GAP = 1.3;
+export const textLines = (text: string): string[] => text.split("|").map((s) => s.trim());
+
 export function drawText(ctx: CanvasRenderingContext2D, t: TextItem, w: number) {
   ctx.save();
   ctx.fillStyle = t.color;
-  ctx.font = `${Math.max(1, Math.round(t.size * w * 10) / 10)}px ${t.font ?? SANS}`;
+  const px = Math.max(1, Math.round(t.size * w * 10) / 10);
+  ctx.font = `${px}px ${t.font ?? SANS}`;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.fillText(t.text, t.x * w, t.y * w);
+  textLines(t.text).forEach((line, i) => ctx.fillText(line, t.x * w, t.y * w + i * px * LINE_GAP));
   ctx.restore();
 }
 
 // [x0, y0, x1, y1] normalizado pela largura
 export function textBounds(t: TextItem, w: number): [number, number, number, number] {
   const px = Math.max(1, t.size * w);
-  const width = textWidth(t.text, px, t.font);
+  const lines = textLines(t.text);
+  const width = Math.max(...lines.map((l) => textWidth(l, px, t.font)));
   const half = (px * 1.2) / 2;
-  return [t.x, t.y - half / w, t.x + width / w, t.y + half / w];
+  const extra = (lines.length - 1) * px * LINE_GAP;
+  return [t.x, t.y - half / w, t.x + width / w, t.y + (half + extra) / w];
 }
 
 export function hitText(t: TextItem, x: number, y: number, w: number, radiusPx: number): boolean {

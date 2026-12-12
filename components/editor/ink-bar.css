@@ -1,0 +1,25 @@
+/* Barra de escrita minimalista. A classe repetida vence o estilo base do InkOverlay. */
+.ink-bar.ink-bar{width:min(460px,calc(100vw - 16px));gap:6px;padding:6px;border-radius:24px;box-shadow:0 10px 30px rgb(20 35 50 / .12);animation:ink-in .22s ease both}
+@keyframes ink-in{from{opacity:0;margin-bottom:-8px}to{opacity:1;margin-bottom:0}}
+.ink-bar.ink-bar .ink-main{gap:4px}
+.ink-bar.ink-bar .ink-scroll{gap:1px}
+.ink-bar.ink-bar .ink-btn{min-width:36px;height:36px;padding:0;gap:0;border-radius:999px}
+.ink-bar.ink-bar .ink-lbl,.ink-bar.ink-bar .ink-done span{display:none}
+.ink-bar.ink-bar .ink-div{height:18px;margin:0 2px;opacity:.6}
+.ink-bar.ink-bar .ink-done{width:38px;height:38px;padding:0;border-radius:999px}
+.ink-bar.ink-bar .ink-colors{justify-content:safe center;gap:10px}
+.ink-bar.ink-bar .ink-sw{width:24px;height:24px;min-width:24px}
+
+/* Ações da seleção: pastilhas suaves */
+.ink-bar.ink-bar [aria-label="Ações da seleção"] button{height:32px!important;padding:0 12px!important;border:0!important;border-radius:999px!important;font-size:13px!important;white-space:nowrap}
+.ink-bar.ink-bar [aria-label="Ações da seleção"] button:not([style*="--accent"]){background:color-mix(in srgb,var(--ink,#1b2430) 6%,transparent)!important}
+
+/* Painel de aperfeiçoar: sem texto explicativo, controles finos */
+.ink-bar.ink-bar [aria-label="Aperfeiçar escrita"]{padding:6px 8px 2px}
+.ink-bar.ink-bar [aria-label="Aperfeiçar escrita"] p{display:none}
+.ink-bar.ink-bar [aria-label="Aperfeiçar escrita"] input[type=range]{accent-color:var(--accent,#0f766e);height:4px}
+.ink-bar.ink-bar [aria-label="Aperfeiçar escrita"] button{height:34px!important;border:0!important;border-radius:999px!important;font-size:14px!important;margin:0 auto}
+
+/* Um painel por vez: com o painel aberto, cores e ações ficam guardadas */
+.ink-bar.ink-bar:has([aria-label="Aperfeiçar escrita"]) :is(.ink-colors,[aria-label="Ações da seleção"]),
+.ink-bar.ink-bar:has([aria-label="Converter escrita em texto"][role="group"]) :is(.ink-colors,[aria-label="Ações da seleção"]){display:none!important}
