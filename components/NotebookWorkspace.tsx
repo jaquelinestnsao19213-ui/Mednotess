@@ -10,6 +10,7 @@ import { COLLECTIONS, ILLUSTRATED } from "./sticker-collections";
 import "./notebook-stickers.css";
 import "./notebook-freeform.css";
 import "./notebook-layers.css";
+import { emitContext, watchContext } from "./editor/context-switch";
 
 type NotebookChild = { id: string; title: string | null };
 type StickerItem = { id: string; emoji: string; label: string };
@@ -285,6 +286,21 @@ export default function NotebookWorkspace({
   const notifyRef = useRef(onPlacedChange);
   notifyRef.current = onPlacedChange;
   const gestureRef = useRef<{ uid: string; addPointer: (id: number, x: number, y: number) => void } | null>(null);
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  const editingRef = useRef(editStickers);
+  editingRef.current = editStickers;
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    return watchContext(el, {
+      selected: () => selectedRef.current,
+      isEditing: () => editingRef.current,
+      selectSticker: (uid) => { selectedRef.current = uid; setSelectedId(uid); },
+      clear: () => { selectedRef.current = null; editingRef.current = false; setSelectedId(null); setEditStickers(false); },
+    });
+  }, []);
+
 
   const packId = stickerCatalog[stickerPack] ? stickerPack : "wellness";
   const packName = PACK_NAMES[packId] ?? "do estilo";
@@ -391,6 +407,7 @@ export default function NotebookWorkspace({
     const count = placedRef.current.length;
     const item: PlacedSticker = { uid: newUid(), kind, value, x: 50 + ((count % 4) - 1.5) * 10, y: visibleY(), size: kind === "image" ? 120 : 72, rotate: 0 };
     commit([...placedRef.current, item].slice(-120));
+    emitContext({ kind: "sticker" });
     setSelectedId(item.uid);
     if (ref) setRecent((cur) => [ref, ...cur.filter((r) => r.key !== ref.key)].slice(0, 18));
   }
@@ -836,7 +853,6 @@ export default function NotebookWorkspace({
           <div
             className={"nb-sticker-canvas" + (editStickers ? " is-editing-stickers" : "")}
             ref={canvasRef}
-            onPointerDown={(event) => { if (!(event.target as HTMLElement).closest(".nb-placed-sticker")) setSelectedId(null); }}
           >
             {spacers.map((spacer) => <div key={spacer.uid} className="nb-wrap-spacer" aria-hidden style={spacer.style} />)}
             {children}
@@ -853,6 +869,9 @@ export default function NotebookWorkspace({
               return (
                 <div
                   key={item.uid}
+                  data-uid={item.uid}
+                  data-layer={item.layer}
+                  data-solid={kind.solid ? "" : undefined}
                   className={"nb-placed-sticker nb-free" + (editStickers ? " is-editing" : "") + (selected ? " is-selected" : "")}
                   style={{
                     left: item.x + "%",
@@ -861,7 +880,7 @@ export default function NotebookWorkspace({
                     height: bh,
                     fontSize: item.size * 0.72,
                     transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)",
-                    zIndex: item.layer === "behind" ? -1 : undefined,
+                    zIndex: item.layer === "behind" && !selected ? -1 : undefined,
                     display: kind.drawn ? "none" : undefined,
                     // As formas só respondem ao toque no próprio desenho (veja Shape); os demais adesivos, na caixa toda.
                     ...(direct && !kind.solid ? { pointerEvents: "auto" as const } : {}),
@@ -935,7 +954,7 @@ export default function NotebookWorkspace({
               className="nb-sticker-controls"
               style={{ position: "sticky", bottom: 12, zIndex: 20, width: "fit-content", padding: 6, borderRadius: 999, background: "rgba(251,252,248,.94)", boxShadow: "0 4px 14px rgba(32,36,30,.14)" }}
             >
-              <button type="button" onClick={() => { setEditStickers((value) => !value); setSelectedId(null); }}>
+              <button type="button" onClick={() => { if (!editStickers) emitContext({ kind: "sticker" }); setEditStickers(!editStickers); setSelectedId(null); }}>
                 {editStickers ? <Check size={14} /> : <Move size={14} />}
                 {editStickers ? "Concluir edição" : "Editar adesivos"}
               </button>
