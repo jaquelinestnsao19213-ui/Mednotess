@@ -21,17 +21,26 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
   const [live, setLive] = useState<Decor[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState<string | null>(null);
+  const [snap, setSnap] = useState(false);
   const liveRef = useRef<Decor[] | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const points = useRef(new Map<number, { x: number; y: number }>());
-  const start = useRef<{ x: number; y: number; d: number; item: Decor; w: number; h: number; resize: boolean } | null>(null);
+  const start = useRef<{ x: number; y: number; d: number; item: Decor; w: number; h: number; resize: boolean; moved: boolean } | null>(null);
+  const lastTap = useRef<{ id: string; t: number } | null>(null);
+  const snapRef = useRef(false);
   const list = live ?? items;
-  const current = list.find((i) => i.id === selected);
 
   const set = (next: Decor[] | null) => { liveRef.current = next; setLive(next); };
   const patch = (id: string, p: Partial<Decor>) => set((liveRef.current ?? items).map((i) => (i.id === id ? { ...i, ...p } : i)));
   const commit = () => { if (liveRef.current) onChange(liveRef.current); set(null); };
   const spread = () => { const [a, b] = [...points.current.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  const setSnapped = (on: boolean) => {
+    if (snapRef.current === on) return;
+    snapRef.current = on;
+    setSnap(on);
+    if (on) navigator.vibrate?.(8);
+  };
 
   // Encolhe qualquer enfeite que não caiba no banner: o título nunca fica cortado, nem quando a altura do banner muda.
   const fit = () => {
@@ -57,24 +66,36 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
     void document.fonts?.ready.then(() => fitRef.current());
     return () => ro?.disconnect();
   }, []);
+  useEffect(() => { if (!editing) { setOpen(false); setTyping(null); setSelected(null); } }, [editing]);
 
   const begin = (e: PointerEvent<HTMLElement>, item: Decor) => {
     if (!editing) return;
     e.stopPropagation();
     const target = e.target as HTMLElement;
+    if (target.tagName === "INPUT") return;
     if (target.dataset.del) {
       onChange((liveRef.current ?? items).filter((i) => i.id !== item.id));
       set(null);
       setSelected(null);
       return;
     }
+    // Dois toques no texto: edita ali mesmo.
+    const now = Date.now();
+    if (!CHARMS[item.k] && lastTap.current?.id === item.id && now - lastTap.current.t < 320) {
+      lastTap.current = null;
+      setSelected(item.id);
+      setTyping(item.id);
+      return;
+    }
+    lastTap.current = { id: item.id, t: now };
+    if (typing && typing !== item.id) setTyping(null);
     e.currentTarget.setPointerCapture(e.pointerId);
     points.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     setSelected(item.id);
     setOpen(false);
     const el = e.currentTarget.closest<HTMLElement>(".bd-item")!;
     const box = layer.current!;
-    start.current = { x: e.clientX, y: e.clientY, d: spread(), item: (liveRef.current ?? items).find((i) => i.id === item.id)!, w: box.clientWidth - el.offsetWidth, h: box.clientHeight - el.offsetHeight, resize: !!target.dataset.resize };
+    start.current = { x: e.clientX, y: e.clientY, d: spread(), item: (liveRef.current ?? items).find((i) => i.id === item.id)!, w: box.clientWidth - el.offsetWidth, h: box.clientHeight - el.offsetHeight, resize: !!target.dataset.resize, moved: false };
   };
   const move = (e: PointerEvent<HTMLElement>) => {
     const g = start.current;
@@ -82,18 +103,23 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
     e.stopPropagation();
     points.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { g.moved = true; lastTap.current = null; }
     if (points.current.size > 1) patch(g.item.id, { s: clamp((g.item.s * spread()) / (g.d || spread()), 0.4, 3) });
     else if (g.resize) patch(g.item.id, { s: clamp(g.item.s + (dx + dy) / 90, 0.4, 3) });
     else {
+      let x = clamp(g.item.x + (dx / Math.max(1, g.w)) * 100, 0, 100);
       const y = clamp(g.item.y + (dy / Math.max(1, g.h)) * 100, 0, 100);
-      // Pingentes "penduram" na borda de cima quando chegam perto dela.
-      patch(g.item.id, { x: clamp(g.item.x + (dx / Math.max(1, g.w)) * 100, 0, 100), y: CHARMS[g.item.k] && y < 7 ? 0 : y });
+      // Encaixa no centro com uma vibradinha; pingentes "penduram" na borda de cima.
+      const centered = Math.abs(x - 50) < 2.5;
+      if (centered) x = 50;
+      setSnapped(centered);
+      patch(g.item.id, { x, y: CHARMS[g.item.k] && y < 7 ? 0 : y });
     }
   };
   const end = (e: PointerEvent<HTMLElement>) => {
     e.stopPropagation();
     points.current.delete(e.pointerId);
-    if (!points.current.size) { start.current = null; commit(); }
+    if (!points.current.size) { start.current = null; setSnapped(false); commit(); }
   };
   const add = (k: string) => {
     const id = `${k}-${Date.now()}`;
@@ -104,34 +130,38 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
   const text = (i: Decor) => i.t ?? (i.k === "title" ? title : title.trim().charAt(0).toUpperCase());
 
   return (
-    <>
-      <div className={`bd-wrap${list.some((i) => i.k === "title") ? " has-title" : ""}`}>
-        {children}
-        <div className="bd-layer" ref={layer}>
-          {list.map((i) => (
-            <div key={i.id} className={`bd-item bd-${CHARMS[i.k] ? "charm" : i.k}${editing ? " on" : ""}${editing && selected === i.id ? " sel" : ""}`}
-              style={{ left: `${i.x}%`, top: `${i.y}%`, transform: `translate(-${i.x}%, -${i.y}%)`, ["--s" as string]: i.s }}
-              onPointerDown={(e) => begin(e, i)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-              {CHARMS[i.k] ? <svg viewBox="0 0 32 40" aria-label={CHARMS[i.k].label}>{CHARMS[i.k].art}</svg> : <span>{text(i)}</span>}
-              {editing && selected === i.id && <b className="bd-del" data-del="1" aria-label="Remover">×</b>}
-              {editing && selected === i.id && <b className="bd-grip" data-resize="1" aria-label="Redimensionar">⤡</b>}
-            </div>
-          ))}
-        </div>
+    <div className={`bd-wrap${list.some((i) => i.k === "title") ? " has-title" : ""}`}>
+      {children}
+      <div className="bd-layer" ref={layer}>
+        {snap && <i className="bd-guide" />}
+        {list.map((i) => (
+          <div key={i.id} className={`bd-item bd-${CHARMS[i.k] ? "charm" : i.k}${editing ? " on" : ""}${editing && selected === i.id ? " sel" : ""}`}
+            style={{ left: `${i.x}%`, top: `${i.y}%`, transform: `translate(-${i.x}%, -${i.y}%)`, ["--s" as string]: i.s }}
+            onPointerDown={(e) => begin(e, i)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+            {CHARMS[i.k] ? <svg viewBox="0 0 32 40" aria-label={CHARMS[i.k].label}>{CHARMS[i.k].art}</svg>
+              : <span>{typing === i.id
+                ? <input className="bd-inline" autoFocus aria-label="Texto" value={text(i)} maxLength={i.k === "title" ? 48 : 2} size={Math.max(1, text(i).length)}
+                    onChange={(e) => patch(i.id, { t: e.target.value })}
+                    onBlur={() => { commit(); setTyping(null); }}
+                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                : text(i)}</span>}
+            {editing && selected === i.id && <b className="bd-del" data-del="1" aria-label="Remover">×</b>}
+            {editing && selected === i.id && <b className="bd-grip" data-resize="1" aria-label="Redimensionar">⤡</b>}
+          </div>
+        ))}
       </div>
       {editing && (
-        <div className="bd-tray">
-          <button type="button" className="bd-plus" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Fechar" : "＋ Enfeites"}</button>
-          {current && !CHARMS[current.k] && <input className="bd-text-input" aria-label="Texto" value={text(current)} maxLength={current.k === "title" ? 48 : 2} onChange={(e) => patch(current.id, { t: e.target.value })} onBlur={commit} />}
+        <div className="bd-fab">
+          <button type="button" className="bd-fab-btn" aria-label="Adicionar enfeite" aria-expanded={open} onClick={() => setOpen((o) => !o)}>+</button>
           {open && (
-            <div className="bd-palette">
-              {!items.some((i) => i.k === "title") && <button type="button" onClick={() => add("title")}>Título</button>}
-              {!items.some((i) => i.k === "initial") && <button type="button" onClick={() => add("initial")}>Inicial</button>}
+            <div className="bd-pop">
+              {!items.some((i) => i.k === "title") && <button type="button" aria-label="Adicionar título" onClick={() => add("title")}>Aa</button>}
+              {!items.some((i) => i.k === "initial") && <button type="button" aria-label="Adicionar inicial" onClick={() => add("initial")}>D</button>}
               {Object.entries(CHARMS).map(([k, c]) => <button type="button" key={k} aria-label={`Adicionar ${c.label}`} onClick={() => add(k)}><svg viewBox="0 0 32 40">{c.art}</svg></button>)}
             </div>
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }
