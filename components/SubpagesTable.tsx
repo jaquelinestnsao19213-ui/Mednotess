@@ -10,6 +10,7 @@ import { useRowReorder } from "@/lib/use-row-reorder";
 import type { PageRow } from "@/lib/types";
 import PageMovePicker from "@/components/PageMovePicker";
 import PageRowMenu from "@/components/PageRowMenu";
+import SubjectSpace from "@/components/SubjectSpace";
 import "./subpages-menu.css";
 
 type Props = {
@@ -23,8 +24,36 @@ type Props = {
   onError: (message: string | null) => void;
 };
 
+/**
+ * Se este caderno é o de uma disciplina, os assuntos, o calendário e o foco da semana aparecem aqui em cima
+ * e a tabela com todas as páginas fica recolhida logo abaixo (nada some). Nos demais cadernos, só a tabela.
+ */
+export default function SubpagesTable(props: Props) {
+  const { parent, items } = props;
+  const [subjectId, setSubjectId] = useState<string | null>(null);
+  useEffect(() => {
+    if (parent.type !== "notebook") return;
+    let cancelled = false;
+    supabase.from("subjects").select("id").eq("notebook_page_id", parent.id).limit(1).then(({ data }) => {
+      if (!cancelled) setSubjectId(data?.[0]?.id ?? null);
+    });
+    return () => { cancelled = true; };
+  }, [parent.id, parent.type]);
+
+  if (!subjectId) return <SubpagesList {...props} />;
+  return (
+    <>
+      <SubjectSpace id={subjectId} />
+      <details className="subject-all-pages">
+        <summary>Todas as páginas do caderno ({items.length})</summary>
+        <SubpagesList {...props} />
+      </details>
+    </>
+  );
+}
+
 /** Tabela "Aulas e páginas": editar título e data, reordenar arrastando, mover, trazer de outro lugar e excluir. */
-export default function SubpagesTable({ parent, grandparent, items, setItems, reload, onAdd, onError }: Props) {
+function SubpagesList({ parent, grandparent, items, setItems, reload, onAdd, onError }: Props) {
   const isLesson = parent.type === "lesson";
   const [picker, setPicker] = useState<{ mode: "move"; page: PageRow } | { mode: "bring" } | null>(null);
   const [busy, setBusy] = useState(false);
