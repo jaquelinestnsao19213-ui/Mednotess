@@ -1,0 +1,19 @@
+/* Enfeites do banner: título, inicial e pingentes que se adaptam ao tamanho do banner (sem cortar) */
+.bd-wrap .bd-item{--fit:1;max-width:none;white-space:nowrap;font-size:calc(min(clamp(15px,5cqw,22px),20cqh)*var(--s)*var(--fit))}
+.bd-wrap .bd-title span{white-space:nowrap;overflow-wrap:normal}
+/* A inicial acompanha a altura do banner: puxou a borda, ela se ajusta sozinha. */
+.bd-wrap .bd-initial{font-size:calc(28cqh*var(--s)*var(--fit))}
+.bd-wrap .bd-initial span{font:italic 1em/1.05 Georgia,serif}
+.bd-wrap .bd-charm{font-size:calc(min(clamp(15px,5cqw,22px),14cqh)*var(--s)*var(--fit))}
+.bd-wrap .bd-item.sel{outline:1.5px dashed #fff;box-shadow:0 0 0 1.5px #8a3f55;border-radius:6px}
+.bd-del{position:absolute;right:-2px;top:-2px;width:22px;height:22px;border-radius:50%;background:#fff;color:#8a3f55;font:700 15px/22px sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer}
+.bd-del:after,.bd-grip:after{content:"";position:absolute;inset:-8px}
+/* A dica some sozinha para não cobrir o título e os enfeites. */
+.subject-banner-art .subject-banner-hint{pointer-events:none;animation:bdHint 4.5s ease forwards}
+@keyframes bdHint{0%,65%{opacity:1}100%{opacity:0;visibility:hidden}}
+/* Barra única: um botão "+" que abre os enfeites. */
+.bd-tray{position:relative}
+.bd-tray .bd-plus{font-weight:600}
+.bd-palette{display:flex;flex:1 0 100%;align-items:center;gap:8px;padding:2px 0 4px;overflow-x:auto}
+.bd-palette button{flex:0 0 auto}
+.bd-tray .bd-text-input{flex:1 1 140px;min-width:0}
