@@ -1,5 +1,6 @@
 "use client";
 
+import { BannerDecor, type Decor } from "@/components/BannerDecor";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
@@ -533,6 +534,7 @@ function PageView({ id }: { id: string }) {
       </nav>
 
       <section className="subject-banner" style={{ ["--subject-color" as string]: (visual.widgetColor as string | undefined) ?? "#526d62" }}>
+        <BannerDecor items={Array.isArray(visual.bannerDecor) ? (visual.bannerDecor as Decor[]) : []} title={page.title || "Sem título"} editing={bannerEdit} onChange={(next) => setBanner({ bannerDecor: next })}>
         <div
           ref={artRef}
           className={`subject-banner-art${bannerEdit ? " editing" : ""}`}
@@ -557,6 +559,7 @@ function PageView({ id }: { id: string }) {
           )}
           {bannerEdit && <p className="subject-banner-hint">Arraste para mover · pince para ampliar · puxe a borda de baixo</p>}
         </div>
+        </BannerDecor>
         {bannerEdit && (
           <div className="subject-banner-handle" role="separator" aria-label="Arraste para ajustar a altura do banner" onPointerDown={onHandleDown} onPointerMove={onHandleMove} onPointerUp={onHandleUp} onPointerCancel={onHandleUp}>
             <span />
@@ -581,7 +584,7 @@ function PageView({ id }: { id: string }) {
                 {ownPhoto && <button type="button" onClick={() => setBanner({ bannerPhoto: null })}>Banner acompanha a capa</button>}
                 {ownPhoto && <button type="button" onClick={() => { const v = { ...visual }; delete v.coverStyle; update({ cover_url: ownPhoto, props: { ...page.props, visual: v } }); }}>Usar esta foto também na capa</button>}
                 {!ownPhoto && photo && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto da capa e do banner</button>}
-                <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBannerEdit(true); }}>Ajustar banner</button>
+                <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBannerEdit(true); }}>Ajustar e enfeitar banner</button>
                 {hasCustomBanner && <button type="button" onClick={() => { setLive(null); setBanner(toProps({ ...reset, h: null })); }}>Restaurar enquadramento</button>}
               </div>
             </details>
