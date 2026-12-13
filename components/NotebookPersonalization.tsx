@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { ART, coverSvg } from "./notebook-covers";
+import { CUTE, CUTE_LAYOUTS } from "./cute-covers";
 import { CoverArt, MiniCalendar, defaultStyle } from "./NotebookCover";
 import "./notebook-stickers.css";
 import "./notebook-header.css";
@@ -66,12 +67,15 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
   const style=value.coverStyle??(head?defaultStyle(id):"botanico");
   const cover=themes.find((t)=>t.style===style)??themes[0];
   const art=ART.find((a)=>a.id===style);
+  const cute=CUTE.find((a)=>a.id===style);
   const variant=value.coverVariant??0;
   const title=value.coverTitle??head?.name??"Meu caderno";
   const year=value.coverYear??String(new Date().getFullYear());
   function chooseTheme(theme:typeof themes[number]) {
     onChange({...value,coverStyle:theme.style,coverVariant:0,stickerPack:theme.id,stickers:stickerPacks[theme.id].slice(0,4).map((s)=>s[0]),widgetColor:theme.id==="wellness"?"#718b76":theme.id==="girly"?"#bd8296":theme.id==="dreamy"?"#9687ae":theme.id==="elegant"?"#805064":theme.id==="cozy"?"#9a7e74":"#8d826d"});
   }
+  const thumbs={display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(76px,1fr))",gap:10,margin:"8px 0 14px"} as const;
+  const thumb=(coverStyle:string,coverVariant:number,label:string)=><button type="button" key={coverStyle+coverVariant} className="nbc-thumb" aria-label={label} aria-pressed={style===coverStyle&&variant===coverVariant} onClick={()=>onChange({...value,coverStyle,coverVariant})} style={{padding:3,border:style===coverStyle&&variant===coverVariant?"2px solid #bd7180":"2px solid transparent",borderRadius:10,background:"transparent",color:"inherit",cursor:"pointer",fontSize:".68rem"}}><CoverArt id={id} visual={{coverStyle,coverVariant}} name={label}/><small>{label}</small></button>;
   return <section className="nb-custom">
     <div className="nb-custom-head"><div><strong>Personalizar caderno</strong><small>Escolha uma identidade visual e decore seu espaço</small></div><button type="button" className="secondary small-btn" onClick={()=>setOpen((v)=>!v)}>{open?"Fechar":"Personalizar"}</button></div>
     {open&&<div className="nb-custom-panel">
@@ -80,7 +84,11 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
         <span className={"nb-theme-cover nb-theme-cover-"+theme.id} style={{"--theme-tone":theme.tone} as React.CSSProperties}><span className="nb-theme-cover-band"/><span className="nb-theme-cover-mark">{theme.id==="wellness"?"🌿":theme.id==="girly"?"🎀":theme.id==="classic"?"✦":theme.id==="dreamy"?"☾":theme.id==="elegant"?"♡":"❧"}</span><small>MEDNOTES</small></span><strong>{theme.label}</strong>
       </button>)}</div>
       <div className="nb-theme-detail"><div className={"nb-theme-detail-cover nb-theme-cover-"+currentTheme.id} style={{"--theme-tone":currentTheme.tone} as React.CSSProperties}><span className="nb-theme-cover-band"/><span className="nb-theme-cover-mark">{currentTheme.id==="wellness"?"🌿":currentTheme.id==="girly"?"🎀":currentTheme.id==="classic"?"✦":currentTheme.id==="dreamy"?"☾":currentTheme.id==="elegant"?"♡":"❧"}</span><small>MEDNOTES</small></div><div><h3>{currentTheme.label}</h3><p>{currentTheme.description}</p><div className="nb-theme-swatches"><i style={{background:currentTheme.tone}}/><i style={{background:"#eee9df"}}/><i style={{background:value.widgetColor??"#8b9b82"}}/></div></div></div>
-      {art&&<><div className="nb-custom-label">Variações de cor da capa</div><div className="nb-cover-variants">{art.v.map((v,i)=><button type="button" key={i} aria-label={"Variação "+(i+1)} aria-pressed={variant===i} onClick={()=>onChange({...value,coverVariant:i})} style={{background:`linear-gradient(135deg,${v[0]},${v[1]})`}}/>)}</div><div className="nb-calendar-config"><label>Nome da capa<input value={title} maxLength={32} onChange={(e)=>onChange({...value,coverTitle:e.target.value})}/></label><label>Ano<input value={year} maxLength={4} inputMode="numeric" onChange={(e)=>onChange({...value,coverYear:e.target.value})}/></label></div></>}
+      <div className="nb-custom-label"><Sparkles size={15}/> Capas fofas</div>
+      <div style={thumbs}>{CUTE.map((c)=>thumb(c.id,style===c.id?variant:0,c.label))}</div>
+      {cute&&CUTE_LAYOUTS.map((layout,l)=><div key={layout} style={thumbs}>{cute.v.map((_,i)=>thumb(cute.id,l*3+i,layout))}</div>)}
+      {art&&<><div className="nb-custom-label">Variações de cor da capa</div><div className="nb-cover-variants">{art.v.map((v,i)=><button type="button" key={i} aria-label={"Variação "+(i+1)} aria-pressed={variant===i} onClick={()=>onChange({...value,coverVariant:i})} style={{background:`linear-gradient(135deg,${v[0]},${v[1]})`}}/>)}</div></>}
+      {(art||cute)&&<div className="nb-calendar-config"><label>Nome da capa<input value={title} maxLength={32} onChange={(e)=>onChange({...value,coverTitle:e.target.value})}/></label><label>Ano<input value={year} maxLength={4} inputMode="numeric" onChange={(e)=>onChange({...value,coverYear:e.target.value})}/></label></div>}
       <div className="nb-custom-label"><Sticker size={15}/> Cartela de adesivos · {currentTheme.label}</div>
       <p className="nb-widget-settings-hint">Escolha os adesivos que vão aparecer na decoração do seu caderno. Você pode trocar a cartela quando quiser.</p>
       <div className="nb-sticker-picker">{pack.slice(0,8).map(([key,emoji,label])=><button type="button" key={key} className="nb-sticker-choice" aria-pressed={selectedStickers.includes(key)} onClick={()=>onChange({...value,stickers:selectedStickers.includes(key)?selectedStickers.filter((s)=>s!==key):[...selectedStickers,key],stickerPack:currentPack})}><span>{emoji}</span><small>{label}</small></button>)}</div>
