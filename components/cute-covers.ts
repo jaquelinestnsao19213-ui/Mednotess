@@ -36,6 +36,12 @@ export const CUTE: Art[] = [
     tile: (c) => pill(18, 32, -35, c) + heart(48, 32, 1.1, c) },
   { id: "poa", label: "Poá", v: [["#fbf5ea", "#3b3032", "#3b3032"], ["#f7d7e0", "#fff", "#8a3f55"], ["#5a2b39", "#f3c9d4", "#5a2b39"]],
     tile: (c) => `<g fill="${c}"><circle cx="16" cy="16" r="3.5"/><circle cx="48" cy="32" r="3.5"/><circle cx="16" cy="48" r="3.5"/><circle cx="48" cy="64" r="3.5"/><circle cx="48" cy="0" r="3.5"/></g>` },
+  { id: "linho", label: "Linho liso", v: [["#f4d7df", "#c98a9c", "#7a3b50"], ["#d5e2d4", "#94ad93", "#3f5a45"], ["#592e38", "#8a5661", "#592e38"]],
+    tile: (c) => `<path d="M0 8H64M0 24H64M0 40H64M0 56H64M12 0V64M44 0V64" stroke="${c}" opacity=".18"/>` },
+  { id: "renda", label: "Renda", v: [["#f6d5de", "#fff", "#8a3f55"], ["#dfd5e5", "#fff", "#55476b"], ["#4a3b36", "#f4e9df", "#4a3b36"]],
+    tile: (c) => `<g fill="${c}"><path d="M22 0H42V64H22Z" opacity=".55"/><circle cx="22" cy="8" r="5"/><circle cx="22" cy="24" r="5"/><circle cx="22" cy="40" r="5"/><circle cx="22" cy="56" r="5"/><circle cx="42" cy="8" r="5"/><circle cx="42" cy="24" r="5"/><circle cx="42" cy="40" r="5"/><circle cx="42" cy="56" r="5"/></g>` },
+  { id: "ondas", label: "Ondinhas", v: [["#f9f5eb", "#d9a7b4", "#7a3b50"], ["#e3ecf5", "#8fa9c9", "#365070"], ["#592e38", "#c58b98", "#592e38"]],
+    tile: (c) => `<path d="M0 16Q16 0 32 16T64 16M0 48Q16 32 32 48T64 48" fill="none" stroke="${c}" stroke-width="3"/>` },
 ];
 
 // variant = cor (0-2) + 3 * layout (0 estampa, 1 faixa central, 2 elástico)

@@ -74,7 +74,7 @@ export default function Subjects() {
       setBusy(false);
       return setError("Não foi possível criar a disciplina. Confira se rodou o schema4.sql no Supabase.");
     }
-    router.push(`/disciplinas/${sub.id}`);
+    router.push(`/p/${page.id}`);
   }
 
   return (
@@ -110,13 +110,10 @@ export default function Subjects() {
         {subjects?.map((s) => {
           const book = books[s.notebook_page_id ?? ""];
           return (
-            <div key={s.id} className="nbc-book-group">
-              <Link href={`/disciplinas/${s.id}`} className="nbc-book">
-                <CoverArt id={s.notebook_page_id ?? s.id} visual={book?.props?.visual} name={s.name} photo={book?.cover_url} />
-                <strong>{s.name}</strong>
-              </Link>
-              {s.notebook_page_id && <Link className="nbc-book-open" href={`/p/${s.notebook_page_id}`}>Abrir caderno principal ↗</Link>}
-            </div>
+            <Link key={s.id} href={s.notebook_page_id ? `/p/${s.notebook_page_id}` : `/disciplinas/${s.id}`} className="nbc-book">
+              <CoverArt id={s.notebook_page_id ?? s.id} visual={book?.props?.visual} name={s.name} photo={book?.cover_url} />
+              <strong>{s.name}</strong>
+            </Link>
           );
         })}
       </div>

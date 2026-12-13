@@ -1,0 +1,12 @@
+/* Disciplina dentro do caderno */
+.subject-merged{margin:0 0 18px;border:1px solid #eee7df;border-radius:14px;background:#fffdfa;padding:0 14px}
+.subject-merged[open]{padding-bottom:14px}
+.subject-merged-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;cursor:pointer;list-style:none}
+.subject-merged-summary::-webkit-details-marker{display:none}
+.subject-merged-summary::after{content:"⌄";margin-left:auto;color:#8a8178}
+.subject-merged[open] .subject-merged-summary::after{content:"⌃"}
+.subject-merged-summary strong{font-family:Georgia,serif;font-size:1.05rem;font-weight:600}
+.subject-merged-foot{display:flex;justify-content:flex-end;margin-top:10px}
+.subject-all-pages{margin:0 0 18px}
+.subject-all-pages>summary{cursor:pointer;color:#6f665d;font-size:.9rem;padding:6px 2px}
+@media (max-width:760px){.subject-merged .subject-workspace{grid-template-columns:minmax(0,1fr)}}
