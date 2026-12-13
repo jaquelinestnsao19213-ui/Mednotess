@@ -237,3 +237,8 @@ html[data-notebook-theme="midnight"] input,html[data-notebook-theme="midnight"] 
  .shell:has(.notebook-paper) .titlebar .nbc-side.cover-side{flex-basis:48px;width:48px;height:64px}
  .shell:has(.notebook-paper) .titlebar .title-input.display{font-size:1.35rem;overflow-wrap:anywhere}
 }
+.subject-banner-art .banner-photo{width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+.banner-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;font-size:13px}
+.banner-tools label{display:flex;flex:1 1 130px;align-items:center;gap:8px}
+.banner-tools input{flex:1;min-width:0}
+.banner-tools button{min-height:34px;padding:4px 12px;border:1px solid currentColor;border-radius:8px;background:none;color:inherit;font:inherit}

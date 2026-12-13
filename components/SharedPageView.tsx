@@ -31,7 +31,7 @@ export type SharedPage = {
   title: string;
   icon: string | null;
   cover_url: string | null;
-  props: { date?: string; discipline?: string; room?: string } | null;
+  props: { date?: string; discipline?: string; room?: string; visual?: { bannerPhoto?: string | null; bannerPX?: number; bannerPY?: number } } | null;
   content: unknown;
 };
 
@@ -299,7 +299,7 @@ export default function SharedPageView({ page, token }: { page: SharedPage; toke
           </p>
         )}
 
-        {page.cover_url && <div className="cover" style={{ backgroundImage: `url(${page.cover_url})` }} />}
+        {(page.props?.visual?.bannerPhoto || page.cover_url) && <div className="cover" style={{ backgroundImage: `url(${page.props?.visual?.bannerPhoto || page.cover_url})`, ...(page.props?.visual?.bannerPhoto ? { backgroundPosition: `${page.props.visual.bannerPX ?? 50}% ${page.props.visual.bannerPY ?? 50}%` } : {}) }} />}
 
         <div className="titlebar">
           {page.icon && <span className="icon-btn" aria-hidden="true">{page.icon}</span>}

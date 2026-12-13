@@ -26,7 +26,8 @@ type Crumb = { id: string; title: string };
 type SharedPageRow = PageRow & { share_token?: string | null };
 
 // Enquadramento do banner: deslocamento (fração da largura/altura do banner), zoom e altura em pixels (nulo = altura padrão).
-type BannerView = { x: number; y: number; z: number; h: number | null };
+// Com foto, x/y são o ponto da foto em foco (0–100%), z o zoom, f mostra a foto inteira e l é o brilho.
+type BannerView = { x: number; y: number; z: number; h: number | null; f?: boolean; l?: number };
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
@@ -341,14 +342,11 @@ function PageView({ id }: { id: string }) {
     if (!file) return;
     try {
       const url = await uploadFile(file);
-      const patch: Partial<PageRow> = { cover_url: url };
-      // Uma capa ilustrada escolhida tem prioridade sobre a foto; ao enviar uma foto, ela passa a aparecer no banner.
-      const v = { ...((page?.props?.visual ?? {}) as Record<string, unknown>) };
-      if (v.coverStyle && page) {
-        delete v.coverStyle;
-        patch.props = { ...page.props, visual: v };
-      }
-      update(patch);
+      if (!page) return;
+      // A foto do banner é separada da capa do caderno: enviar uma foto não mexe na capa.
+      const v = (page.props?.visual ?? {}) as Record<string, unknown>;
+      update({ props: { ...page.props, visual: { ...v, bannerPhoto: url, bannerPX: 50, bannerPY: 50, bannerPZ: 1, bannerFit: false, bannerLight: 100 } } });
+      setBannerEdit(true);
     } catch {
       setError("Não foi possível enviar a capa. Confira se rodou o schema2.sql no Supabase.");
     }
@@ -379,14 +377,32 @@ function PageView({ id }: { id: string }) {
   const paper = visual.paper as PaperSetting | undefined;
 
   // Enquadramento do banner: o que está salvo na página, ou o que está sendo ajustado agora com os dedos.
-  const stored: BannerView = {
-    x: clamp(num(visual.bannerX, 0), -1, 1),
-    y: clamp(num(visual.bannerY, 0), -1, 1),
-    z: clamp(num(visual.bannerZoom, 1), 0.3, 4),
-    h: typeof visual.bannerH === "number" && Number.isFinite(visual.bannerH) ? clamp(visual.bannerH, 70, 360) : null,
-  };
+  const ownPhoto = typeof visual.bannerPhoto === "string" ? visual.bannerPhoto : "";
+  // Páginas antigas: sem capa ilustrada, a foto da capa continua aparecendo no banner.
+  const photo = ownPhoto || (!visual.coverStyle ? page.cover_url ?? "" : "");
+  const height = typeof visual.bannerH === "number" && Number.isFinite(visual.bannerH) ? clamp(visual.bannerH, 70, 360) : null;
+  const stored: BannerView = photo
+    ? {
+        x: clamp(num(visual.bannerPX, 50), 0, 100),
+        y: clamp(num(visual.bannerPY, 50), 0, 100),
+        z: clamp(num(visual.bannerPZ, 1), 1, 4),
+        h: height,
+        f: visual.bannerFit === true,
+        l: clamp(num(visual.bannerLight, 100), 50, 150),
+      }
+    : {
+        x: clamp(num(visual.bannerX, 0), -1, 1),
+        y: clamp(num(visual.bannerY, 0), -1, 1),
+        z: clamp(num(visual.bannerZoom, 1), 0.3, 4),
+        h: height,
+      };
   const view = liveBanner ?? stored;
-  const hasCustomBanner = stored.x !== 0 || stored.y !== 0 || stored.z !== 1 || stored.h !== null;
+  const zMin = photo ? 1 : 0.3;
+  const reset = photo ? { x: 50, y: 50, z: 1, f: false, l: 100 } : { x: 0, y: 0, z: 1 };
+  const hasCustomBanner = stored.h !== null || stored.x !== reset.x || stored.y !== reset.y || stored.z !== 1 || !!stored.f || (stored.l ?? 100) !== 100;
+  const toProps = (v: BannerView) => photo
+    ? { bannerPX: v.x, bannerPY: v.y, bannerPZ: v.z, bannerH: v.h, bannerFit: !!v.f, bannerLight: v.l ?? 100 }
+    : { bannerX: v.x, bannerY: v.y, bannerZoom: v.z, bannerH: v.h };
   const setBanner = (patch: Record<string, unknown>) => update({ props: { ...page.props, visual: { ...visual, ...patch } } });
   const setLive = (v: BannerView | null) => {
     liveRef.current = v;
@@ -396,7 +412,7 @@ function PageView({ id }: { id: string }) {
     const v = liveRef.current;
     if (!v) return;
     setLive(null);
-    setBanner({ bannerX: v.x, bannerY: v.y, bannerZoom: v.z, bannerH: v.h });
+    setBanner(toProps(v));
   };
   const startPan = (clientX: number, clientY: number) => {
     const b = liveRef.current ?? stored;
@@ -424,7 +440,19 @@ function PageView({ id }: { id: string }) {
       const pts = [...touches.current.values()];
       if (pts.length < 2) return;
       const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      setLive({ ...base, z: clamp((g.z0 * d) / g.d0, 0.3, 4) });
+      setLive({ ...base, z: clamp((g.z0 * d) / g.d0, zMin, 4) });
+    } else if (photo) {
+      // Arrasta a própria foto, revelando as partes cortadas.
+      const img = artRef.current?.querySelector("img");
+      if (!img || !img.naturalWidth) return;
+      const W = img.clientWidth, H = img.clientHeight;
+      const k = (base.f ? Math.min : Math.max)(W / img.naturalWidth, H / img.naturalHeight);
+      const move = (from: number, delta: number, size: number, box: number) => {
+        const spare = size * base.z - box;
+        return Math.abs(spare) < 1 ? from : clamp(from - (delta / spare) * 100, 0, 100);
+      };
+      setLive({ ...base, x: move(g.bx, e.clientX - g.sx, img.naturalWidth * k, W), y: move(g.by, e.clientY - g.sy, img.naturalHeight * k, H) });
+      gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, bx: liveRef.current!.x, by: liveRef.current!.y };
     } else {
       const rect = artRef.current?.getBoundingClientRect();
       if (!rect || rect.width === 0 || rect.height === 0) return;
@@ -514,9 +542,19 @@ function PageView({ id }: { id: string }) {
           onPointerUp={onArtUp}
           onPointerCancel={onArtUp}
         >
-          <div className="subject-banner-pan" style={{ transform: `translate(${view.x * 100}%, ${view.y * 100}%) scale(${view.z})` }}>
-            <CoverArt id={page.id} visual={visual} name={page.title} photo={page.cover_url ?? null} />
-          </div>
+          {photo ? (
+            <img
+              className="banner-photo"
+              src={photo}
+              alt="Foto do banner"
+              draggable={false}
+              style={{ objectFit: view.f ? "contain" : "cover", objectPosition: `${view.x}% ${view.y}%`, transformOrigin: `${view.x}% ${view.y}%`, transform: `scale(${view.z})`, filter: `brightness(${view.l ?? 100}%)` }}
+            />
+          ) : (
+            <div className="subject-banner-pan" style={{ transform: `translate(${view.x * 100}%, ${view.y * 100}%) scale(${view.z})` }}>
+              <CoverArt id={page.id} visual={visual} name={page.title} photo={page.cover_url ?? null} />
+            </div>
+          )}
           {bannerEdit && <p className="subject-banner-hint">Arraste para mover · pince para ampliar · puxe a borda de baixo</p>}
         </div>
         {bannerEdit && (
@@ -524,17 +562,27 @@ function PageView({ id }: { id: string }) {
             <span />
           </div>
         )}
+        {bannerEdit && photo && (
+          <div className="banner-tools">
+            <label>Zoom<input type="range" min={1} max={4} step={0.01} value={view.z} onChange={(e) => setLive({ ...view, z: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
+            <label>Brilho<input type="range" min={50} max={150} value={view.l ?? 100} onChange={(e) => setLive({ ...view, l: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
+            <button type="button" onClick={() => setBanner(toProps({ ...view, f: !view.f, z: 1 }))}>{view.f ? "Preencher" : "Foto inteira"}</button>
+            <button type="button" onClick={() => coverInput.current?.click()}>Trocar foto</button>
+          </div>
+        )}
         <div className="subject-banner-actions">
           {bannerEdit ? (
-            <button type="button" className="subject-banner-done" aria-label="Concluir ajuste da capa" onClick={() => setBannerEdit(false)}>✓</button>
+            <button type="button" className="subject-banner-done" aria-label="Concluir ajuste da capa" onClick={() => { commitBanner(); setBannerEdit(false); }}>✓</button>
           ) : (
             <details className="subject-action-menu" ref={menuRef}>
               <summary aria-label="Mais ações">•••</summary>
               <div className="subject-action-popover">
-                <button type="button" onClick={() => coverInput.current?.click()}>{page.cover_url ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
-                {page.cover_url && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto do banner</button>}
-                <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBannerEdit(true); }}>Ajustar capa</button>
-                {hasCustomBanner && <button type="button" onClick={() => { setLive(null); setBanner({ bannerX: 0, bannerY: 0, bannerZoom: 1, bannerH: null }); }}>Restaurar enquadramento</button>}
+                <button type="button" onClick={() => coverInput.current?.click()}>{photo ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
+                {ownPhoto && <button type="button" onClick={() => setBanner({ bannerPhoto: null })}>Banner acompanha a capa</button>}
+                {ownPhoto && <button type="button" onClick={() => { const v = { ...visual }; delete v.coverStyle; update({ cover_url: ownPhoto, props: { ...page.props, visual: v } }); }}>Usar esta foto também na capa</button>}
+                {!ownPhoto && photo && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto da capa e do banner</button>}
+                <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBannerEdit(true); }}>Ajustar banner</button>
+                {hasCustomBanner && <button type="button" onClick={() => { setLive(null); setBanner(toProps({ ...reset, h: null })); }}>Restaurar enquadramento</button>}
               </div>
             </details>
           )}
