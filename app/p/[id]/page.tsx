@@ -565,6 +565,7 @@ function PageView({ id }: { id: string }) {
         {bannerEdit && photo && (
           <div className="banner-tools">
             <label>Zoom<input type="range" min={1} max={4} step={0.01} value={view.z} onChange={(e) => setLive({ ...view, z: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
+            <label>Posição vertical · 100% mostra a parte de baixo<input aria-label="Enquadramento vertical, do topo à parte inferior da foto" type="range" min={0} max={100} step={1} value={view.y} disabled={view.f} onChange={(e) => setLive({ ...view, y: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
             <label>Brilho<input type="range" min={50} max={150} value={view.l ?? 100} onChange={(e) => setLive({ ...view, l: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
             <button type="button" onClick={() => setBanner(toProps({ ...view, f: !view.f, z: 1 }))}>{view.f ? "Preencher" : "Foto inteira"}</button>
             <button type="button" onClick={() => coverInput.current?.click()}>Trocar foto</button>

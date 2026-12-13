@@ -1,6 +1,9 @@
 .nbc-art{width:100%;aspect-ratio:3/4;border-radius:6%;overflow:hidden;background-size:cover;background-position:center;box-shadow:0 4px 12px rgba(40,20,30,.18)}
 .nbc-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:20px 16px}
 .nbc-book{display:grid;gap:8px;align-content:start;text-decoration:none;color:inherit;text-align:center}
+.nbc-book-group{display:grid;gap:6px;align-content:start;min-width:0}
+.nbc-book-open{color:var(--accent);font-size:.76rem;text-align:center;text-decoration:none}
+.nbc-book-open:hover{text-decoration:underline}
 .titlebar:has(.nbc-side){display:grid;grid-template-columns:130px minmax(0,1fr) 220px;align-items:center;gap:16px;margin-top:16px}
 .titlebar:has(.nbc-side) .icon-btn{display:none}
 .titlebar:has(.nbc-side) .title-input{grid-column:2;grid-row:1;width:100%;min-width:0;text-align:center}

@@ -27,7 +27,7 @@ export default function RecentPages() {
           <span className="eyebrow">ESTUDADO RECENTEMENTE</span>
           <h2 id="recent-title">Continue de onde parou</h2>
         </div>
-        <Link href="/cadernos" className="text-link">
+        <Link href="/disciplinas" className="text-link">
           Todos <span aria-hidden="true">→</span>
         </Link>
       </div>

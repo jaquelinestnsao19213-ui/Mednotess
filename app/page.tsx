@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import HomeChat from "@/components/HomeChat";
 import RecentPages from "@/components/RecentPages";
 import { supabase } from "@/lib/supabase";
-import type { PageRow, StudyExam, StudyTask, Subject } from "@/lib/types";
+import type { StudyExam, StudyTask, Subject } from "@/lib/types";
 
 function dateKey(date: Date) {
   const year = date.getFullYear();
@@ -26,7 +26,6 @@ function mondayOf(date: Date) {
 
 export default function Dashboard() {
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
-  const [notebooks, setNotebooks] = useState<PageRow[]>([]);
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [dueCount, setDueCount] = useState<number | null>(null);
@@ -50,14 +49,8 @@ export default function Dashboard() {
       });
 
     (async () => {
-      const [subjectResult, notebookResult, taskResult] = await Promise.all([
+      const [subjectResult, taskResult] = await Promise.all([
         supabase.from("subjects").select("*").order("position").order("created_at"),
-        supabase
-          .from("pages")
-          .select("id,title,icon,type,parent_id,cover_url,content,props,position,created_at,updated_at")
-          .eq("type", "notebook")
-          .is("parent_id", null)
-          .order("created_at", { ascending: true }),
         supabase
           .from("study_tasks")
           .select("*")
@@ -66,14 +59,13 @@ export default function Dashboard() {
           .order("time_label"),
       ]);
 
-      if (subjectResult.error || notebookResult.error || taskResult.error) {
+      if (subjectResult.error || taskResult.error) {
         setError("Não foi possível carregar seu espaço. Confira se as tabelas do app estão configuradas no Supabase.");
         setSubjects([]);
         return;
       }
 
       setSubjects((subjectResult.data ?? []) as Subject[]);
-      setNotebooks((notebookResult.data ?? []) as PageRow[]);
       setTasks((taskResult.data ?? []) as StudyTask[]);
     })();
   }, []);
@@ -172,23 +164,13 @@ export default function Dashboard() {
           <span className="section-hint">Tudo para manter seus estudos em movimento</span>
         </div>
         <div className="workspace-grid">
-          <Link href="/cadernos" className="workspace-card workspace-notes">
-            <span className="workspace-icon" aria-hidden="true">▤</span>
-            <span className="workspace-label">ANOTAÇÕES</span>
-            <strong>Cadernos</strong>
-            <span>Matérias, aulas e resumos em um só lugar.</span>
-            <span className="workspace-link">
-              Abrir cadernos <b aria-hidden="true">↗</b>
-            </span>
-          </Link>
-
           <Link href="/disciplinas" className="workspace-card workspace-subjects">
             <span className="workspace-icon" aria-hidden="true">✳</span>
             <span className="workspace-label">SEU CONTEÚDO</span>
-            <strong>Disciplinas</strong>
-            <span>Organize temas e acesse cada caderno.</span>
+            <strong>Disciplinas e cadernos</strong>
+            <span>Organize suas matérias e abra todas as páginas no mesmo lugar.</span>
             <span className="workspace-link">
-              Ver disciplinas <b aria-hidden="true">↗</b>
+              Abrir meu conteúdo <b aria-hidden="true">↗</b>
             </span>
           </Link>
 
@@ -302,11 +284,6 @@ export default function Dashboard() {
 
       <RecentPages />
 
-      {notebooks.length > 0 && (
-        <p className="dashboard-footnote">
-          Seus cadernos recentes estão disponíveis em <Link href="/cadernos">Cadernos</Link>.
-        </p>
-      )}
     </div>
   );
 }

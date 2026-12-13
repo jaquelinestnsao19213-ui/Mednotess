@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { CoverArt, type CoverVisual } from "@/components/NotebookCover";
-import type { Subject } from "@/lib/types";
+import type { PageRow, Subject } from "@/lib/types";
 import { COLORS, ColorPicker, ICONS, IconPicker } from "@/components/SubjectBits";
 
 export default function Subjects() {
   const router = useRouter();
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [books, setBooks] = useState<Record<string, { cover_url: string | null; props: { visual?: CoverVisual } | null }>>({});
+  const [unassignedPages, setUnassignedPages] = useState<PageRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,8 +32,18 @@ export default function Subjects() {
           const list = (data ?? []) as Subject[];
           setSubjects(list);
           const ids = list.map((s) => s.notebook_page_id).filter(Boolean) as string[];
-          if (ids.length) supabase.from("pages").select("id,cover_url,props").in("id", ids)
-            .then(({ data }) => setBooks(Object.fromEntries((data ?? []).map((p) => [p.id, p]))));
+          void Promise.all([
+            ids.length ? supabase.from("pages").select("id,cover_url,props").in("id", ids) : Promise.resolve({ data: [], error: null }),
+            supabase.from("pages").select("id,title,icon,cover_url,props").is("parent_id", null).order("position").order("created_at"),
+          ]).then(([booksResult, pagesResult]) => {
+            if (booksResult.error || pagesResult.error) {
+              setError("Não foi possível carregar todos os cadernos e páginas.");
+              return;
+            }
+            setBooks(Object.fromEntries((booksResult.data ?? []).map((p) => [p.id, p])));
+            const linkedIds = new Set(ids);
+            setUnassignedPages((pagesResult.data ?? []).filter((p) => !linkedIds.has(p.id)) as PageRow[]);
+          });
         }
       });
   }, []);
@@ -69,7 +80,7 @@ export default function Subjects() {
   return (
     <>
       <div className="head">
-        <h1 className="display">Minhas disciplinas</h1>
+        <h1 className="display">Disciplinas e cadernos</h1>
         {!creating && <button className="primary" onClick={() => setCreating(true)}>Nova disciplina</button>}
       </div>
       {error && <p className="notice">{error}</p>}
@@ -91,21 +102,43 @@ export default function Subjects() {
         </form>
       )}
 
-      {subjects === null && !error && <p className="muted">Carregando…</p>}
-      {subjects?.length === 0 && !creating && (
+      {(subjects === null || unassignedPages === null) && !error && <p className="muted">Carregando…</p>}
+      {subjects?.length === 0 && unassignedPages?.length === 0 && !creating && (
         <p className="empty">Nenhuma disciplina ainda. Cada uma ganha o seu caderno digital e os seus assuntos.</p>
       )}
       <div className="nbc-shelf">
         {subjects?.map((s) => {
           const book = books[s.notebook_page_id ?? ""];
           return (
-            <Link key={s.id} href={`/disciplinas/${s.id}`} className="nbc-book">
-              <CoverArt id={s.notebook_page_id ?? s.id} visual={book?.props?.visual} name={s.name} photo={book?.cover_url} />
-              <strong>{s.name}</strong>
-            </Link>
+            <div key={s.id} className="nbc-book-group">
+              <Link href={`/disciplinas/${s.id}`} className="nbc-book">
+                <CoverArt id={s.notebook_page_id ?? s.id} visual={book?.props?.visual} name={s.name} photo={book?.cover_url} />
+                <strong>{s.name}</strong>
+              </Link>
+              {s.notebook_page_id && <Link className="nbc-book-open" href={`/p/${s.notebook_page_id}`}>Abrir caderno principal ↗</Link>}
+            </div>
           );
         })}
       </div>
+      {unassignedPages && unassignedPages.length > 0 && (
+        <section className="unassigned-pages">
+          <div className="subject-section-heading">
+            <div><span className="subject-eyebrow">CONTEÚDO PRESERVADO</span><h2>Cadernos e páginas principais</h2></div>
+            <span className="subject-count">{unassignedPages.length}</span>
+          </div>
+          <div className="nbc-shelf">
+            {unassignedPages.map((page) => {
+              const visual = page.props?.visual as CoverVisual | undefined;
+              return (
+                <Link key={page.id} href={`/p/${page.id}`} className="nbc-book">
+                  <CoverArt id={page.id} visual={visual} name={page.title || "Sem título"} photo={page.cover_url} />
+                  <strong>{page.icon ? `${page.icon} ` : ""}{page.title || "Sem título"}</strong>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </>
   );
 }

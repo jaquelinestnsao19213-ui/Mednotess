@@ -609,7 +609,7 @@ export default function ReviewsPage() {
             <div className="rv-empty">
               <p>Você ainda não tem itens aqui.</p>
               <p className="muted">Abra <b>Gerar novo quiz ou flashcards com IA</b> acima, ou abra uma página, toque em <b>✦ Agente</b> e peça “Crie 8 flashcards desta página”.</p>
-              <Link className="rv-primary" href="/cadernos">Abrir meus cadernos</Link>
+              <Link className="rv-primary" href="/disciplinas">Abrir disciplinas e cadernos</Link>
             </div>
           )}
 

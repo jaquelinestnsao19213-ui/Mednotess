@@ -5,6 +5,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { drawItem, drawItems, hitItem } from "./draw";
 import NoteCard from "./NoteCard";
+import PdfStickers from "./PdfStickers";
 import ReadOnlyNote from "./ReadOnlyNote";
 import { CONV_FONTS, setConvPrefs, useConvPrefs } from "./conv";
 import { recognizeInk, shapeIds, type Anchor } from "../editor/ink-recognize";
@@ -16,7 +17,6 @@ import {
   opAddNote,
   opMoveNote,
   opTextChange,
-  type PdfSticker,
   uid,
   type EllipseItem,
   type InkItem,
@@ -27,7 +27,6 @@ import {
   type PageAnn,
   type Tool,
 } from "./types";
-import PdfStickers from "./PdfStickers";
 
 export type PageProps = {
   doc: PDFDocumentProxy;
@@ -42,6 +41,8 @@ export type PageProps = {
   fingerDraw: boolean;
   editable: boolean;
   openNoteId: string | null;
+  selectedStickerId: string | null;
+  onSelectSticker: (id: string | null) => void;
   registerEl: (n: number, el: HTMLDivElement | null) => void;
   onRatio: (n: number, ratio: number) => void;
   onApply: (n: number, next: PageAnn) => void;
@@ -50,13 +51,11 @@ export type PageProps = {
   onNoteText: (n: number, id: string, text: string) => void;
   onNoteDelete: (n: number, id: string) => void;
   onCopyNote: (clip: NoteClip) => void;
+  onStickerChange: (n: number, from: import("./types").PdfSticker, to: import("./types").PdfSticker, kind: "gesture" | "edit") => void;
+  onStickerDuplicate: (n: number, id: string) => void;
+  onStickerDelete: (n: number, id: string) => void;
   claim: (pointerId: number) => boolean;
   isPinching: () => boolean;
-  selectedStickerId: string | null;
-  onStickerSelect: (id: string | null) => void;
-  onStickerChange: (from: PdfSticker, to: PdfSticker, kind: "gesture" | "edit") => void;
-  onStickerDuplicate: (id: string) => void;
-  onStickerDelete: (id: string) => void;
 };
 
 type Session =
@@ -1152,12 +1151,12 @@ function PdfPageView(p: PageProps) {
         <PdfStickers
           stickers={p.ann.stickers ?? []}
           width={width}
-          editing={p.tool === "sticker" && p.editable}
+          editing={p.editable && p.tool === "sticker"}
           selectedId={p.selectedStickerId}
-          onSelect={p.onStickerSelect}
-          onChange={p.onStickerChange}
-          onDuplicate={p.onStickerDuplicate}
-          onDelete={p.onStickerDelete}
+          onSelect={p.onSelectSticker}
+          onChange={(from, to, kind) => p.onStickerChange(n, from, to, kind)}
+          onDuplicate={(id) => p.onStickerDuplicate(n, id)}
+          onDelete={(id) => p.onStickerDelete(n, id)}
         />
       )}
 

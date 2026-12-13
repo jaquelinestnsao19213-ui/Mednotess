@@ -115,7 +115,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   const [sizeIdx, setSizeIdx] = useState(toolPrefs.sizeIdx);
   const [fingerDraw, setFingerDraw] = useState(toolPrefs.fingerDraw ?? true);
   const [openNote, setOpenNote] = useState<{ page: number; id: string } | null>(null);
-  const [stickerLibraryOpen, setStickerLibraryOpen] = useState(false);
+  const [stickerDrawerOpen, setStickerDrawerOpen] = useState(false);
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
 
   // Comentário copiado (para colar em outro ponto do PDF) e aviso rápido na barra.
@@ -699,38 +699,46 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
     closeNote();
     setPasteMode(false);
     setTool(t);
-    setStickerLibraryOpen(t === "sticker");
+    setStickerDrawerOpen(t === "sticker");
+    if (t !== "sticker") setSelectedStickerId(null);
   }
 
-  function addPdfSticker(kind: "emoji" | "image", value: string, ref?: StickerRef) {
+  function addSticker(kind: "emoji" | "image", value: string, ref?: StickerRef) {
     const page = clamp(currentRef.current, 1, Math.max(1, numPages));
-    const sticker: PdfSticker = { id: uid(), kind, value, x: 0.5, y: 0.5, size: 0.16, rotate: 0 };
     const a = get(page);
+    const count = (a.stickers ?? []).length;
+    const sticker: PdfSticker = {
+      id: uid(),
+      kind,
+      value,
+      x: clamp(0.5 + ((count % 5) - 2) * 0.06, 0.05, 0.95),
+      y: clamp(0.18 + (count % 4) * 0.06, 0.05, 0.95),
+      size: kind === "image" ? 0.16 : 0.12,
+      rotate: 0,
+    };
     apply(page, { ...a, stickers: [...(a.stickers ?? []), sticker] });
     record(opAddSticker(page, sticker));
-    if (ref) stickerLib.noteRecent(ref);
     setSelectedStickerId(sticker.id);
-    setStickerLibraryOpen(false);
-    setTool("sticker");
+    if (ref) stickerLib.noteRecent(ref);
   }
 
-  function changePdfSticker(page: number, from: PdfSticker, to: PdfSticker) {
+  function changeSticker(page: number, from: PdfSticker, to: PdfSticker, _kind: "gesture" | "edit") {
     const a = get(page);
     apply(page, { ...a, stickers: (a.stickers ?? []).map((item) => item.id === to.id ? to : item) });
     record(opPatchSticker(page, from, to));
   }
 
-  function duplicatePdfSticker(page: number, id: string) {
+  function duplicateSticker(page: number, id: string) {
     const a = get(page);
     const original = (a.stickers ?? []).find((item) => item.id === id);
     if (!original) return;
-    const copy: PdfSticker = { ...original, id: uid(), x: clamp(original.x + 0.04, 0, 1), y: clamp(original.y + 0.04, 0, 1) };
+    const copy: PdfSticker = { ...original, id: uid(), x: clamp(original.x + 0.04, 0.05, 0.95), y: clamp(original.y + 0.04, 0.05, 0.95) };
     apply(page, { ...a, stickers: [...(a.stickers ?? []), copy] });
     record(opAddSticker(page, copy));
     setSelectedStickerId(copy.id);
   }
 
-  function deletePdfSticker(page: number, id: string) {
+  function deleteSticker(page: number, id: string) {
     const a = get(page);
     const sticker = (a.stickers ?? []).find((item) => item.id === id);
     if (!sticker) return;
@@ -840,6 +848,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   else if (tool === "clip") statusText = "Arraste sobre a imagem que quer copiar";
   else if (tool === "select") statusText = "Selecione o texto (segure e arraste) e use Copiar";
   if (toast) statusText = toast;
+  else if (tool === "sticker") statusText = "Escolha um adesivo e arraste para fixá-lo";
 
   return (
     <div ref={rootRef} className={full ? "pdfnb full" : "pdfnb"} tabIndex={0} onKeyDown={onKeyDown}>
@@ -912,16 +921,6 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
 
       {/* Barra flutuante, igual à do caderno */}
       <div className="pdfdock-anchor">
-        {stickerLibraryOpen && (
-          <div className="pdfsticker-sheet" style={{ position: "absolute", bottom: 76, left: "50%", transform: "translateX(-50%)", zIndex: 30 }}>
-            <StickerDrawer
-              lib={stickerLib}
-              onAdd={addPdfSticker}
-              onClose={() => { setStickerLibraryOpen(false); setTool("hand"); }}
-              hint="Escolha um adesivo para colocar nesta página do PDF. Depois arraste, redimensione, gire ou duplique."
-            />
-          </div>
-        )}
         {!toolsExpanded ? (
           <button type="button" className="pdfdock-mini" aria-label="Mostrar as ferramentas" onClick={() => setToolsExpanded(true)}>
             <Pen size={20} />
@@ -1035,6 +1034,17 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
         )}
       </div>
 
+      {stickerDrawerOpen && tool === "sticker" && (
+        <div className="pdfsticker-sheet" data-nopan="">
+          <StickerDrawer
+            lib={stickerLib}
+            onAdd={addSticker}
+            onClose={() => setStickerDrawerOpen(false)}
+            hint="Escolha um adesivo para fixar na página. Depois arraste, redimensione, gire ou duplique."
+          />
+        </div>
+      )}
+
       {ann.loadError && (
         <p className="pdfnb-msg">
           Não foi possível carregar as anotações. Confira se rodou o schema5.sql no Supabase.{" "}
@@ -1072,6 +1082,8 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 fingerDraw={fingerDraw}
                 editable={editable}
                 openNoteId={openNote && openNote.page === n ? openNote.id : null}
+                selectedStickerId={selectedStickerId}
+                onSelectSticker={setSelectedStickerId}
                 registerEl={registerEl}
                 onRatio={onRatio}
                 onApply={apply}
@@ -1080,13 +1092,11 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
                 onNoteText={onNoteText}
                 onNoteDelete={onNoteDelete}
                 onCopyNote={onCopyNote}
+                onStickerChange={changeSticker}
+                onStickerDuplicate={duplicateSticker}
+                onStickerDelete={deleteSticker}
                 claim={claim}
                 isPinching={isPinching}
-                selectedStickerId={selectedStickerId}
-                onStickerSelect={setSelectedStickerId}
-                onStickerChange={(from, to) => changePdfSticker(n, from, to)}
-                onStickerDuplicate={(id) => duplicatePdfSticker(n, id)}
-                onStickerDelete={(id) => deletePdfSticker(n, id)}
               />
             ))}
           </div>
