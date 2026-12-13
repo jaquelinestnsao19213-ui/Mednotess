@@ -20,9 +20,14 @@ export default function Home() {
   const { gripProps, rowProps } = useRowReorder({ ids: (pages ?? []).map((p) => p.id), disabled: busy, onReorder: (ids) => void applyOrder(ids) });
 
   const load = useCallback(async () => {
-    const { data, error: loadError } = await supabase.from("pages").select("*").is("parent_id", null).order("position").order("created_at");
-    if (loadError) setError("Não foi possível carregar os cadernos.");
-    else setPages(data as PageRow[]);
+    const [{ data, error: loadError }, linked] = await Promise.all([
+      supabase.from("pages").select("*").is("parent_id", null).order("position").order("created_at"),
+      supabase.from("subjects").select("notebook_page_id"),
+    ]);
+    if (loadError) return setError("Não foi possível carregar os cadernos.");
+    // os cadernos de disciplina já estão na estante acima; aqui ficam todos os outros
+    const used = new Set((linked.data ?? []).map((s) => s.notebook_page_id));
+    setPages((data as PageRow[]).filter((p) => !used.has(p.id)));
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -67,7 +72,7 @@ export default function Home() {
   return (
     <>
       <div className="head">
-        <h1 className="display">Seus cadernos</h1>
+        <h2 className="display">Outros cadernos</h2>
         <div className="row">
           <button className="secondary with-icon" onClick={() => setPicker({ mode: "bring" })}><FolderInput size={15} aria-hidden="true" /> Trazer caderno</button>
           <button className="primary" onClick={createNotebook}>Novo caderno</button>
@@ -76,7 +81,7 @@ export default function Home() {
       {error && <p className="notice">{error}</p>}
       {pages === null && !error && <p className="muted">Carregando…</p>}
       {pages?.length === 0 && (
-        <p className="empty">Nenhum caderno ainda. Crie o primeiro para guardar suas aulas.</p>
+        <p className="empty">Nenhum caderno fora das disciplinas.</p>
       )}
       <ul className="list list-actions">
         {pages?.map((p, index) => (

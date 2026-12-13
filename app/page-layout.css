@@ -11,3 +11,6 @@ html[data-pg="airy"] .tiptap > * + * { margin-top: 1em; }
   .tiptap th, .tiptap td { min-width: 120px; max-width: 280px; overflow-wrap: anywhere; }
   .tiptap .tableWrapper { overscroll-behavior-x: contain; }
 }
+
+/* Cadernos agora fica dentro de Disciplinas */
+.mainnav a[href="/cadernos"] { display: none; }
