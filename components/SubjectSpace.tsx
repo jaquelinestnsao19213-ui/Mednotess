@@ -7,6 +7,7 @@ import { LESSON_TEMPLATE } from "@/lib/doc";
 import type { Subject, Topic, TopicLink } from "@/lib/types";
 import { ColorPicker, IconPicker } from "@/components/SubjectBits";
 import WeekPlanner from "@/components/WeekPlanner";
+import WidgetDock from "@/components/WidgetDock";
 import "./subject-merged.css";
 import PageMovePicker from "@/components/PageMovePicker";
 import ImportToTopic, { NEW_TOPIC } from "@/components/ImportToTopic";
@@ -415,10 +416,13 @@ export default function SubjectSpace({ id }: { id: string }) {
             </div>
           </section>
         </main>
-        <aside className="subject-sidebar">
-          <WeekPlanner subjectId={subject.id} color={calendarStyle.color || subject.color} pageEvents={calendarEvents} onOpenPage={(pageId) => router.push(`/p/${pageId}`)} />
-          <PlannerChecklist subjectId={subject.id} />
-        </aside>
+        <WidgetDock
+          subjectId={subject.id}
+          widgets={[
+            { id: "calendar", label: "Calendário", node: <WeekPlanner subjectId={subject.id} color={calendarStyle.color || subject.color} pageEvents={calendarEvents} onOpenPage={(pageId) => router.push(`/p/${pageId}`)} /> },
+            { id: "checklist", label: "Foco da semana", node: <PlannerChecklist subjectId={subject.id} /> },
+          ]}
+        />
       </div>
 
       <div className="subject-merged-foot">
