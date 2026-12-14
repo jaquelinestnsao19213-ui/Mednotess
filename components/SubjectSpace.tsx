@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { LESSON_TEMPLATE } from "@/lib/doc";
 import type { Subject, Topic, TopicLink } from "@/lib/types";
 import { ColorPicker, IconPicker } from "@/components/SubjectBits";
-import { MiniCalendar } from "@/components/NotebookCover";
+import WeekPlanner from "@/components/WeekPlanner";
 import "./subject-merged.css";
 import PageMovePicker from "@/components/PageMovePicker";
 import ImportToTopic, { NEW_TOPIC } from "@/components/ImportToTopic";
@@ -23,9 +23,7 @@ export default function SubjectSpace({ id }: { id: string }) {
   const router = useRouter();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [calendarStyle, setCalendarStyle] = useState<{ color?: string; title?: string }>({});
-  const [calendarMarks, setCalendarMarks] = useState<string[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<{ id: string; topicId: string; date: string; title: string; kind: string }[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [activityFilter, setActivityFilter] = useState("Todas");
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -73,9 +71,8 @@ export default function SubjectSpace({ id }: { id: string }) {
         return [{ id: pg.id, topicId: topicPageMap.get(pg.id) ?? "", date, title: pg.title || "Aula", kind }];
       });
       setCalendarEvents(events);
-      setCalendarMarks(events.map((event) => event.date));
     } else {
-      setCalendarStyle({}); setCalendarMarks([]); setCalendarEvents([]);
+      setCalendarStyle({}); setCalendarEvents([]);
     }
     // páginas vinculadas a cada assunto
     setTreePages(await loadTreePages());
@@ -372,8 +369,7 @@ export default function SubjectSpace({ id }: { id: string }) {
 
   const visibleTopics = childrenOf(topics, null)
     .filter((topic) => topic.name.toLocaleLowerCase().includes(searchTerm.toLocaleLowerCase()))
-    .filter((topic) => activityFilter === "Todas" || calendarEvents.some((event) => event.topicId === topic.id && event.kind === activityFilter))
-    .filter((topic) => !selectedDate || calendarEvents.some((event) => event.topicId === topic.id && event.date === selectedDate));
+    .filter((topic) => activityFilter === "Todas" || calendarEvents.some((event) => event.topicId === topic.id && event.kind === activityFilter));
 
   return (
     <details
@@ -420,15 +416,7 @@ export default function SubjectSpace({ id }: { id: string }) {
           </section>
         </main>
         <aside className="subject-sidebar">
-          <section className="subject-widget">
-            <div className="subject-widget-heading"><div><span className="subject-eyebrow">ORGANIZAÇÃO</span><h2>Meu calendário</h2></div>{selectedDate && <button onClick={() => setSelectedDate(null)}>Limpar</button>}</div>
-            <MiniCalendar title={calendarStyle.title || "Dezembro"} color={calendarStyle.color || subject.color} marks={calendarMarks} selectedDate={selectedDate} onSelect={setSelectedDate} />
-            {selectedDate && <p className="subject-selected-date">Mostrando itens de {new Date(selectedDate + "T12:00:00").toLocaleDateString("pt-BR")}</p>}
-            <div className="subject-upcoming">
-              {calendarEvents.filter((event) => !selectedDate || event.date === selectedDate).slice(0, 4).map((event) => <button key={event.id} onClick={() => { setSelectedDate(event.date); setSearchTerm(event.title); }}><span className="subject-event-dot" /><span><strong>{event.title}</strong><small>{new Date(event.date + "T12:00:00").toLocaleDateString("pt-BR")} · {event.kind}</small></span></button>)}
-              {calendarEvents.length === 0 && <p>Adicione uma data nas propriedades de uma página para vê-la aqui.</p>}
-            </div>
-          </section>
+          <WeekPlanner subjectId={subject.id} color={calendarStyle.color || subject.color} pageEvents={calendarEvents} onOpenPage={(pageId) => router.push(`/p/${pageId}`)} />
           <PlannerChecklist subjectId={subject.id} />
         </aside>
       </div>
