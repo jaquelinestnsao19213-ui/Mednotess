@@ -381,6 +381,9 @@ function PageView({ id }: { id: string }) {
   const ownPhoto = typeof visual.bannerPhoto === "string" ? visual.bannerPhoto : "";
   // Páginas antigas: sem capa ilustrada, a foto da capa continua aparecendo no banner.
   const photo = ownPhoto || (!visual.coverStyle ? page.cover_url ?? "" : "");
+  // Nos cadernos, o nome já aparece na capa: o título abaixo dela só fica quando o banner é uma foto sem título.
+  const titleOnCover = (isLesson || page.type === "notebook" || page.type === "page")
+    && (!photo || (Array.isArray(visual.bannerDecor) && (visual.bannerDecor as Decor[]).some((d) => d.k === "title")));
   const height = typeof visual.bannerH === "number" && Number.isFinite(visual.bannerH) ? clamp(visual.bannerH, 70, 360) : null;
   const stored: BannerView = photo
     ? {
@@ -603,6 +606,7 @@ function PageView({ id }: { id: string }) {
 
       <div
         className="titlebar"
+        style={titleOnCover ? { margin: 0 } : undefined}
         onClick={(e) => {
           // Tocar na miniatura do caderno abre a personalização (capa, estilo, adesivos)
           if ((e.target as HTMLElement).closest(".nbc-side.cover-side")) document.querySelector<HTMLButtonElement>(".nb-custom-head button")?.click();
@@ -620,19 +624,21 @@ function PageView({ id }: { id: string }) {
             {page.icon}
           </button>
         )}
-        <div className="titlebar-text">
-          <textarea
-            className="title-input display"
-            rows={1}
-            value={page.title}
-            placeholder="Sem título"
-            onChange={(e) => update({ title: e.target.value.replace(/\n/g, " ") })}
-            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-            ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }}
-            aria-label="Título da página"
-          />
-          <p className="muted small titlebar-status">{status === "saving" ? "Salvando…" : "Salvo"}</p>
-        </div>
+        {!titleOnCover && (
+          <div className="titlebar-text">
+            <textarea
+              className="title-input display"
+              rows={1}
+              value={page.title}
+              placeholder="Sem título"
+              onChange={(e) => update({ title: e.target.value.replace(/\n/g, " ") })}
+              onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+              ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }}
+              aria-label="Título da página"
+            />
+            <p className="muted small titlebar-status">{status === "saving" ? "Salvando…" : "Salvo"}</p>
+          </div>
+        )}
       </div>
       <NotebookPersonalization
         value={(page.props?.visual as { coverStyle?: string; theme?: "light" | "midnight"; calendar?: { enabled?: boolean; color?: string; title?: string } } | undefined) ?? {}}
