@@ -14,6 +14,9 @@ const CHARMS: Record<string, { label: string; art: ReactNode }> = {
   pearls: { label: "Pérolas", art: <g fill="#fffaf3" stroke="#cdbba6"><circle cx="16" cy="6" r="4" /><circle cx="16" cy="15" r="4.500" /><circle cx="16" cy="25" r="5" /><circle cx="16" cy="35" r="3.500" /></g> },
 };
 
+// Letra da capa Veludo: se comporta como um adesivo (toque, arraste, redimensione) sem abrir o modo de ajuste.
+const LETTER: Decor = { id: "letra", k: "initial", x: 50, y: 50, s: 1.8 };
+
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -23,16 +26,18 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState<string | null>(null);
   const [snap, setSnap] = useState(false);
+  const [velvet, setVelvet] = useState(false);
   const liveRef = useRef<Decor[] | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const points = useRef(new Map<number, { x: number; y: number }>());
   const start = useRef<{ x: number; y: number; d: number; item: Decor; w: number; h: number; resize: boolean; moved: boolean } | null>(null);
   const lastTap = useRef<{ id: string; t: number } | null>(null);
   const snapRef = useRef(false);
-  const list = live ?? items;
+  const all = (src: Decor[]) => (velvet && !src.some((i) => i.k === "initial") ? [...src, LETTER] : src);
+  const list = all(live ?? items);
 
   const set = (next: Decor[] | null) => { liveRef.current = next; setLive(next); };
-  const patch = (id: string, p: Partial<Decor>) => set((liveRef.current ?? items).map((i) => (i.id === id ? { ...i, ...p } : i)));
+  const patch = (id: string, p: Partial<Decor>) => set(all(liveRef.current ?? items).map((i) => (i.id === id ? { ...i, ...p } : i)));
   const commit = () => { if (liveRef.current) onChange(liveRef.current); set(null); };
   const spread = () => { const [a, b] = [...points.current.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   const setSnapped = (on: boolean) => {
@@ -41,6 +46,13 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
     setSnap(on);
     if (on) navigator.vibrate?.(8);
   };
+  const maxScale = (k: string) => (k === "initial" ? 5 : 3);
+
+  // A capa Veludo é a única que desenha uma letra sozinha no banner.
+  useIsoLayoutEffect(() => {
+    const texts = layer.current?.parentElement?.querySelectorAll("svg text");
+    setVelvet(!!texts && Array.from(texts).some((t) => t.textContent?.length === 1));
+  });
 
   // Encolhe qualquer enfeite que não caiba no banner: o título nunca fica cortado, nem quando a altura do banner muda.
   const fit = () => {
@@ -67,9 +79,18 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
     return () => ro?.disconnect();
   }, []);
   useEffect(() => { if (!editing) { setOpen(false); setTyping(null); setSelected(null); } }, [editing]);
+  // Tocar fora do item selecionado conclui.
+  useEffect(() => {
+    if (!selected) return;
+    const out = (e: Event) => { if (!(e.target as Element).closest(".bd-item")) setSelected(null); };
+    document.addEventListener("pointerdown", out);
+    return () => document.removeEventListener("pointerdown", out);
+  }, [selected]);
+
+  const active = (k: string) => editing || k === "initial";
 
   const begin = (e: PointerEvent<HTMLElement>, item: Decor) => {
-    if (!editing) return;
+    if (!active(item.k)) return;
     e.stopPropagation();
     const target = e.target as HTMLElement;
     if (target.tagName === "INPUT") return;
@@ -95,7 +116,7 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
     setOpen(false);
     const el = e.currentTarget.closest<HTMLElement>(".bd-item")!;
     const box = layer.current!;
-    start.current = { x: e.clientX, y: e.clientY, d: spread(), item: (liveRef.current ?? items).find((i) => i.id === item.id)!, w: box.clientWidth - el.offsetWidth, h: box.clientHeight - el.offsetHeight, resize: !!target.dataset.resize, moved: false };
+    start.current = { x: e.clientX, y: e.clientY, d: spread(), item: all(liveRef.current ?? items).find((i) => i.id === item.id)!, w: box.clientWidth - el.offsetWidth, h: box.clientHeight - el.offsetHeight, resize: !!target.dataset.resize, moved: false };
   };
   const move = (e: PointerEvent<HTMLElement>) => {
     const g = start.current;
@@ -104,8 +125,8 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
     points.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
     if (Math.abs(dx) + Math.abs(dy) > 4) { g.moved = true; lastTap.current = null; }
-    if (points.current.size > 1) patch(g.item.id, { s: clamp((g.item.s * spread()) / (g.d || spread()), 0.4, 3) });
-    else if (g.resize) patch(g.item.id, { s: clamp(g.item.s + (dx + dy) / 90, 0.4, 3) });
+    if (points.current.size > 1) patch(g.item.id, { s: clamp((g.item.s * spread()) / (g.d || spread()), 0.4, maxScale(g.item.k)) });
+    else if (g.resize) patch(g.item.id, { s: clamp(g.item.s + (dx + dy) / 60, 0.4, maxScale(g.item.k)) });
     else {
       let x = clamp(g.item.x + (dx / Math.max(1, g.w)) * 100, 0, 100);
       const y = clamp(g.item.y + (dy / Math.max(1, g.h)) * 100, 0, 100);
@@ -130,12 +151,12 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
   const text = (i: Decor) => i.t ?? (i.k === "title" ? title : title.trim().charAt(0).toUpperCase());
 
   return (
-    <div className={`bd-wrap${list.some((i) => i.k === "title") ? " has-title" : ""}`}>
+    <div className={`bd-wrap${list.some((i) => i.k === "title") ? " has-title" : ""}${velvet ? " velvet" : ""}`}>
       {children}
       <div className="bd-layer" ref={layer}>
         {snap && <i className="bd-guide" />}
         {list.map((i) => (
-          <div key={i.id} className={`bd-item bd-${CHARMS[i.k] ? "charm" : i.k}${editing ? " on" : ""}${editing && selected === i.id ? " sel" : ""}`}
+          <div key={i.id} className={`bd-item bd-${CHARMS[i.k] ? "charm" : i.k}${active(i.k) ? " on" : ""}${active(i.k) && selected === i.id ? " sel" : ""}`}
             style={{ left: `${i.x}%`, top: `${i.y}%`, transform: `translate(-${i.x}%, -${i.y}%)`, ["--s" as string]: i.s }}
             onPointerDown={(e) => begin(e, i)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             {CHARMS[i.k] ? <svg viewBox="0 0 32 40" aria-label={CHARMS[i.k].label}>{CHARMS[i.k].art}</svg>
@@ -145,8 +166,8 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
                     onBlur={() => { commit(); setTyping(null); }}
                     onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
                 : text(i)}</span>}
-            {editing && selected === i.id && <b className="bd-del" data-del="1" aria-label="Remover">×</b>}
-            {editing && selected === i.id && <b className="bd-grip" data-resize="1" aria-label="Redimensionar">⤡</b>}
+            {active(i.k) && selected === i.id && !(velvet && i.k === "initial") && <b className="bd-del" data-del="1" aria-label="Remover">×</b>}
+            {active(i.k) && selected === i.id && <b className="bd-grip" data-resize="1" aria-label="Redimensionar">⤡</b>}
           </div>
         ))}
       </div>
@@ -156,7 +177,7 @@ export function BannerDecor({ items, title, editing, onChange, children }: { ite
           {open && (
             <div className="bd-pop">
               {!items.some((i) => i.k === "title") && <button type="button" aria-label="Adicionar título" onClick={() => add("title")}>Aa</button>}
-              {!items.some((i) => i.k === "initial") && <button type="button" aria-label="Adicionar inicial" onClick={() => add("initial")}>D</button>}
+              {!velvet && !items.some((i) => i.k === "initial") && <button type="button" aria-label="Adicionar inicial" onClick={() => add("initial")}>D</button>}
               {Object.entries(CHARMS).map(([k, c]) => <button type="button" key={k} aria-label={`Adicionar ${c.label}`} onClick={() => add(k)}><svg viewBox="0 0 32 40">{c.art}</svg></button>)}
             </div>
           )}
