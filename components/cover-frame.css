@@ -1,0 +1,2 @@
+/* O enquadramento é feito no próprio desenho; a caixa do banner fica parada. */
+.subject-banner-pan:has(.nbc-art>svg[viewBox]){transform:none!important}

@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { ART, coverSvg } from "./notebook-covers";
 import { CUTE, cuteSvg } from "./cute-covers";
 import "./notebook-cover.css";
+import { useCoverFrame } from "./useCoverFrame";
 
 export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string; coverLetterSize?: number; coverLetterX?: number; coverLetterY?: number };
 
@@ -16,13 +17,16 @@ export function CoverArt({ id, visual, name, photo }: { id: string; visual?: Cov
   // Id único por cópia: a capa escondida não pode quebrar a estampa do banner.
   const uid = `n${id}${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const style = visual?.coverStyle;
+  const frame = useCoverFrame();
   if (!style && photo) return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} style={{ backgroundImage: `url("${photo}")` }} />;
   if (style && SIMPLE[style]) return <div className="nbc-art" style={{ background: `linear-gradient(135deg,${SIMPLE[style]})` }} />;
   const draw = CUTE.some((c) => c.id === style) ? cuteSvg : coverSvg;
   let svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), uid, visual?.coverLetterSize);
   // Posição escolhida para a letra grande da capa Veludo (o primeiro texto de um só caractere).
   if ((style ?? defaultStyle(id)) === "veludo") svg = svg.replace(/<text ([^>]*)>(.)<\/text>/u, `<text $1 transform="translate(${Number(visual?.coverLetterX) || 0} ${Number(visual?.coverLetterY) || 0})">$2</text>`);
-  return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} dangerouslySetInnerHTML={{ __html: svg }} />;
+  // Cor da própria capa ao redor do desenho quando ela é afastada com a pinça.
+  const colors = ART.find((a) => a.id === (style ?? defaultStyle(id)))?.v[visual?.coverVariant ?? 0];
+  return <div ref={frame} className="nbc-art" style={colors && { background: `linear-gradient(135deg,${colors[0]},${colors[1]})` }} role="img" aria-label={`Capa de ${name}`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 export function MiniCalendar({ title, color, marks, selectedDate, onSelect }: { title: string; color: string; marks: string[]; selectedDate?: string | null; onSelect?: (date: string) => void }) {
