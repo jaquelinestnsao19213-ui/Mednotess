@@ -13,7 +13,7 @@ import "./notebook-stickers.css";
 import "./notebook-header.css";
 
 type Settings = {
-  coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string; coverLetterSize?:number;
+  coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string; coverLetterSize?:number; coverLetterX?:number; coverLetterY?:number;
   theme?:"light"|"midnight"; widgets?:string[]; widgetColor?:string;
   stickers?:string[]; stickerPack?:string;
   calendar?:{enabled?:boolean;color?:string;title?:string};
@@ -73,7 +73,7 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
   const title=value.coverTitle??head?.name??"Meu caderno";
   const year=value.coverYear??String(new Date().getFullYear());
   const letterSize=value.coverLetterSize??96;
-  useLetterResize(style==="veludo",letterSize,(coverLetterSize)=>onChange({...value,coverLetterSize}));
+  useLetterResize(style==="veludo",{size:letterSize,x:value.coverLetterX??0,y:value.coverLetterY??0},(l)=>onChange({...value,coverLetterSize:l.size,coverLetterX:l.x,coverLetterY:l.y}));
   function chooseTheme(theme:typeof themes[number]) {
     onChange({...value,coverStyle:theme.style,coverVariant:0,stickerPack:theme.id,stickers:stickerPacks[theme.id].slice(0,4).map((s)=>s[0]),widgetColor:theme.id==="wellness"?"#718b76":theme.id==="girly"?"#bd8296":theme.id==="dreamy"?"#9687ae":theme.id==="elegant"?"#805064":theme.id==="cozy"?"#9a7e74":"#8d826d"});
   }
