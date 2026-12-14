@@ -6,20 +6,8 @@
 .sw-restore { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .sw-restore button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1px dashed #b7a99b; background: transparent; color: #6e6053; font: inherit; font-size: 0.8rem; cursor: pointer; }
 
-/* Telas de celular, tablet ou "site para computador" no celular: widgets viram abas na borda direita e abrem num painel lateral, sem ocupar espaço na página. */
+/* Os widgets ficam sempre dentro da página (coluna ao lado no computador, empilhados abaixo dos assuntos no celular e no tablet).
+   As abas laterais e o painel que abria pela borda da tela foram removidos. */
 @media (max-width: 1100px) {
   .subject-merged .subject-workspace { grid-template-columns: minmax(0, 1fr); }
-  .sw-rail { display: flex; position: fixed; right: 0; top: 46%; transform: translateY(-50%); flex-direction: column; gap: 8px; z-index: 55; }
-  .sw-tab { width: 44px; height: 48px; padding: 0; border: 1px solid #e6decf; border-right: 0; border-radius: 14px 0 0 14px; background: #fffdfa; color: #4d6a61; display: grid; place-items: center; box-shadow: -2px 2px 10px rgba(54, 64, 48, 0.12); cursor: pointer; }
-  .sw-tab.on { background: #1f5c5c; color: #fff; }
-  .sw-backdrop { display: block; position: fixed; inset: 0; padding: 0; border: 0; background: rgba(40, 32, 24, 0.28); z-index: 58; }
-
-  .subject-merged .subject-sidebar.sw-aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(90vw, 380px); max-width: none; margin: 0; padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; background: #f4efe4; box-shadow: -8px 0 28px rgba(40, 32, 24, 0.22); transform: translateX(105%); visibility: hidden; transition: transform 0.22s ease, visibility 0s linear 0.22s; z-index: 60; display: flex; flex-direction: column; gap: 12px; }
-  .subject-merged .subject-sidebar.sw-aside.open { transform: none; visibility: visible; transition: transform 0.22s ease; }
-  .sw-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; font-family: Georgia, serif; font-size: 1.05rem; }
-  .sw-close { width: 44px; height: 44px; padding: 0; border: 1px solid #e6decf; border-radius: 12px; background: #fffdfa; color: inherit; display: grid; place-items: center; cursor: pointer; }
-  .sw-item { display: none; }
-  .sw-item.is-active { display: block; }
-  .sw-restore { display: none; }
-  .sw-restore.menu { display: flex; }
 }
