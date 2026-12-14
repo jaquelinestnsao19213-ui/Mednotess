@@ -1,0 +1,12 @@
+.fl-card { cursor: pointer; }
+.fl-card .nbc-book, .fl-card .nbc-book * { pointer-events: none; }
+.fl-card.is-selected { outline: 3px solid #0f766e; outline-offset: 5px; touch-action: none; }
+.fl-card.is-selected::after { content: "✓"; position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; border-radius: 50%; background: #0f766e; color: #fff; display: grid; place-items: center; }
+.fl-card { position: relative; }
+.fl-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #fbf8f5; color: #1f2a28; box-shadow: 0 -8px 24px rgba(0,0,0,.18); }
+.fl-dock p { display: flex; justify-content: space-between; align-items: center; margin: 0 0 8px; }
+.fl-dock div { display: flex; gap: 10px; overflow-x: auto; }
+.fl-dock button { flex: none; min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: #efe7e0; color: inherit; }
+.fl-dock div button { background: #123c39; color: #fff; }
+.fl-dock div button.is-over { outline: 3px solid #dca6ad; outline-offset: -3px; }
+.fl-space { height: 130px; }

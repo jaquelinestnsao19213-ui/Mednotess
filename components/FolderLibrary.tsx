@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { CoverArt, type CoverVisual } from "@/components/NotebookCover";
 import "./folder-library.css";
+import "./folder-select.css";
 
 export type LibraryItem = {
   id: string;
@@ -16,24 +17,25 @@ export type LibraryItem = {
 };
 type Folder = { id: string; parent_id: string | null; name: string; color: string };
 type Target = { kind: "folder" | "item"; id: string; label: string };
-type Sheet = { mode: "new" } | { mode: "edit"; target: Target };
+type Gesture = Target & { x: number; y: number; active: boolean; moved: boolean; timer: number };
 
 const TINTS = ["#123c39", "#3f6f68", "#d9c9bd", "#dca6ad", "#1f1c1c"];
 
 export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
+  const router = useRouter();
   const [folders, setFolders] = useState<Folder[]>([]);
   const [places, setPlaces] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [edit, setEdit] = useState<{ id: string | null } | null>(null);
   const [name, setName] = useState("");
   const [color, setColor] = useState(TINTS[0]);
   const [ghost, setGhost] = useState<{ x: number; y: number; label: string } | null>(null);
   const [over, setOver] = useState<string | null>(null);
-
-  const drag = useRef<(Target & { x: number; y: number; active: boolean; timer: number }) | null>(null);
+  const gesture = useRef<Gesture | null>(null);
   const blockClick = useRef(false);
 
   async function load() {
@@ -41,10 +43,7 @@ export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
       supabase.from("library_folders").select("id,parent_id,name,color").order("created_at"),
       supabase.from("library_placements").select("page_id,folder_id"),
     ]);
-    if (f.error || p.error) {
-      setError("Para usar pastas, rode o schema26.sql no Supabase. Seus cadernos continuam aqui.");
-      return;
-    }
+    if (f.error || p.error) return setError("Para usar pastas, rode o schema26.sql no Supabase.");
     setFolders((f.data ?? []) as Folder[]);
     setPlaces(Object.fromEntries((p.data ?? []).map((r) => [r.page_id as string, r.folder_id as string])));
     setReady(true);
@@ -64,7 +63,7 @@ export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
     setQuery("");
   }
 
-  // impede colocar uma pasta dentro dela mesma ou de uma subpasta dela
+  // uma pasta não pode entrar nela mesma nem em uma subpasta dela
   function isInside(folderId: string | null, ancestor: string) {
     const seen = new Set<string>();
     while (folderId && !seen.has(folderId)) {
@@ -75,108 +74,143 @@ export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
     return false;
   }
 
-  async function move(target: Target, dest: string | null) {
-    if (target.kind === "folder" && dest && isInside(dest, target.id)) return;
+  async function move(kind: Target["kind"], ids: string[], dest: string | null) {
+    if (!ids.length || (kind === "folder" && dest && isInside(dest, ids[0]))) return;
     setError(null);
     const result =
-      target.kind === "folder"
-        ? await supabase.from("library_folders").update({ parent_id: dest }).eq("id", target.id)
+      kind === "folder"
+        ? await supabase.from("library_folders").update({ parent_id: dest }).eq("id", ids[0])
         : dest
-          ? await supabase.from("library_placements").upsert({ page_id: target.id, folder_id: dest }, { onConflict: "user_id,page_id" })
-          : await supabase.from("library_placements").delete().eq("page_id", target.id);
+          ? await supabase.from("library_placements").upsert(ids.map((page_id) => ({ page_id, folder_id: dest })), { onConflict: "user_id,page_id" })
+          : await supabase.from("library_placements").delete().in("page_id", ids);
     if (result.error) setError("Não foi possível mover. Tente de novo.");
+    else setSelected([]);
     await load();
   }
 
-  const moveRef = useRef(move);
-  moveRef.current = move;
+  const dragged = (g: Target) => (g.kind === "item" ? Array.from(new Set([...selected, g.id])) : [g.id]);
+
+  function show(g: Gesture, x: number, y: number) {
+    const n = dragged(g).length;
+    setGhost({ x, y, label: n > 1 ? `${n} cadernos` : g.label });
+  }
+
+  function start(target: Target, x: number, y: number) {
+    if (!ready) return;
+    if (gesture.current) window.clearTimeout(gesture.current.timer);
+    const g: Gesture = { ...target, x, y, active: false, moved: false, timer: 0 };
+    g.timer = window.setTimeout(() => {
+      g.active = true;
+      navigator.vibrate?.(20);
+      if (g.kind === "item") setSelected((s) => (s.includes(g.id) ? s : [...s, g.id]));
+      show(g, g.x, g.y);
+    }, 300);
+    gesture.current = g;
+  }
+
+  const dropAt = (x: number, y: number) =>
+    document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]")?.dataset.drop ?? null;
+
+  function finish() {
+    if (gesture.current) window.clearTimeout(gesture.current.timer);
+    gesture.current = null;
+    setGhost(null);
+    setOver(null);
+  }
+
+  function drag(x: number, y: number, mouse: boolean, e: Event) {
+    const g = gesture.current;
+    if (!g) return;
+    const already = g.kind === "item" && selected.includes(g.id);
+    if (already && e.cancelable) e.preventDefault();
+    if (!g.active) {
+      if (Math.hypot(x - g.x, y - g.y) < 10) return;
+      if (!mouse && !already) return finish(); // o dedo está rolando a tela
+      window.clearTimeout(g.timer);
+      g.active = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    if (Math.hypot(x - g.x, y - g.y) >= 10) g.moved = true;
+    show(g, x, y);
+    setOver(dropAt(x, y));
+    // rola a tela quando o dedo chega perto do topo
+    if (y < 90) window.scrollBy(0, -14);
+  }
+
+  function drop(x: number, y: number, e: Event) {
+    const g = gesture.current;
+    if (g?.active) {
+      if (e.cancelable) e.preventDefault(); // não deixa o toque abrir o caderno
+      blockClick.current = true;
+      window.setTimeout(() => (blockClick.current = false), 80);
+      const dest = g.moved ? dropAt(x, y) : null;
+      if (dest && dest !== g.id) void move(g.kind, dragged(g), dest === "root" ? null : dest);
+    }
+    finish();
+  }
+
+  const api = useRef({ drag, drop, finish });
+  api.current = { drag, drop, finish };
 
   useEffect(() => {
-    const dropAt = (x: number, y: number) =>
-      document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]")?.dataset.drop ?? null;
-    const end = () => {
-      if (drag.current) window.clearTimeout(drag.current.timer);
-      drag.current = null;
-      setGhost(null);
-      setOver(null);
-    };
-    const onMove = (e: PointerEvent) => {
-      const d = drag.current;
-      if (!d) return;
-      if (!d.active) {
-        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
-        if (e.pointerType !== "mouse") return end(); // o dedo está rolando a tela
-        window.clearTimeout(d.timer);
-        d.active = true;
-      }
-      setGhost({ x: e.clientX, y: e.clientY, label: d.label });
-      setOver(dropAt(e.clientX, e.clientY));
-    };
-    const onUp = (e: PointerEvent) => {
-      const d = drag.current;
-      if (d?.active) {
-        blockClick.current = true;
-        window.setTimeout(() => (blockClick.current = false), 60);
-        const dest = dropAt(e.clientX, e.clientY);
-        if (dest && dest !== d.id) void moveRef.current(d, dest === "root" ? null : dest);
-      }
-      end();
-    };
-    const stopScroll = (e: TouchEvent) => {
-      if (drag.current?.active) e.preventDefault();
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", end);
-    window.addEventListener("touchmove", stopScroll, { passive: false });
+    const tm = (e: TouchEvent) => api.current.drag(e.touches[0].clientX, e.touches[0].clientY, false, e);
+    const te = (e: TouchEvent) => api.current.drop(e.changedTouches[0].clientX, e.changedTouches[0].clientY, e);
+    const mm = (e: PointerEvent) => e.pointerType === "mouse" && api.current.drag(e.clientX, e.clientY, true, e);
+    const mu = (e: PointerEvent) => e.pointerType === "mouse" && api.current.drop(e.clientX, e.clientY, e);
+    const tc = () => api.current.finish();
+    window.addEventListener("touchmove", tm, { passive: false });
+    window.addEventListener("touchend", te, { passive: false });
+    window.addEventListener("touchcancel", tc);
+    window.addEventListener("pointermove", mm);
+    window.addEventListener("pointerup", mu);
     return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", end);
-      window.removeEventListener("touchmove", stopScroll);
+      window.removeEventListener("touchmove", tm);
+      window.removeEventListener("touchend", te);
+      window.removeEventListener("touchcancel", tc);
+      window.removeEventListener("pointermove", mm);
+      window.removeEventListener("pointerup", mu);
     };
   }, []);
 
-  function handlers(target: Target) {
-    return {
-      onPointerDown: (e: React.PointerEvent) => {
-        if (!ready || e.button !== 0 || (e.target as HTMLElement).closest(".fl-more")) return;
-        const d = { ...target, x: e.clientX, y: e.clientY, active: false, timer: 0 };
-        d.timer = window.setTimeout(() => {
-          d.active = true;
-          navigator.vibrate?.(15);
-          setGhost({ x: d.x, y: d.y, label: d.label });
-        }, 350);
-        drag.current = d;
-      },
-      onClickCapture: (e: React.MouseEvent) => {
-        if (blockClick.current) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      },
-      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-      onDragStart: (e: React.DragEvent) => e.preventDefault(),
-    };
+  const handlers = (target: Target) => ({
+    onTouchStart: (e: React.TouchEvent) => {
+      if (!(e.target as HTMLElement).closest(".fl-more")) start(target, e.touches[0].clientX, e.touches[0].clientY);
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button === 0 && !(e.target as HTMLElement).closest(".fl-more")) start(target, e.clientX, e.clientY);
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onDragStart: (e: React.DragEvent) => e.preventDefault(),
+  });
+
+  function tapItem(i: LibraryItem) {
+    if (blockClick.current) return;
+    const id = i.pageId;
+    if (selected.length && id) setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+    else router.push(i.href);
   }
 
-  function openSheet(next: Sheet) {
-    setSheet(next);
-    const folder = next.mode === "edit" ? folders.find((f) => f.id === next.target.id) : undefined;
-    setName(folder?.name ?? "");
-    setColor(folder?.color ?? TINTS[0]);
+  function tapFolder(id: string) {
+    if (blockClick.current) return;
+    if (selected.length) void move("item", selected, id);
+    else open(id);
+  }
+
+  function openEdit(f: Folder | null) {
+    setEdit({ id: f?.id ?? null });
+    setName(f?.name ?? "");
+    setColor(f?.color ?? TINTS[0]);
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const clean = name.trim();
-    if (!clean || !sheet) return;
-    const result =
-      sheet.mode === "new"
-        ? await supabase.from("library_folders").insert({ name: clean, color, parent_id: here })
-        : await supabase.from("library_folders").update({ name: clean, color }).eq("id", sheet.target.id);
+    if (!clean || !edit) return;
+    const result = edit.id
+      ? await supabase.from("library_folders").update({ name: clean, color }).eq("id", edit.id)
+      : await supabase.from("library_folders").insert({ name: clean, color, parent_id: here });
     if (result.error) setError("Não foi possível salvar a pasta.");
-    setSheet(null);
+    setEdit(null);
     await load();
   }
 
@@ -189,7 +223,7 @@ export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
       : await supabase.from("library_placements").delete().eq("folder_id", id);
     if (a.error || b.error) setError("Não foi possível apagar a pasta.");
     else await supabase.from("library_folders").delete().eq("id", id);
-    setSheet(null);
+    setEdit(null);
     await load();
   }
 
@@ -201,86 +235,84 @@ export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
   const shownFolders = folders.filter((f) => (q ? f.name.toLowerCase().includes(q) : f.parent_id === here));
   const shownItems = items.filter((i) => (q ? i.title.toLowerCase().includes(q) : ((i.pageId && places[i.pageId]) || null) === here));
   const count = (id: string) => folders.filter((f) => f.parent_id === id).length + items.filter((i) => i.pageId && places[i.pageId] === id).length;
+  const overClass = (id: string) => (over === id ? "is-over" : "");
 
   return (
     <section className="fl">
       <div className="fl-bar">
         <input type="search" value={query} placeholder="Buscar cadernos e pastas" aria-label="Buscar" onChange={(e) => setQuery(e.target.value)} />
-        {ready && <button className="primary" onClick={() => openSheet({ mode: "new" })}>{here ? "Nova subpasta" : "Nova pasta"}</button>}
+        {ready && <button className="primary" onClick={() => openEdit(null)}>{here ? "Nova subpasta" : "Nova pasta"}</button>}
       </div>
       {error && <p className="notice">{error}</p>}
       {here && (
         <nav className="fl-path">
-          <button data-drop="root" className={over === "root" ? "is-over" : ""} onClick={() => open(null)}>Todos</button>
+          <button data-drop="root" className={overClass("root")} onClick={() => open(null)}>Todos</button>
           {path.map((f) => (
-            <button key={f.id} data-drop={f.id} className={over === f.id ? "is-over" : ""} onClick={() => open(f.id)}>{f.name}</button>
+            <button key={f.id} data-drop={f.id} className={overClass(f.id)} onClick={() => open(f.id)}>{f.name}</button>
           ))}
         </nav>
       )}
-      {ready && <p className="fl-hint">Segure e arraste para guardar em uma pasta.</p>}
+      {ready && <p className="fl-hint">Segure uma capa e arraste. Para várias, segure uma e toque nas outras.</p>}
 
       <div className="fl-grid">
         {shownFolders.map((f) => (
-          <div key={f.id} className={`fl-card ${over === f.id ? "is-over" : ""}`} data-drop={f.id} {...handlers({ kind: "folder", id: f.id, label: f.name })}>
-            <button className={`fl-folder ${f.color === "#d9c9bd" || f.color === "#dca6ad" ? "is-light" : ""}`} style={{ "--tint": f.color } as React.CSSProperties} onClick={() => open(f.id)} aria-label={`Abrir ${f.name}`}>
+          <div key={f.id} className={`fl-card ${overClass(f.id)}`} data-drop={f.id} {...handlers({ kind: "folder", id: f.id, label: f.name })}>
+            <button className={`fl-folder ${f.color === "#d9c9bd" || f.color === "#dca6ad" ? "is-light" : ""}`} style={{ "--tint": f.color } as React.CSSProperties} onClick={() => tapFolder(f.id)} aria-label={`Abrir ${f.name}`}>
               <span>{count(f.id)}</span>
             </button>
             <div className="fl-label">
               <strong>{f.name}</strong>
-              <button className="fl-more" aria-label={`Opções de ${f.name}`} onClick={() => openSheet({ mode: "edit", target: { kind: "folder", id: f.id, label: f.name } })}>⋮</button>
+              <button className="fl-more" aria-label={`Editar ${f.name}`} onClick={() => openEdit(f)}>⋮</button>
             </div>
           </div>
         ))}
       </div>
 
       <div className="fl-grid">
-        {shownItems.map((i) => {
-          const target: Target | null = i.pageId ? { kind: "item", id: i.pageId, label: i.title } : null;
-          return (
-            <div key={i.id} className="fl-card" {...(target ? handlers(target) : {})}>
-              <Link href={i.href} className="nbc-book" draggable={false}>
-                <CoverArt id={i.pageId ?? i.id} visual={i.visual} name={i.title} photo={i.photo} />
-              </Link>
-              <div className="fl-label">
-                <strong>{i.title}</strong>
-                {ready && target && <button className="fl-more" aria-label={`Mover ${i.title}`} onClick={() => openSheet({ mode: "edit", target })}>⋮</button>}
-              </div>
+        {shownItems.map((i) => (
+          <div key={i.id} role="button" tabIndex={0} className={`fl-card ${i.pageId && selected.includes(i.pageId) ? "is-selected" : ""}`} onClick={() => tapItem(i)} onKeyDown={(e) => e.key === "Enter" && tapItem(i)} {...(i.pageId ? handlers({ kind: "item", id: i.pageId, label: i.title }) : {})}>
+            <div className="nbc-book">
+              <CoverArt id={i.pageId ?? i.id} visual={i.visual} name={i.title} photo={i.photo} />
             </div>
-          );
-        })}
+            <div className="fl-label"><strong>{i.title}</strong></div>
+          </div>
+        ))}
       </div>
-      {!shownFolders.length && !shownItems.length && <p className="empty">{q ? "Nada encontrado." : "Pasta vazia. Arraste cadernos para cá ou use ⋮ → Mover para."}</p>}
+      {!shownFolders.length && !shownItems.length && <p className="empty">{q ? "Nada encontrado." : "Pasta vazia."}</p>}
+
+      {selected.length > 0 && (
+        <>
+          <div className="fl-space" />
+          <div className="fl-dock">
+            <p>
+              <strong>{selected.length} selecionado{selected.length > 1 ? "s" : ""}: arraste ou toque na pasta</strong>
+              <button onClick={() => setSelected([])}>Cancelar</button>
+            </p>
+            <div>
+              {here && <button data-drop="root" className={overClass("root")} onClick={() => void move("item", selected, null)}>Tirar das pastas</button>}
+              {folders.filter((f) => f.id !== here).map((f) => (
+                <button key={f.id} data-drop={f.id} className={overClass(f.id)} onClick={() => tapFolder(f.id)}>{f.name}</button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       {ghost && <div className="fl-ghost" style={{ left: ghost.x, top: ghost.y }}>{ghost.label}</div>}
 
-      {sheet && (
-        <div className="fl-veil" onClick={() => setSheet(null)}>
+      {edit && (
+        <div className="fl-veil" onClick={() => setEdit(null)}>
           <div className="fl-sheet" onClick={(e) => e.stopPropagation()}>
-            {(sheet.mode === "new" || sheet.target.kind === "folder") && (
-              <form onSubmit={save}>
-                <input value={name} autoFocus={sheet.mode === "new"} placeholder="Nome: 4º semestre, Farmacologia…" onChange={(e) => setName(e.target.value)} />
-                <div className="fl-tints">
-                  {TINTS.map((t) => (
-                    <button type="button" key={t} aria-label={`Cor ${t}`} aria-pressed={t === color} style={{ background: t }} onClick={() => setColor(t)} />
-                  ))}
-                </div>
-                <button className="primary" type="submit" disabled={!name.trim()}>Salvar</button>
-              </form>
-            )}
-            {sheet.mode === "edit" && (
-              <>
-                <p>Mover para</p>
-                <div className="fl-dest">
-                  <button onClick={() => { void move(sheet.target, null); setSheet(null); }}>Todos (fora das pastas)</button>
-                  {folders
-                    .filter((f) => sheet.target.kind === "item" || !isInside(f.id, sheet.target.id))
-                    .map((f) => (
-                      <button key={f.id} onClick={() => { void move(sheet.target, f.id); setSheet(null); }}>{f.name}</button>
-                    ))}
-                </div>
-                {sheet.target.kind === "folder" && <button className="fl-delete" onClick={() => remove(sheet.target.id)}>Apagar pasta (o conteúdo é mantido)</button>}
-              </>
-            )}
+            <form onSubmit={save}>
+              <input value={name} autoFocus={!edit.id} placeholder="Nome: 4º semestre, Farmacologia…" onChange={(e) => setName(e.target.value)} />
+              <div className="fl-tints">
+                {TINTS.map((t) => (
+                  <button type="button" key={t} aria-label={`Cor ${t}`} aria-pressed={t === color} style={{ background: t }} onClick={() => setColor(t)} />
+                ))}
+              </div>
+              <button className="primary" type="submit" disabled={!name.trim()}>Salvar</button>
+            </form>
+            {edit.id && <button className="fl-delete" onClick={() => edit.id && void remove(edit.id)}>Apagar pasta (o conteúdo é mantido)</button>}
           </div>
         </div>
       )}
