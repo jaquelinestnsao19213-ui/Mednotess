@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { ART, coverSvg } from "./notebook-covers";
 import { CUTE, CUTE_LAYOUTS } from "./cute-covers";
 import { CoverArt, MiniCalendar, defaultStyle } from "./NotebookCover";
+import { useLetterResize } from "./useLetterResize";
 import "./notebook-stickers.css";
 import "./notebook-header.css";
 
@@ -72,6 +73,7 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
   const title=value.coverTitle??head?.name??"Meu caderno";
   const year=value.coverYear??String(new Date().getFullYear());
   const letterSize=value.coverLetterSize??96;
+  useLetterResize(style==="veludo",letterSize,(coverLetterSize)=>onChange({...value,coverLetterSize}));
   function chooseTheme(theme:typeof themes[number]) {
     onChange({...value,coverStyle:theme.style,coverVariant:0,stickerPack:theme.id,stickers:stickerPacks[theme.id].slice(0,4).map((s)=>s[0]),widgetColor:theme.id==="wellness"?"#718b76":theme.id==="girly"?"#bd8296":theme.id==="dreamy"?"#9687ae":theme.id==="elegant"?"#805064":theme.id==="cozy"?"#9a7e74":"#8d826d"});
   }
@@ -90,7 +92,6 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
       {cute&&CUTE_LAYOUTS.map((layout,l)=><div key={layout} style={thumbs}>{cute.v.map((_,i)=>thumb(cute.id,l*3+i,layout))}</div>)}
       {art&&<><div className="nb-custom-label">Variações de cor da capa</div><div className="nb-cover-variants">{art.v.map((v,i)=><button type="button" key={i} aria-label={"Variação "+(i+1)} aria-pressed={variant===i} onClick={()=>onChange({...value,coverVariant:i})} style={{background:`linear-gradient(135deg,${v[0]},${v[1]})`}}/>)}</div></>}
       {(art||cute)&&<div className="nb-calendar-config"><label>Nome da capa<input value={title} maxLength={32} onChange={(e)=>onChange({...value,coverTitle:e.target.value})}/></label><label>Ano<input value={year} maxLength={4} inputMode="numeric" onChange={(e)=>onChange({...value,coverYear:e.target.value})}/></label></div>}
-      {style==="veludo"&&<div className="nb-calendar-config"><label>Tamanho da letra<input type="range" min={48} max={200} step={4} value={letterSize} onChange={(e)=>onChange({...value,coverLetterSize:Number(e.target.value)})}/></label><div style={{width:120}}><CoverArt id={id} visual={{...value,coverStyle:"veludo"}} name={title}/></div></div>}
       <div className="nb-custom-label"><Sticker size={15}/> Cartela de adesivos · {currentTheme.label}</div>
       <p className="nb-widget-settings-hint">Escolha os adesivos que vão aparecer na decoração do seu caderno. Você pode trocar a cartela quando quiser.</p>
       <div className="nb-sticker-picker">{pack.slice(0,8).map(([key,emoji,label])=><button type="button" key={key} className="nb-sticker-choice" aria-pressed={selectedStickers.includes(key)} onClick={()=>onChange({...value,stickers:selectedStickers.includes(key)?selectedStickers.filter((s)=>s!==key):[...selectedStickers,key],stickerPack:currentPack})}><span>{emoji}</span><small>{label}</small></button>)}</div>

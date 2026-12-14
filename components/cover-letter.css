@@ -1,0 +1,4 @@
+/* Letra da capa redimensionável por toque */
+.subject-banner-art svg text{user-select:none;-webkit-user-select:none}
+.subject-banner-art[data-sizing]{touch-action:none;cursor:ns-resize;outline:2px dashed #e6c98a;outline-offset:-6px}
+.subject-banner-art[data-sizing]::after{content:"Arraste para cima ou para baixo · ou pince";position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;padding:5px 10px;border-radius:999px;background:rgba(255,254,250,.92);color:#4f2030;font-size:.7rem;pointer-events:none}
