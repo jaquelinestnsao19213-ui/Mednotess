@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { drawItem, drawItems, hitItem } from "./draw";
+import { organizeHighlights } from "./highlighter-organize";
 import NoteCard from "./NoteCard";
 import PdfStickers from "./PdfStickers";
 import ReadOnlyNote from "./ReadOnlyNote";
@@ -888,6 +889,22 @@ function PdfPageView(p: PageProps) {
     setSelIds([]);
   }
 
+  // Organiza somente os marca-textos escolhidos: une sobreposições/pequenos intervalos
+  // na mesma linha e preserva a cor, a espessura e o histórico de desfazer.
+  function organizeSelection() {
+    const picked = new Set(selIds);
+    const before = annRef.current;
+    const oldMarkers = before.items.filter(
+      (it): it is InkItem => it.kind === "ink" && it.tool === "highlighter" && picked.has(it.id)
+    );
+    if (!oldMarkers.length) return;
+    const organized = organizeHighlights(oldMarkers, height / width);
+    if (!organized.length) return;
+    const oldIds = new Set(oldMarkers.map((it) => it.id));
+    commitOp(opTextChange(n, { rmItems: oldMarkers, addItems: organized, rmTexts: [], addTexts: [] }));
+    setSelIds([...selIds.filter((id) => !oldIds.has(id)), ...organized.map((it) => it.id)]);
+  }
+
   // ---------- Corrigir o texto convertido, direto no lugar ----------
   function openEdit(ids: string[]) {
     const want = new Set(ids);
@@ -1093,6 +1110,7 @@ function PdfPageView(p: PageProps) {
   const hasPen = p.ann.items.some((it) => it.kind === "ink" && it.tool === "pen");
   const selHasText = selIds.some((id) => texts.some((t) => t.id === id));
   const selHasPen = selIds.some((id) => p.ann.items.some((it) => it.kind === "ink" && it.tool === "pen" && it.id === id));
+  const selHasMarker = selIds.some((id) => p.ann.items.some((it) => it.kind === "ink" && it.tool === "highlighter" && it.id === id));
   const showConv = active && p.editable && (p.tool === "pen" || p.tool === "lasso") && (hasPen || convOpen || prefs.autoOn);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   const chipBtn: React.CSSProperties = { fontWeight: 700 };
@@ -1327,6 +1345,7 @@ function PdfPageView(p: PageProps) {
                   {selHasText && <button type="button" className="pdfnb-btn on" style={chipBtn} onClick={() => openEdit(selIds)}>✏ Corrigir texto</button>}
                   {selHasPen && <button type="button" className="pdfnb-btn" onClick={keepAsDrawing}>Manter como desenho</button>}
                   {selHasPen && <button type="button" className="pdfnb-btn" onClick={forceText}>Converter como texto</button>}
+                  {selHasMarker && <button type="button" className="pdfnb-btn on" style={chipBtn} onClick={organizeSelection}>Suavizar e organizar</button>}
                   <button type="button" className="pdfnb-btn" onClick={deleteSelection}>Excluir seleção</button>
                   <button type="button" className="pdfnb-btn" onClick={() => setSelIds([])}>Soltar</button>
                 </div>
