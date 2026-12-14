@@ -381,9 +381,10 @@ function PageView({ id }: { id: string }) {
   const ownPhoto = typeof visual.bannerPhoto === "string" ? visual.bannerPhoto : "";
   // Páginas antigas: sem capa ilustrada, a foto da capa continua aparecendo no banner.
   const photo = ownPhoto || (!visual.coverStyle ? page.cover_url ?? "" : "");
-  // Nos cadernos, o nome já aparece na capa: o título abaixo dela só fica quando o banner é uma foto sem título.
-  const titleOnCover = (isLesson || page.type === "notebook" || page.type === "page")
-    && (!photo || (Array.isArray(visual.bannerDecor) && (visual.bannerDecor as Decor[]).some((d) => d.k === "title")));
+  // Título abaixo da capa: a usuária escolhe no menu •••. Sem escolha, nos cadernos ele some quando o nome já está na capa.
+  const notebookView = isLesson || page.type === "notebook" || page.type === "page";
+  const nameOnCover = !photo || (Array.isArray(visual.bannerDecor) && (visual.bannerDecor as Decor[]).some((d) => d.k === "title"));
+  const hideTitle = notebookView && (typeof visual.showTitle === "boolean" ? !visual.showTitle : nameOnCover);
   const height = typeof visual.bannerH === "number" && Number.isFinite(visual.bannerH) ? clamp(visual.bannerH, 70, 360) : null;
   const stored: BannerView = photo
     ? {
@@ -584,6 +585,7 @@ function PageView({ id }: { id: string }) {
             <details className="subject-action-menu" ref={menuRef}>
               <summary aria-label="Mais ações">•••</summary>
               <div className="subject-action-popover">
+                {notebookView && <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBanner({ showTitle: hideTitle }); }}>{hideTitle ? "Mostrar título abaixo da capa" : "Ocultar título abaixo da capa"}</button>}
                 <button type="button" onClick={() => coverInput.current?.click()}>{photo ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
                 {ownPhoto && <button type="button" onClick={() => setBanner({ bannerPhoto: null })}>Banner acompanha a capa</button>}
                 {ownPhoto && <button type="button" onClick={() => { const v = { ...visual }; delete v.coverStyle; update({ cover_url: ownPhoto, props: { ...page.props, visual: v } }); }}>Usar esta foto também na capa</button>}
@@ -606,7 +608,7 @@ function PageView({ id }: { id: string }) {
 
       <div
         className="titlebar"
-        style={titleOnCover ? { margin: 0 } : undefined}
+        style={hideTitle ? { margin: 0 } : undefined}
         onClick={(e) => {
           // Tocar na miniatura do caderno abre a personalização (capa, estilo, adesivos)
           if ((e.target as HTMLElement).closest(".nbc-side.cover-side")) document.querySelector<HTMLButtonElement>(".nb-custom-head button")?.click();
@@ -624,7 +626,7 @@ function PageView({ id }: { id: string }) {
             {page.icon}
           </button>
         )}
-        {!titleOnCover && (
+        {!hideTitle && (
           <div className="titlebar-text">
             <textarea
               className="title-input display"
