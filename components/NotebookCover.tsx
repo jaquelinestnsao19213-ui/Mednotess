@@ -5,7 +5,7 @@ import { ART, coverSvg } from "./notebook-covers";
 import { CUTE, cuteSvg } from "./cute-covers";
 import "./notebook-cover.css";
 
-export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string };
+export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string; coverLetterSize?: number };
 
 const SIMPLE: Record<string, string> = { paper: "#e9e1d3,#c9bba6", olive: "#d7ddce,#879681", ink: "#263849,#536879", clay: "#e6c9b8,#b87962", midnight: "#172433,#34485d" };
 
@@ -19,7 +19,7 @@ export function CoverArt({ id, visual, name, photo }: { id: string; visual?: Cov
   if (!style && photo) return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} style={{ backgroundImage: `url("${photo}")` }} />;
   if (style && SIMPLE[style]) return <div className="nbc-art" style={{ background: `linear-gradient(135deg,${SIMPLE[style]})` }} />;
   const draw = CUTE.some((c) => c.id === style) ? cuteSvg : coverSvg;
-  const svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), uid);
+  const svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), uid, visual?.coverLetterSize);
   return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 

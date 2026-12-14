@@ -12,7 +12,7 @@ import "./notebook-stickers.css";
 import "./notebook-header.css";
 
 type Settings = {
-  coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string;
+  coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string; coverLetterSize?:number;
   theme?:"light"|"midnight"; widgets?:string[]; widgetColor?:string;
   stickers?:string[]; stickerPack?:string;
   calendar?:{enabled?:boolean;color?:string;title?:string};
@@ -71,6 +71,7 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
   const variant=value.coverVariant??0;
   const title=value.coverTitle??head?.name??"Meu caderno";
   const year=value.coverYear??String(new Date().getFullYear());
+  const letterSize=value.coverLetterSize??96;
   function chooseTheme(theme:typeof themes[number]) {
     onChange({...value,coverStyle:theme.style,coverVariant:0,stickerPack:theme.id,stickers:stickerPacks[theme.id].slice(0,4).map((s)=>s[0]),widgetColor:theme.id==="wellness"?"#718b76":theme.id==="girly"?"#bd8296":theme.id==="dreamy"?"#9687ae":theme.id==="elegant"?"#805064":theme.id==="cozy"?"#9a7e74":"#8d826d"});
   }
@@ -89,6 +90,7 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
       {cute&&CUTE_LAYOUTS.map((layout,l)=><div key={layout} style={thumbs}>{cute.v.map((_,i)=>thumb(cute.id,l*3+i,layout))}</div>)}
       {art&&<><div className="nb-custom-label">Variações de cor da capa</div><div className="nb-cover-variants">{art.v.map((v,i)=><button type="button" key={i} aria-label={"Variação "+(i+1)} aria-pressed={variant===i} onClick={()=>onChange({...value,coverVariant:i})} style={{background:`linear-gradient(135deg,${v[0]},${v[1]})`}}/>)}</div></>}
       {(art||cute)&&<div className="nb-calendar-config"><label>Nome da capa<input value={title} maxLength={32} onChange={(e)=>onChange({...value,coverTitle:e.target.value})}/></label><label>Ano<input value={year} maxLength={4} inputMode="numeric" onChange={(e)=>onChange({...value,coverYear:e.target.value})}/></label></div>}
+      {style==="veludo"&&<div className="nb-calendar-config"><label>Tamanho da letra<input type="range" min={48} max={200} step={4} value={letterSize} onChange={(e)=>onChange({...value,coverLetterSize:Number(e.target.value)})}/></label><div style={{width:120}}><CoverArt id={id} visual={{...value,coverStyle:"veludo"}} name={title}/></div></div>}
       <div className="nb-custom-label"><Sticker size={15}/> Cartela de adesivos · {currentTheme.label}</div>
       <p className="nb-widget-settings-hint">Escolha os adesivos que vão aparecer na decoração do seu caderno. Você pode trocar a cartela quando quiser.</p>
       <div className="nb-sticker-picker">{pack.slice(0,8).map(([key,emoji,label])=><button type="button" key={key} className="nb-sticker-choice" aria-pressed={selectedStickers.includes(key)} onClick={()=>onChange({...value,stickers:selectedStickers.includes(key)?selectedStickers.filter((s)=>s!==key):[...selectedStickers,key],stickerPack:currentPack})}><span>{emoji}</span><small>{label}</small></button>)}</div>
@@ -100,6 +102,6 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
       <div className="nb-custom-label"><CalendarDays size={15}/> Calendário</div><label className="nb-calendar-toggle"><input type="checkbox" checked={calendar.enabled??true} onChange={(e)=>onChange({...value,calendar:{...calendar,enabled:e.target.checked},widgets:e.target.checked?[...new Set([...selectedWidgets,"calendar"])]:selectedWidgets.filter((item)=>item!=="calendar")})}/> Mostrar calendário mensal</label>
       {(calendar.enabled??true)&&<div className="nb-calendar-config"><label>Nome do calendário<input value={calendar.title??"Meu calendário"} onChange={(e)=>onChange({...value,calendar:{...calendar,title:e.target.value}})}/></label><div className="nb-calendar-colors">{colors.map((c)=><button type="button" key={c} aria-label={"Cor "+c} aria-pressed={(calendar.color??colors[0])===c} style={{background:c}} onClick={()=>onChange({...value,calendar:{...calendar,color:c}})}/>)}</div></div>}
     </div>}
-    {head?<>{createPortal(<div className="nbc-side cover-side"><CoverArt id={id} visual={value} name={head.name}/></div>,head.el)}{(calendar.enabled??true)&&selectedWidgets.includes("calendar")&&createPortal(<div className="nbc-side cal-side"><MiniCalendar title={calendar.title||"Meu calendário"} color={calendar.color??colors[0]} marks={head.marks}/></div>,head.el)}</>:art?<div role="img" aria-label={`Capa ${cover.label}: ${title} ${year}`} style={{width:"min(220px,70%)",margin:"12px auto"}} dangerouslySetInnerHTML={{__html:coverSvg(art.id,variant,title,year,"preview")}}/>:<div className="nb-cover-preview" style={{background:cover.tone}}><span>MEDNOTES · CADERNO</span><strong>{cover.label}</strong></div>}
+    {head?<>{createPortal(<div className="nbc-side cover-side"><CoverArt id={id} visual={value} name={head.name}/></div>,head.el)}{(calendar.enabled??true)&&selectedWidgets.includes("calendar")&&createPortal(<div className="nbc-side cal-side"><MiniCalendar title={calendar.title||"Meu calendário"} color={calendar.color??colors[0]} marks={head.marks}/></div>,head.el)}</>:art?<div role="img" aria-label={`Capa ${cover.label}: ${title} ${year}`} style={{width:"min(220px,70%)",margin:"12px auto"}} dangerouslySetInnerHTML={{__html:coverSvg(art.id,variant,title,year,"preview",letterSize)}}/>:<div className="nb-cover-preview" style={{background:cover.tone}}><span>MEDNOTES · CADERNO</span><strong>{cover.label}</strong></div>}
   </section>;
 }

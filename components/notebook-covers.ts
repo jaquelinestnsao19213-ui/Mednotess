@@ -25,7 +25,7 @@ function flower(x: number, y: number, r: number, c: string) {
 }
 const leaf = (x: number, y: number, a: number, c: string) => `<ellipse cx="${x}" cy="${y}" rx="14" ry="5.5" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`;
 
-export function coverSvg(id: string, variant: number, title: string, year: string, uid: string): string {
+export function coverSvg(id: string, variant: number, title: string, year: string, uid: string, letterSize = 96): string {
   const st = ART.find((a) => a.id === id) ?? ART[0];
   const [c1, c2, ink] = st.v[variant] ?? st.v[0];
   const k = st.id;
@@ -61,7 +61,7 @@ export function coverSvg(id: string, variant: number, title: string, year: strin
     d += `<filter id="b${uid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="24"/></filter>`;
     b += `<g filter="url(#b${uid})" opacity=".8"><circle cx="70" cy="90" r="80" fill="${c1}"/><circle cx="240" cy="160" r="85" fill="${c2}"/><circle cx="130" cy="320" r="90" fill="${c1}" opacity=".6"/></g>`;
   }
-  if (k === "veludo") b += line("M20 20H280V380H20Z", ink, 1.6) + line("M28 28H272V372H28Z", ink, 0.8) + `<text x="150" y="200" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="96" fill="${ink}">${esc((title.trim()[0] ?? "M").toUpperCase())}</text>`;
+  if (k === "veludo") b += line("M20 20H280V380H20Z", ink, 1.6) + line("M28 28H272V372H28Z", ink, 0.8) + `<text x="150" y="${168 + letterSize / 3}" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="${letterSize}" fill="${ink}">${esc((title.trim()[0] ?? "M").toUpperCase())}</text>`;
   if (k === "xadrez") {
     d += `<pattern id="x${uid}" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#fff" opacity=".38"/><rect width="20" height="40" fill="#fff" opacity=".38"/></pattern>`;
     b += `<rect width="300" height="400" fill="url(#x${uid})"/><rect x="36" y="292" width="228" height="86" rx="8" fill="#fbf6f1"/>`;
