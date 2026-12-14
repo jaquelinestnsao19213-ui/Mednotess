@@ -16,6 +16,7 @@ type Stroke = {
 export function organizeHighlights(items: InkItem[], ratio: number): InkItem[] {
   if (!items.length || !Number.isFinite(ratio) || ratio <= 0) return items;
 
+  const result: InkItem[] = [];
   const byStyle = new Map<string, Stroke[]>();
   for (const item of items) {
     if (item.tool !== "highlighter" || item.pts.length < 4) {
@@ -38,7 +39,6 @@ export function organizeHighlights(items: InkItem[], ratio: number): InkItem[] {
     byStyle.set(key, list);
   }
 
-  const result: InkItem[] = [];
   for (const strokes of byStyle.values()) {
     const sorted = [...strokes].sort((a, b) => a.centerY - b.centerY || a.minX - b.minX);
     const rows: Stroke[][] = [];
