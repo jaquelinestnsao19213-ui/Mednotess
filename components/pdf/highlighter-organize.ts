@@ -40,12 +40,10 @@ export function organizeHighlights(items: InkItem[], ratio: number): InkItem[] {
     const sorted = [...strokes].sort((a, b) => a.centerY - b.centerY || a.minX - b.minX);
     const rows: Stroke[][] = [];
     for (const stroke of sorted) {
-      const row = rows.findLast((candidate) => {
-        const center = candidate.reduce((sum, s) => sum + s.centerY, 0) / candidate.length;
-        const width = Math.max(stroke.width, ...candidate.map((s) => s.width));
-        return Math.abs(stroke.centerY - center) <= width * 0.8;
-      });
-      if (row) row.push(stroke);
+      const row = rows[rows.length - 1];
+      const center = row ? row.reduce((sum, s) => sum + s.centerY, 0) / row.length : 0;
+      const width = row ? Math.max(stroke.width, ...row.map((s) => s.width)) : stroke.width;
+      if (row && Math.abs(stroke.centerY - center) <= width * 0.8) row.push(stroke);
       else rows.push([stroke]);
     }
 
