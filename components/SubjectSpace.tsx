@@ -384,9 +384,7 @@ export default function SubjectSpace({ id }: { id: string }) {
       }}
     >
       <summary className="subject-merged-summary">
-        <span className="subject-eyebrow">ESPAÇO DE ESTUDO</span>
-        <strong>Assuntos e aulas</strong>
-        <span className="subject-count">{topics.length} {topics.length === 1 ? "assunto" : "assuntos"}</span>
+        <strong>Assuntos</strong>
       </summary>
 
       {error && <p className="notice">{error}</p>}
