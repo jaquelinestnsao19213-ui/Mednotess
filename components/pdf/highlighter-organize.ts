@@ -18,7 +18,10 @@ export function organizeHighlights(items: InkItem[], ratio: number): InkItem[] {
 
   const byStyle = new Map<string, Stroke[]>();
   for (const item of items) {
-    if (item.tool !== "highlighter" || item.pts.length < 4) continue;
+    if (item.tool !== "highlighter" || item.pts.length < 4) {
+      result.push(item);
+      continue;
+    }
     const xs: number[] = [];
     const ys: number[] = [];
     for (let i = 0; i + 1 < item.pts.length; i += 2) {
