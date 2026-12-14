@@ -1,63 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CalendarDays, Palette, SunMoon, Sparkles, Sticker } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
+import { CalendarDays, Check, ChevronLeft, Droplet, Eye, Plus, SunMoon, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { ART, coverSvg } from "./notebook-covers";
-import { CUTE, CUTE_LAYOUTS } from "./cute-covers";
-import { CoverArt, MiniCalendar, defaultStyle } from "./NotebookCover";
+import { PREMIUM, type Premium } from "./premium-covers";
+import { CoverArt, MiniCalendar, defaultStyle, hasMonogram } from "./NotebookCover";
 import { useLetterResize } from "./useLetterResize";
 import "./notebook-stickers.css";
 import "./notebook-header.css";
+import "./notebook-personalizer.css";
 
 type Settings = {
   coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string; coverLetterSize?:number; coverLetterX?:number; coverLetterY?:number;
   theme?:"light"|"midnight"; widgets?:string[]; widgetColor?:string;
-  stickers?:string[]; stickerPack?:string;
+  stickers?:string[]; stickerPack?:string; bannerPhoto?:string|null;
   calendar?:{enabled?:boolean;color?:string;title?:string};
 };
-const themes = [
-  {id:"girly",label:"Girly",style:"renda",tone:"#f4d5df",description:"Rosa suave, laços e detalhes delicados."},
-  {id:"classic",label:"Classic",style:"linho",tone:"#e9e1d3",description:"Papel texturizado e pequenos detalhes clássicos."},
-  {id:"dreamy",label:"Dreamy",style:"aquarela",tone:"#d9cfe6",description:"Lavanda, tons suaves e atmosfera leve."},
-  {id:"elegant",label:"Elegant",style:"veludo",tone:"#71394b",description:"Vinho profundo e acabamento sofisticado."},
-  {id:"wellness",label:"Wellness",style:"botanico",tone:"#c8d8c8",description:"Verde sálvia, natureza e equilíbrio."},
-  {id:"cozy",label:"Cozy",style:"marmore",tone:"#b9aaa7",description:"Neutros quentes para um espaço acolhedor."},
-];
-type StickerItem = [string,string,string];
-const stickerPacks:Record<string,StickerItem[]> = {
-  wellness:[["avocado","🥑","Abacate"],["matcha","🍵","Matcha"],["glasses","🕶️","Óculos"],["tennis","🎾","Tênis"],["headphones","🎧","Fones"],["weights","🏋️","Treino"],["journal","📔","Diário"],["skincare","🧴","Skincare"],["flower","🌿","Folhas"],["water","💧","Água"],["sun","☀️","Sol"],["heart","💚","Coração"]],
-  girly:[["bow","🎀","Laço"],["tulip","🌷","Tulipa"],["ballet","🩰","Ballet"],["heart","💗","Coração"],["mirror","🪞","Espelho"],["cupcake","🧁","Doce"],["letter","💌","Carta"],["sparkle","✨","Brilho"],["pearl","🤍","Pérola"],["butterfly","🦋","Borboleta"],["lipstick","💄","Batom"],["flower","🌸","Flor"]],
-  classic:[["books","📚","Livros"],["coffee","☕","Café"],["pen","🖋️","Caneta"],["clock","🕰️","Relógio"],["key","🗝️","Chave"],["paper","📰","Jornal"],["feather","🪶","Pena"],["bear","🧸","Urso"],["glasses","👓","Óculos"],["rose","🥀","Rosa"],["tea","🫖","Chá"],["star","⭐","Estrela"]],
-  dreamy:[["cloud","☁️","Nuvem"],["moon","🌙","Lua"],["star","⭐","Estrela"],["butterfly","🦋","Borboleta"],["bubbles","🫧","Bolhas"],["lavender","🪻","Lavanda"],["wings","🪽","Asas"],["comet","💫","Cometa"],["rainbow","🌈","Arco-íris"],["crystal","🔮","Cristal"],["flower","🌸","Flor"],["heart","💜","Coração"]],
-  elegant:[["candle","🕯️","Vela"],["ring","💍","Anel"],["rose","🥀","Rosa"],["fan","🪭","Leque"],["needle","🪡","Bordado"],["heart","🖤","Coração"],["wine","🍷","Taça"],["sparkle","✨","Brilho"],["pearl","🤍","Pérola"],["perfume","🧴","Perfume"],["ribbon","🎗️","Fita"],["flower","🌹","Flor"]],
-  cozy:[["yarn","🧶","Tricô"],["socks","🧦","Meias"],["leaves","🍂","Outono"],["book","📖","Livro"],["tea","🫖","Chá"],["candle","🕯️","Vela"],["cookie","🍪","Cookie"],["cat","🐈","Gato"],["coffee","☕","Café"],["blanket","🧣","Cachecol"],["mushroom","🍄","Cogumelo"],["heart","🤎","Coração"]],
-};
-const colors=["#526d62","#7b8fa8","#a87562","#a18a55","#776b91","#bd7180"];
-const widgetOptions=[
-  {id:"calendar",label:"Calendário",detail:"Visualize aulas e datas importantes."},
-  {id:"checklist",label:"Foco da semana",detail:"Checklist de prioridades."},
-  {id:"habits",label:"Meus hábitos",detail:"Acompanhe pequenas rotinas."},
-  {id:"notes",label:"Notas rápidas",detail:"Um bloco livre para lembretes."},
-  {id:"quote",label:"Frase inspiradora",detail:"Um detalhe decorativo no seu caderno."},
-];
+const FILTERS = [["todos","Todos"],["classico","Clássico"],["minimalista","Minimalista"],["academico","Acadêmico"],["botanico","Botânico"],["moderno","Moderno"]];
+const colors = ["#3f5a4c","#9caa98","#cdb8a7","#c99aa0","#a18787","#958aa3","#38465a"];
+
 export default function NotebookPersonalization({value,onChange}:{value:Settings;onChange:(next:Settings)=>void}) {
-  const [open,setOpen]=useState(false);
-  const calendar=value.calendar??{};
-  const selectedWidgets=value.widgets??(calendar.enabled===false?["checklist"]:["calendar","checklist"]);
-  const currentTheme=themes.find((theme)=>theme.style===value.coverStyle)??themes[4];
-  const currentPack=value.stickerPack??currentTheme.id;
-  const pack=stickerPacks[currentPack]??stickerPacks.wellness;
-  const selectedStickers=value.stickers??pack.slice(0,4).map((sticker)=>sticker[0]);
+  const {id} = useParams<{id:string}>();
+  const [open,setOpen] = useState(false);
+  // Só o que foi alterado na tela: ao salvar, o resto da página continua como está.
+  const [patch,setPatch] = useState<Settings>({});
+  const [filter,setFilter] = useState("todos");
+  const [detail,setDetail] = useState(false);
+  const [confirmExit,setConfirmExit] = useState(false);
+  const [head,setHead] = useState<{el:Element;name:string;marks:string[]}|null>(null);
+  const draft:Settings = {...value,...patch};
+  const set = (next:Settings) => { setConfirmExit(false); setPatch((p)=>({...p,...next})); };
+  const calendar = draft.calendar ?? {};
+  const calendarOn = calendar.enabled ?? true;
+  const widgets = draft.widgets ?? (calendarOn ? ["calendar","checklist"] : ["checklist"]);
+  const style = draft.coverStyle ?? defaultStyle(id);
+  const cover = PREMIUM.find((c)=>c.id===style);
+  const variant = draft.coverVariant ?? 0;
+  const name = head?.name ?? "Meu caderno";
+  const accent = draft.widgetColor ?? colors[0];
+  const now = new Date().getFullYear();
+  const year = draft.coverYear ?? String(now);
+  const years = Array.from(new Set([year, ...Array.from({length:8},(_,i)=>String(now-3+i))])).sort();
+  const dirty = Object.keys(patch).length > 0;
+
   useEffect(()=>{document.documentElement.dataset.notebookTheme=value.theme==="midnight"?"midnight":"light";return()=>{delete document.documentElement.dataset.notebookTheme};},[value.theme]);
-  const {id}=useParams<{id:string}>();
-  const [head,setHead]=useState<{el:Element;name:string;marks:string[]}|null>(null);
   useEffect(()=>{
     let alive=true;
     (async()=>{
-      const {data:page}=await supabase.from("pages").select("title,type,parent_id").eq("id",id).maybeSingle();
+      const {data:page}=await supabase.from("pages").select("title,type").eq("id",id).maybeSingle();
       if(!page||(page.type!=="notebook"&&page.type!=="page"&&page.type!=="lesson"))return;
       const {data:kids}=await supabase.from("pages").select("props").eq("parent_id",id);
       const el=document.querySelector(".titlebar");
@@ -65,44 +57,84 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
     })();
     return()=>{alive=false};
   },[id]);
-  const style=value.coverStyle??(head?defaultStyle(id):"botanico");
-  const cover=themes.find((t)=>t.style===style)??themes[0];
-  const art=ART.find((a)=>a.id===style);
-  const cute=CUTE.find((a)=>a.id===style);
-  const variant=value.coverVariant??0;
-  const title=value.coverTitle??head?.name??"Meu caderno";
-  const year=value.coverYear??String(new Date().getFullYear());
-  const letterSize=value.coverLetterSize??96;
-  useLetterResize(style==="veludo",{size:letterSize,x:value.coverLetterX??0,y:value.coverLetterY??0},(l)=>onChange({...value,coverLetterSize:l.size,coverLetterX:l.x,coverLetterY:l.y}));
-  function chooseTheme(theme:typeof themes[number]) {
-    onChange({...value,coverStyle:theme.style,coverVariant:0,stickerPack:theme.id,stickers:stickerPacks[theme.id].slice(0,4).map((s)=>s[0]),widgetColor:theme.id==="wellness"?"#718b76":theme.id==="girly"?"#bd8296":theme.id==="dreamy"?"#9687ae":theme.id==="elegant"?"#805064":theme.id==="cozy"?"#9a7e74":"#8d826d"});
-  }
-  const thumbs={display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(76px,1fr))",gap:10,margin:"8px 0 14px"} as const;
-  const thumb=(coverStyle:string,coverVariant:number,label:string)=><button type="button" key={coverStyle+coverVariant} className="nbc-thumb" aria-label={label} aria-pressed={style===coverStyle&&variant===coverVariant} onClick={()=>onChange({...value,coverStyle,coverVariant})} style={{padding:3,border:style===coverStyle&&variant===coverVariant?"2px solid #bd7180":"2px solid transparent",borderRadius:10,background:"transparent",color:"inherit",cursor:"pointer",fontSize:".68rem"}}><CoverArt id={id} visual={{coverStyle,coverVariant}} name={label}/><small>{label}</small></button>;
+  useEffect(()=>{
+    if(!open)return;
+    const before=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    return()=>{document.body.style.overflow=before};
+  },[open]);
+  const saved = value.coverStyle ?? defaultStyle(id);
+  useLetterResize(!open && hasMonogram(saved),{size:value.coverLetterSize??96,x:value.coverLetterX??0,y:value.coverLetterY??0},(l)=>onChange({...value,coverLetterSize:l.size,coverLetterX:l.x,coverLetterY:l.y}));
+
+  const close = () => { setOpen(false); setPatch({}); setDetail(false); setConfirmExit(false); };
+  const back = () => { if(dirty&&!confirmExit) setConfirmExit(true); else close(); };
+  const save = () => {
+    if(dirty){
+      const next={...draft};
+      if(next.coverTitle!==undefined&&!next.coverTitle.trim()) delete next.coverTitle;
+      onChange(next);
+    }
+    close();
+  };
+  const choose = (c:Premium) => set({coverStyle:c.id,coverVariant:0,stickerPack:c.pack,widgetColor:c.accent});
+  const setCalendar = (next:NonNullable<Settings["calendar"]>) => set({calendar:{...calendar,...next}});
+  const art = (visual:Settings) => <CoverArt id={id} visual={visual} name={name}/>;
+  const book = <div className="npz-book">{art(draft)}<i aria-hidden/></div>;
+  const list = PREMIUM.filter((c)=>filter==="todos"||c.cats.includes(filter));
+
+  const sheet = <div className="npz" data-mode={draft.theme==="midnight"?"midnight":"light"} role="dialog" aria-modal="true" aria-label="Personalizar caderno" style={{"--npz-accent":accent} as CSSProperties} onKeyDown={(e)=>{if(e.key==="Escape"){if(detail)setDetail(false);else back();}}}>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap"/>
+    <header className="npz-top">
+      <button type="button" className="npz-back" aria-label="Voltar" autoFocus onClick={back}><ChevronLeft size={22}/></button>
+      <div><h2>Personalizar caderno</h2><p>Crie um caderno único, do seu jeito</p></div>
+      <button type="button" className="npz-save" onClick={save}><Check size={17}/> Salvar</button>
+    </header>
+    {confirmExit&&<div className="npz-confirm" role="alert">Há mudanças não salvas. <button type="button" onClick={close}>Descartar</button></div>}
+    <div className="npz-body">
+      <div className="npz-stage">
+        <div className="npz-arch">{book}</div>
+        <button type="button" className="npz-zoom" onClick={()=>setDetail(true)}><Eye size={17}/> Ver detalhes</button>
+        {draft.bannerPhoto&&<small>O banner desta página usa uma foto. A capa aparece nas miniaturas.</small>}
+      </div>
+      <div className="npz-controls">
+        <section className="npz-card npz-fields">
+          <label>Nome na capa<input value={draft.coverTitle??name} maxLength={32} onChange={(e)=>set({coverTitle:e.target.value})}/></label>
+          <label>Ano<select value={year} onChange={(e)=>set({coverYear:e.target.value})}>{years.map((y)=><option key={y}>{y}</option>)}</select></label>
+        </section>
+        <section className="npz-card">
+          <h3>Escolha seu estilo</h3>
+          <div className="npz-chips">{FILTERS.map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}</div>
+          <div className="npz-grid">
+            {value.coverStyle&&!value.coverStyle.startsWith("pm-")&&filter==="todos"&&<button type="button" className="npz-thumb" aria-pressed={style===value.coverStyle} onClick={()=>set({coverStyle:value.coverStyle,coverVariant:value.coverVariant??0,stickerPack:value.stickerPack,widgetColor:value.widgetColor})}><span>{art({...draft,coverStyle:value.coverStyle,coverVariant:value.coverVariant??0})}</span><small>Capa atual</small></button>}
+            {list.map((c)=><button type="button" key={c.id} className="npz-thumb" aria-pressed={style===c.id} onClick={()=>choose(c)}><span>{art({...draft,coverStyle:c.id,coverVariant:style===c.id?variant:0,coverLetterSize:96,coverLetterX:0,coverLetterY:0})}{style===c.id&&<b><Check size={13}/></b>}</span><small>{c.label}</small></button>)}
+          </div>
+          {cover&&<div className="npz-material"><p>{cover.note}</p><div className="npz-dots">{cover.v.map((v,i)=><button type="button" key={i} aria-label={"Cor da capa "+(i+1)} aria-pressed={variant===i} style={{background:v[0]}} onClick={()=>set({coverVariant:i})}/>)}</div></div>}
+        </section>
+        <div className="npz-pair">
+          <section className="npz-card">
+            <h3><Droplet size={17}/> Cor de destaque</h3>
+            <div className="npz-dots">{colors.map((c)=><button type="button" key={c} aria-label={"Cor "+c} aria-pressed={accent===c} style={{background:c}} onClick={()=>set({widgetColor:c})}/>)}<label className="npz-plus" aria-label="Outra cor"><Plus size={16}/><input type="color" value={accent} onChange={(e)=>set({widgetColor:e.target.value})}/></label></div>
+          </section>
+          <section className="npz-card">
+            <h3><SunMoon size={17}/> Aparência</h3>
+            <div className="npz-segment">{([["light","Claro"],["midnight","Midnight"]] as const).map(([key,label])=><button type="button" key={key} aria-pressed={(draft.theme??"light")===key} onClick={()=>set({theme:key})}>{label}</button>)}</div>
+          </section>
+        </div>
+        <section className="npz-card">
+          <label className="npz-switch"><CalendarDays size={20}/><span><strong>Calendário</strong><small>Mostrar calendário mensal</small></span><input type="checkbox" role="switch" checked={calendarOn} onChange={(e)=>set({calendar:{...calendar,enabled:e.target.checked},widgets:e.target.checked?Array.from(new Set([...widgets,"calendar"])):widgets.filter((w)=>w!=="calendar")})}/></label>
+          {calendarOn&&<details><summary>Nome e cor do calendário</summary><div className="npz-fields"><label>Nome<input value={calendar.title??"Meu calendário"} onChange={(e)=>setCalendar({title:e.target.value})}/></label><div className="npz-dots">{colors.map((c)=><button type="button" key={c} aria-label={"Cor "+c} aria-pressed={(calendar.color??colors[0])===c} style={{background:c}} onClick={()=>setCalendar({color:c})}/>)}</div></div></details>}
+        </section>
+      </div>
+    </div>
+    {detail&&<div className="npz-detail" onClick={()=>setDetail(false)}><button type="button" aria-label="Fechar detalhes"><X size={20}/></button>{book}<strong>{cover?.label??"Capa atual"}</strong>{cover&&<p>{cover.note}</p>}</div>}
+  </div>;
+
+  const savedCalendar = value.calendar ?? {};
+  const savedWidgets = value.widgets ?? (savedCalendar.enabled===false?["checklist"]:["calendar","checklist"]);
   return <section className="nb-custom">
-    <div className="nb-custom-head"><div><strong>Personalizar caderno</strong><small>Escolha uma identidade visual e decore seu espaço</small></div><button type="button" className="secondary small-btn" onClick={()=>setOpen((v)=>!v)}>{open?"Fechar":"Personalizar"}</button></div>
-    {open&&<div className="nb-custom-panel">
-      <div className="nb-custom-label"><Palette size={15}/> Escolha seu estilo</div>
-      <div className="nb-theme-gallery">{themes.map((theme)=><button type="button" key={theme.id} className="nb-theme-card" aria-pressed={value.coverStyle===theme.style} onClick={()=>chooseTheme(theme)}>
-        <span className={"nb-theme-cover nb-theme-cover-"+theme.id} style={{"--theme-tone":theme.tone} as React.CSSProperties}><span className="nb-theme-cover-band"/><span className="nb-theme-cover-mark">{theme.id==="wellness"?"🌿":theme.id==="girly"?"🎀":theme.id==="classic"?"✦":theme.id==="dreamy"?"☾":theme.id==="elegant"?"♡":"❧"}</span><small>MEDNOTES</small></span><strong>{theme.label}</strong>
-      </button>)}</div>
-      <div className="nb-theme-detail"><div className={"nb-theme-detail-cover nb-theme-cover-"+currentTheme.id} style={{"--theme-tone":currentTheme.tone} as React.CSSProperties}><span className="nb-theme-cover-band"/><span className="nb-theme-cover-mark">{currentTheme.id==="wellness"?"🌿":currentTheme.id==="girly"?"🎀":currentTheme.id==="classic"?"✦":currentTheme.id==="dreamy"?"☾":currentTheme.id==="elegant"?"♡":"❧"}</span><small>MEDNOTES</small></div><div><h3>{currentTheme.label}</h3><p>{currentTheme.description}</p><div className="nb-theme-swatches"><i style={{background:currentTheme.tone}}/><i style={{background:"#eee9df"}}/><i style={{background:value.widgetColor??"#8b9b82"}}/></div></div></div>
-      <div className="nb-custom-label"><Sparkles size={15}/> Capas fofas</div>
-      <div style={thumbs}>{CUTE.map((c)=>thumb(c.id,style===c.id?variant:0,c.label))}</div>
-      {cute&&CUTE_LAYOUTS.map((layout,l)=><div key={layout} style={thumbs}>{cute.v.map((_,i)=>thumb(cute.id,l*3+i,layout))}</div>)}
-      {art&&<><div className="nb-custom-label">Variações de cor da capa</div><div className="nb-cover-variants">{art.v.map((v,i)=><button type="button" key={i} aria-label={"Variação "+(i+1)} aria-pressed={variant===i} onClick={()=>onChange({...value,coverVariant:i})} style={{background:`linear-gradient(135deg,${v[0]},${v[1]})`}}/>)}</div></>}
-      {(art||cute)&&<div className="nb-calendar-config"><label>Nome da capa<input value={title} maxLength={32} onChange={(e)=>onChange({...value,coverTitle:e.target.value})}/></label><label>Ano<input value={year} maxLength={4} inputMode="numeric" onChange={(e)=>onChange({...value,coverYear:e.target.value})}/></label></div>}
-      <div className="nb-custom-label"><Sticker size={15}/> Cartela de adesivos · {currentTheme.label}</div>
-      <p className="nb-widget-settings-hint">Escolha os adesivos que vão aparecer na decoração do seu caderno. Você pode trocar a cartela quando quiser.</p>
-      <div className="nb-sticker-picker">{pack.slice(0,8).map(([key,emoji,label])=><button type="button" key={key} className="nb-sticker-choice" aria-pressed={selectedStickers.includes(key)} onClick={()=>onChange({...value,stickers:selectedStickers.includes(key)?selectedStickers.filter((s)=>s!==key):[...selectedStickers,key],stickerPack:currentPack})}><span>{emoji}</span><small>{label}</small></button>)}</div>
-      <div className="nb-custom-label"><Sparkles size={15}/> Widgets do caderno</div>
-      <p className="nb-widget-settings-hint">Deixe na lateral apenas os recursos que fazem sentido para sua rotina.</p>
-      <div className="nb-widget-choices">{widgetOptions.map((widget)=><label key={widget.id} className="nb-widget-choice"><input type="checkbox" checked={selectedWidgets.includes(widget.id)} onChange={(event)=>{const next=event.target.checked?[...selectedWidgets,widget.id]:selectedWidgets.filter((item)=>item!==widget.id);onChange({...value,widgets:next,calendar:widget.id==="calendar"?{...calendar,enabled:event.target.checked}:calendar});}}/><span><strong>{widget.label}</strong><small>{widget.detail}</small></span></label>)}</div>
-      <div className="nb-custom-label"><Palette size={15}/> Cor de destaque</div><div className="nb-calendar-colors">{colors.map((color)=><button type="button" key={color} aria-label={"Cor "+color} aria-pressed={(value.widgetColor??colors[0])===color} style={{background:color}} onClick={()=>onChange({...value,widgetColor:color})}/>)}</div>
-      <div className="nb-custom-label"><SunMoon size={15}/> Aparência</div><div className="nb-theme-options"><button type="button" aria-pressed={(value.theme??"light")==="light"} onClick={()=>onChange({...value,theme:"light"})}>Claro</button><button type="button" aria-pressed={value.theme==="midnight"} onClick={()=>onChange({...value,theme:"midnight"})}>Midnight editorial</button></div>
-      <div className="nb-custom-label"><CalendarDays size={15}/> Calendário</div><label className="nb-calendar-toggle"><input type="checkbox" checked={calendar.enabled??true} onChange={(e)=>onChange({...value,calendar:{...calendar,enabled:e.target.checked},widgets:e.target.checked?[...new Set([...selectedWidgets,"calendar"])]:selectedWidgets.filter((item)=>item!=="calendar")})}/> Mostrar calendário mensal</label>
-      {(calendar.enabled??true)&&<div className="nb-calendar-config"><label>Nome do calendário<input value={calendar.title??"Meu calendário"} onChange={(e)=>onChange({...value,calendar:{...calendar,title:e.target.value}})}/></label><div className="nb-calendar-colors">{colors.map((c)=><button type="button" key={c} aria-label={"Cor "+c} aria-pressed={(calendar.color??colors[0])===c} style={{background:c}} onClick={()=>onChange({...value,calendar:{...calendar,color:c}})}/>)}</div></div>}
-    </div>}
-    {head?<>{createPortal(<div className="nbc-side cover-side"><CoverArt id={id} visual={value} name={head.name}/></div>,head.el)}{(calendar.enabled??true)&&selectedWidgets.includes("calendar")&&createPortal(<div className="nbc-side cal-side"><MiniCalendar title={calendar.title||"Meu calendário"} color={calendar.color??colors[0]} marks={head.marks}/></div>,head.el)}</>:art?<div role="img" aria-label={`Capa ${cover.label}: ${title} ${year}`} style={{width:"min(220px,70%)",margin:"12px auto"}} dangerouslySetInnerHTML={{__html:coverSvg(art.id,variant,title,year,"preview",letterSize)}}/>:<div className="nb-cover-preview" style={{background:cover.tone}}><span>MEDNOTES · CADERNO</span><strong>{cover.label}</strong></div>}
+    <div className="nb-custom-head"><div><strong>Personalizar caderno</strong><small>Capa, nome, cores e aparência</small></div><button type="button" className="secondary small-btn" aria-label="Personalizar caderno" onClick={()=>setOpen(true)}>Personalizar</button></div>
+    {open&&createPortal(sheet,document.body)}
+    {head&&createPortal(<div className="nbc-side cover-side"><CoverArt id={id} visual={value} name={head.name}/></div>,head.el)}
+    {head&&(savedCalendar.enabled??true)&&savedWidgets.includes("calendar")&&createPortal(<div className="nbc-side cal-side"><MiniCalendar title={savedCalendar.title||"Meu calendário"} color={savedCalendar.color??colors[0]} marks={head.marks}/></div>,head.el)}
   </section>;
 }

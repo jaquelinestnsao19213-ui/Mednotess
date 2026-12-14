@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { ART, coverSvg } from "./notebook-covers";
 import { CUTE, cuteSvg } from "./cute-covers";
+import { PREMIUM, premiumSvg } from "./premium-covers";
 import "./notebook-cover.css";
 import { useCoverFrame } from "./useCoverFrame";
 
@@ -13,6 +14,9 @@ const SIMPLE: Record<string, string> = { paper: "#e9e1d3,#c9bba6", olive: "#d7dd
 // Sem capa escolhida: cada caderno ganha sempre a mesma capa ilustrada.
 export const defaultStyle = (id: string) => ART[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % ART.length].id;
 
+// Capas cuja letra grande pode ser movida e redimensionada no banner.
+export const hasMonogram = (style: string) => style === "veludo" || style === "pm-elegant";
+
 export function CoverArt({ id, visual, name, photo }: { id: string; visual?: CoverVisual; name: string; photo?: string | null }) {
   // Id único por cópia: a capa escondida não pode quebrar a estampa do banner.
   const uid = `n${id}${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -20,12 +24,12 @@ export function CoverArt({ id, visual, name, photo }: { id: string; visual?: Cov
   const frame = useCoverFrame();
   if (!style && photo) return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} style={{ backgroundImage: `url("${photo}")` }} />;
   if (style && SIMPLE[style]) return <div className="nbc-art" style={{ background: `linear-gradient(135deg,${SIMPLE[style]})` }} />;
-  const draw = CUTE.some((c) => c.id === style) ? cuteSvg : coverSvg;
+  const draw = style?.startsWith("pm-") ? premiumSvg : CUTE.some((c) => c.id === style) ? cuteSvg : coverSvg;
   let svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), uid, visual?.coverLetterSize);
-  // Posição escolhida para a letra grande da capa Veludo (o primeiro texto de um só caractere).
-  if ((style ?? defaultStyle(id)) === "veludo") svg = svg.replace(/<text ([^>]*)>(.)<\/text>/u, `<text $1 transform="translate(${Number(visual?.coverLetterX) || 0} ${Number(visual?.coverLetterY) || 0})">$2</text>`);
+  // Posição escolhida para a letra grande (o primeiro texto de um só caractere).
+  if (hasMonogram(style ?? defaultStyle(id))) svg = svg.replace(/<text ([^>]*)>(.)<\/text>/u, `<text $1 transform="translate(${Number(visual?.coverLetterX) || 0} ${Number(visual?.coverLetterY) || 0})">$2</text>`);
   // Cor da própria capa ao redor do desenho quando ela é afastada com a pinça.
-  const colors = ART.find((a) => a.id === (style ?? defaultStyle(id)))?.v[visual?.coverVariant ?? 0];
+  const colors = [...ART, ...PREMIUM].find((a) => a.id === (style ?? defaultStyle(id)))?.v[visual?.coverVariant ?? 0];
   return <div ref={frame} className="nbc-art" style={colors && { background: `linear-gradient(135deg,${colors[0]},${colors[1]})` }} role="img" aria-label={`Capa de ${name}`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
