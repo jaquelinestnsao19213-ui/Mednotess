@@ -1,0 +1,27 @@
+.fl-bar { display: flex; gap: 10px; margin-bottom: 12px; }
+.fl-bar input { flex: 1; min-width: 0; border-radius: 14px; }
+.fl-path { display: flex; flex-wrap: wrap; gap: 8px; }
+.fl-path button { min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid #c9bcb2; background: transparent; color: inherit; }
+.fl-path button.is-over { background: #123c39; color: #fff; }
+.fl-hint { font-size: 13px; opacity: .65; }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 22px 16px; margin-bottom: 28px; }
+.fl-card { min-width: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; border-radius: 16px; }
+.fl-card img { -webkit-user-drag: none; }
+.fl-card.is-over { outline: 3px solid #3f6f68; outline-offset: 6px; }
+.fl-folder { position: relative; display: block; width: 100%; aspect-ratio: 5 / 4; margin-top: 12px; border: 0; border-radius: 4px 14px 14px 14px; background: var(--tint); color: #f3e7da; box-shadow: 0 10px 20px -12px rgba(18, 60, 57, .6), inset 10px 0 0 rgba(0, 0, 0, .1); }
+.fl-folder::before { content: ""; position: absolute; left: 0; bottom: 100%; width: 42%; height: 12px; border-radius: 10px 14px 0 0; background: var(--tint); }
+.fl-folder.is-light { color: #3b2c28; }
+.fl-folder span { position: absolute; right: 10px; bottom: 10px; min-width: 28px; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .2); font-size: 13px; }
+.fl-label { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 6px; }
+.fl-label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-more { flex: none; width: 40px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 20px; }
+.fl-ghost { position: fixed; z-index: 90; transform: translate(-50%, -120%); pointer-events: none; max-width: 220px; padding: 10px 16px; border-radius: 12px; background: #123c39; color: #fff; box-shadow: 0 12px 30px rgba(0, 0, 0, .3); }
+.fl-veil { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; background: rgba(20, 30, 28, .4); }
+.fl-sheet { width: min(100%, 460px); max-height: 80vh; overflow-y: auto; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #fbf8f5; color: #1f2a28; }
+.fl-sheet form { display: grid; gap: 14px; }
+.fl-tints { display: flex; gap: 12px; }
+.fl-tints button { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #fff; }
+.fl-tints button[aria-pressed="true"] { outline: 2px solid #123c39; outline-offset: 2px; }
+.fl-dest { display: grid; gap: 6px; }
+.fl-dest button, .fl-delete { min-height: 44px; border: 0; border-radius: 12px; background: #efe7e0; color: inherit; text-align: left; padding: 0 14px; }
+.fl-delete { width: 100%; margin-top: 16px; color: #9b2c2c; }

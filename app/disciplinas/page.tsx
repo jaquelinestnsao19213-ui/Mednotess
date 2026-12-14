@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { CoverArt, type CoverVisual } from "@/components/NotebookCover";
+import type { CoverVisual } from "@/components/NotebookCover";
 import type { PageRow, Subject } from "@/lib/types";
 import { COLORS, ColorPicker, ICONS, IconPicker } from "@/components/SubjectBits";
+import FolderLibrary, { type LibraryItem } from "@/components/FolderLibrary";
 
 export default function Subjects() {
   const router = useRouter();
@@ -77,10 +77,32 @@ export default function Subjects() {
     router.push(`/p/${page.id}`);
   }
 
+  const items: LibraryItem[] = [
+    ...(subjects ?? []).map((s) => {
+      const book = books[s.notebook_page_id ?? ""];
+      return {
+        id: s.id,
+        pageId: s.notebook_page_id ?? null,
+        href: s.notebook_page_id ? `/p/${s.notebook_page_id}` : `/disciplinas/${s.id}`,
+        title: s.name,
+        visual: book?.props?.visual,
+        photo: book?.cover_url,
+      };
+    }),
+    ...(unassignedPages ?? []).map((p) => ({
+      id: p.id,
+      pageId: p.id,
+      href: `/p/${p.id}`,
+      title: p.title || "Sem título",
+      visual: p.props?.visual as CoverVisual | undefined,
+      photo: p.cover_url,
+    })),
+  ];
+
   return (
     <>
       <div className="head">
-        <h1 className="display">Disciplinas e cadernos</h1>
+        <h1 className="display">Meus cadernos</h1>
         {!creating && <button className="primary" onClick={() => setCreating(true)}>Nova disciplina</button>}
       </div>
       {error && <p className="notice">{error}</p>}
@@ -102,40 +124,7 @@ export default function Subjects() {
         </form>
       )}
 
-      {(subjects === null || unassignedPages === null) && !error && <p className="muted">Carregando…</p>}
-      {subjects?.length === 0 && unassignedPages?.length === 0 && !creating && (
-        <p className="empty">Nenhuma disciplina ainda. Cada uma ganha o seu caderno digital e os seus assuntos.</p>
-      )}
-      <div className="nbc-shelf">
-        {subjects?.map((s) => {
-          const book = books[s.notebook_page_id ?? ""];
-          return (
-            <Link key={s.id} href={s.notebook_page_id ? `/p/${s.notebook_page_id}` : `/disciplinas/${s.id}`} className="nbc-book">
-              <CoverArt id={s.notebook_page_id ?? s.id} visual={book?.props?.visual} name={s.name} photo={book?.cover_url} />
-              <strong>{s.name}</strong>
-            </Link>
-          );
-        })}
-      </div>
-      {unassignedPages && unassignedPages.length > 0 && (
-        <section className="unassigned-pages">
-          <div className="subject-section-heading">
-            <div><span className="subject-eyebrow">CONTEÚDO PRESERVADO</span><h2>Cadernos e páginas principais</h2></div>
-            <span className="subject-count">{unassignedPages.length}</span>
-          </div>
-          <div className="nbc-shelf">
-            {unassignedPages.map((page) => {
-              const visual = page.props?.visual as CoverVisual | undefined;
-              return (
-                <Link key={page.id} href={`/p/${page.id}`} className="nbc-book">
-                  <CoverArt id={page.id} visual={visual} name={page.title || "Sem título"} photo={page.cover_url} />
-                  <strong>{page.icon ? `${page.icon} ` : ""}{page.title || "Sem título"}</strong>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      {(subjects === null || unassignedPages === null) && !error ? <p className="muted">Carregando…</p> : <FolderLibrary items={items} />}
     </>
   );
 }
