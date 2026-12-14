@@ -1,12 +1,17 @@
 /* Disciplina dentro do caderno */
-.subject-merged{margin:0 0 18px;border:1px solid #eee7df;border-radius:14px;background:#fffdfa;padding:0 14px}
+.subject-merged{margin:0 0 18px;border:1px solid #eee7df;border-radius:14px;background:#fffdfa;padding:0 14px;container-type:inline-size}
 .subject-merged[open]{padding-bottom:14px}
-.subject-merged-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;cursor:pointer;list-style:none}
+.subject-merged-summary{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:14px 0;cursor:pointer;list-style:none}
 .subject-merged-summary::-webkit-details-marker{display:none}
-.subject-merged-summary::after{content:"⌄";margin-left:auto;color:#8a8178}
+.subject-merged-summary::before{content:"";flex:none;width:4px;height:22px;border-radius:4px;background:var(--c,#526d62)}
+.subject-merged-summary::after{content:"⌄";margin-left:auto;flex:none;color:#8a8178;font-size:1.1rem;line-height:1}
 .subject-merged[open] .subject-merged-summary::after{content:"⌃"}
-.subject-merged-summary strong{font-family:Georgia,serif;font-size:1.05rem;font-weight:600}
+.subject-merged-summary .subject-eyebrow{display:none}
+.subject-merged-summary strong{font-family:Georgia,serif;font-size:1.12rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.subject-merged-summary .subject-count{flex:none;padding:2px 10px;border-radius:999px;background:#f3eee7;color:#6f665d;font-size:.76rem;font-weight:600;white-space:nowrap}
 .subject-merged-foot{display:flex;justify-content:flex-end;margin-top:10px}
 .subject-all-pages{margin:0 0 18px}
 .subject-all-pages>summary{cursor:pointer;color:#6f665d;font-size:.9rem;padding:6px 2px}
+/* empilha as colunas quando o bloco é estreito (funciona mesmo com o navegador em "site para computador") */
+@container (max-width:720px){.subject-merged .subject-workspace{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.subject-merged .subject-workspace{grid-template-columns:minmax(0,1fr)}}
