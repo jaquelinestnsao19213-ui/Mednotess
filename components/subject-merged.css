@@ -1,6 +1,8 @@
-/* Disciplina dentro do caderno */
-.subject-merged{margin:0 0 18px;border:1px solid #eee7df;border-radius:14px;background:#fffdfa;padding:0 14px}
-.subject-merged[open]{padding-bottom:14px}
+/* Disciplina dentro do caderno: os assuntos (pastas) continuam a lista "Páginas" do painel, sem caixa nem título próprios */
+.subject-merged{margin:0 0 18px;border:0;border-radius:0;background:transparent;padding:0}
+.subject-merged[open]{padding-bottom:0}
+.subject-merged>.subject-merged-summary{display:none}
+.subject-merged::details-content{content-visibility:visible;display:block}
 .subject-merged-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;cursor:pointer;list-style:none}
 .subject-merged-summary::-webkit-details-marker{display:none}
 .subject-merged-summary::after{content:"⌄";margin-left:auto;color:#8a8178}
@@ -9,4 +11,5 @@
 .subject-merged-foot{display:flex;justify-content:flex-end;margin-top:10px}
 .subject-all-pages{margin:0 0 18px}
 .subject-all-pages>summary{cursor:pointer;color:#6f665d;font-size:.9rem;padding:6px 2px}
+.dhub{margin-bottom:0}
 @media (max-width:760px){.subject-merged .subject-workspace{grid-template-columns:minmax(0,1fr)}}

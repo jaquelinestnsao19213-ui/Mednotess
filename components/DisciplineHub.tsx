@@ -75,7 +75,7 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
   const guide = items.find((c) => plain(c.title).startsWith("por onde comecar"));
   const browsing = filter === "all" && !query.trim();
   const linked = new Set(linkedIds ?? []);
-  // Sem busca nem filtro, esta lista mostra só o que ainda não está em nenhum assunto (o resto aparece dentro das pastas de Assuntos).
+  // Sem busca nem filtro, esta lista mostra só o que ainda não está em nenhum assunto; as pastas de assuntos (com as outras aulas) continuam logo abaixo, na mesma lista.
   const shown = items.filter((c) => {
     if (browsing && (c.id === guide?.id || linked.has(c.id))) return false;
     if (!plain(c.title).includes(plain(query.trim()))) return false;
@@ -83,7 +83,7 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
     if (filter === "todo") return !meta(c).done;
     return filter === "all" || c.type === filter;
   });
-  const heading = !browsing ? "Resultados" : linked.size > 0 ? "Sem assunto" : "Aulas e páginas";
+  const heading = browsing ? "Páginas" : "Resultados";
   const chips: [Filter, string][] = [["all", "Tudo"], ["lesson", "Aulas"], ["page", "Páginas"], ["fav", "Favoritos"], ["todo", "A revisar"]];
 
   return (
@@ -112,45 +112,43 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
         </Link>
       )}
 
+      {items.length > 0 && (browsing || shown.length > 0) && <h2>{heading}</h2>}
       {shown.length > 0 && (
-        <>
-          <h2>{heading}</h2>
-          <ul className="dhub-list">
-            {shown.map((c) => {
-              const canLift = grandparent !== null || c.type === "notebook";
-              return (
-                <li key={c.id}>
-                  <button type="button" className="dhub-num" aria-pressed={!!meta(c).done} aria-label={meta(c).done ? "Desmarcar como concluída" : "Marcar como concluída"} onClick={() => void toggle(c, meta(c).done ? { done: false } : { done: true, reviewedAt: new Date().toISOString() })}>
-                    {meta(c).done ? "✓" : String(items.indexOf(c) + 1).padStart(2, "0")}
-                  </button>
-                  <Link href={`/p/${c.id}`}>
-                    <strong>{c.title || "Sem título"}</strong>
-                    <small>{c.props?.date ? shortDate(c.props.date) : "Sem data definida"}</small>
-                  </Link>
-                  <button type="button" className="dhub-fav" aria-pressed={!!meta(c).favorite} aria-label="Favoritar" onClick={() => void toggle(c, { favorite: !meta(c).favorite })}>
-                    <Bookmark size={19} aria-hidden="true" fill={meta(c).favorite ? "currentColor" : "none"} />
-                  </button>
-                  <PageRowMenu
-                    name={c.title || "Sem título"}
-                    items={[
-                      { label: "Renomear", icon: <Pencil size={16} aria-hidden="true" />, onClick: () => rename(c) },
-                      { label: "Definir data", icon: <CalendarDays size={16} aria-hidden="true" />, onClick: () => setDating(c.id) },
-                      { label: "Mover para…", icon: <FolderInput size={16} aria-hidden="true" />, onClick: () => setMoving(c) },
-                      { label: grandparent ? `Subir para "${grandparent.title || "Sem título"}"` : "Tornar caderno principal", icon: <CornerLeftUp size={16} aria-hidden="true" />, hidden: !canLift, onClick: () => void relocate(c.id, grandparent?.id ?? null) },
-                      { label: "Excluir", icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onClick: () => void remove(c) },
-                    ]}
-                  />
-                  {dating === c.id && (
-                    <div className="dhub-date">
-                      <input type="date" value={c.props?.date ?? ""} aria-label="Data" onChange={(e) => void save(c, { props: { ...c.props, date: e.target.value } as PageRow["props"] })} />
-                      <button type="button" onClick={() => setDating(null)}>Pronto</button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </>
+        <ul className="dhub-list">
+          {shown.map((c) => {
+            const canLift = grandparent !== null || c.type === "notebook";
+            return (
+              <li key={c.id}>
+                <button type="button" className="dhub-num" aria-pressed={!!meta(c).done} aria-label={meta(c).done ? "Desmarcar como concluída" : "Marcar como concluída"} onClick={() => void toggle(c, meta(c).done ? { done: false } : { done: true, reviewedAt: new Date().toISOString() })}>
+                  {meta(c).done ? "✓" : String(items.indexOf(c) + 1).padStart(2, "0")}
+                </button>
+                <Link href={`/p/${c.id}`}>
+                  <strong>{c.title || "Sem título"}</strong>
+                  <small>{c.props?.date ? shortDate(c.props.date) : "Sem data definida"}</small>
+                </Link>
+                <button type="button" className="dhub-fav" aria-pressed={!!meta(c).favorite} aria-label="Favoritar" onClick={() => void toggle(c, { favorite: !meta(c).favorite })}>
+                  <Bookmark size={19} aria-hidden="true" fill={meta(c).favorite ? "currentColor" : "none"} />
+                </button>
+                <PageRowMenu
+                  name={c.title || "Sem título"}
+                  items={[
+                    { label: "Renomear", icon: <Pencil size={16} aria-hidden="true" />, onClick: () => rename(c) },
+                    { label: "Definir data", icon: <CalendarDays size={16} aria-hidden="true" />, onClick: () => setDating(c.id) },
+                    { label: "Mover para…", icon: <FolderInput size={16} aria-hidden="true" />, onClick: () => setMoving(c) },
+                    { label: grandparent ? `Subir para "${grandparent.title || "Sem título"}"` : "Tornar caderno principal", icon: <CornerLeftUp size={16} aria-hidden="true" />, hidden: !canLift, onClick: () => void relocate(c.id, grandparent?.id ?? null) },
+                    { label: "Excluir", icon: <Trash2 size={16} aria-hidden="true" />, danger: true, onClick: () => void remove(c) },
+                  ]}
+                />
+                {dating === c.id && (
+                  <div className="dhub-date">
+                    <input type="date" value={c.props?.date ?? ""} aria-label="Data" onChange={(e) => void save(c, { props: { ...c.props, date: e.target.value } as PageRow["props"] })} />
+                    <button type="button" onClick={() => setDating(null)}>Pronto</button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
       {items.length === 0 && <p className="muted">Toque em Adicionar para criar a primeira aula.</p>}
       {items.length > 0 && !browsing && shown.length === 0 && <p className="muted">Nada encontrado com essa busca ou filtro.</p>}
