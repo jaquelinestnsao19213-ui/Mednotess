@@ -6,8 +6,10 @@ import { CUTE, cuteSvg } from "./cute-covers";
 import { PREMIUM, premiumSvg } from "./premium-covers";
 import "./notebook-cover.css";
 import { useCoverFrame } from "./useCoverFrame";
+import { hidePartsSvg, normHex, recolorSvg } from "./cover-edit";
 
-export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string; coverLetterSize?: number; coverLetterX?: number; coverLetterY?: number };
+// coverRecolor: cor original (#rrggbb) -> cor nova; coverHide: posições dos elementos do desenho que ficam escondidos.
+export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string; coverLetterSize?: number; coverLetterX?: number; coverLetterY?: number; coverRecolor?: Record<string, string>; coverHide?: number[] };
 
 const SIMPLE: Record<string, string> = { paper: "#e9e1d3,#c9bba6", olive: "#d7ddce,#879681", ink: "#263849,#536879", clay: "#e6c9b8,#b87962", midnight: "#172433,#34485d" };
 
@@ -17,6 +19,23 @@ export const defaultStyle = (id: string) => ART[[...id].reduce((n, c) => n + c.c
 // Capas cuja letra grande pode ser movida e redimensionada no banner.
 export const hasMonogram = (style: string) => style === "veludo" || style === "pm-elegant";
 
+// SVG da capa antes de qualquer edição de cor ou de elementos.
+function baseCoverSvg(id: string, visual: CoverVisual | undefined, name: string, uid: string): string {
+  const style = visual?.coverStyle;
+  const draw = style?.startsWith("pm-") ? premiumSvg : CUTE.some((c) => c.id === style) ? cuteSvg : coverSvg;
+  let svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), uid, visual?.coverLetterSize);
+  // Posição escolhida para a letra grande (o primeiro texto de um só caractere).
+  if (hasMonogram(style ?? defaultStyle(id))) svg = svg.replace(/<text ([^>]*)>(.)<\/text>/u, `<text $1 transform="translate(${Number(visual?.coverLetterX) || 0} ${Number(visual?.coverLetterY) || 0})">$2</text>`);
+  return svg;
+}
+
+// Para o editor do banner: o desenho original da capa (vazio nas capas lisas, que não têm desenho).
+export function coverSvgOf(id: string, visual: CoverVisual | undefined, name: string): string {
+  const style = visual?.coverStyle;
+  if (style && SIMPLE[style]) return "";
+  return baseCoverSvg(id, visual, name, "edit");
+}
+
 export function CoverArt({ id, visual, name, photo }: { id: string; visual?: CoverVisual; name: string; photo?: string | null }) {
   // Id único por cópia: a capa escondida não pode quebrar a estampa do banner.
   const uid = `n${id}${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -24,12 +43,10 @@ export function CoverArt({ id, visual, name, photo }: { id: string; visual?: Cov
   const frame = useCoverFrame();
   if (!style && photo) return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} style={{ backgroundImage: `url("${photo}")` }} />;
   if (style && SIMPLE[style]) return <div className="nbc-art" style={{ background: `linear-gradient(135deg,${SIMPLE[style]})` }} />;
-  const draw = style?.startsWith("pm-") ? premiumSvg : CUTE.some((c) => c.id === style) ? cuteSvg : coverSvg;
-  let svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), uid, visual?.coverLetterSize);
-  // Posição escolhida para a letra grande (o primeiro texto de um só caractere).
-  if (hasMonogram(style ?? defaultStyle(id))) svg = svg.replace(/<text ([^>]*)>(.)<\/text>/u, `<text $1 transform="translate(${Number(visual?.coverLetterX) || 0} ${Number(visual?.coverLetterY) || 0})">$2</text>`);
+  const svg = hidePartsSvg(recolorSvg(baseCoverSvg(id, visual, name, uid), visual?.coverRecolor), visual?.coverHide);
   // Cor da própria capa ao redor do desenho quando ela é afastada com a pinça.
-  const colors = [...ART, ...PREMIUM].find((a) => a.id === (style ?? defaultStyle(id)))?.v[visual?.coverVariant ?? 0];
+  const found = [...ART, ...PREMIUM].find((a) => a.id === (style ?? defaultStyle(id)))?.v[visual?.coverVariant ?? 0];
+  const colors = found?.map((c) => visual?.coverRecolor?.[normHex(c)] ?? c);
   return <div ref={frame} className="nbc-art" style={colors && { background: `linear-gradient(135deg,${colors[0]},${colors[1]})` }} role="img" aria-label={`Capa de ${name}`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
