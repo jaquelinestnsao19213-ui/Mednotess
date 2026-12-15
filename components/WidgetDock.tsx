@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, ListChecks, Plus, X } from "lucide-react";
+import PlanningFocus from "@/components/PlanningFocus";
 import "./widget-dock.css";
 
 export type DockWidget = { id: string; label: string; node: ReactNode };
@@ -69,6 +70,7 @@ export default function WidgetDock({ subjectId, widgets }: { subjectId: string; 
         )}
         {visible.map((w) => (
           <div key={w.id} className={`sw-item ${panel === w.id ? "is-active" : ""}`}>
+            {w.id === "checklist" && <PlanningFocus subjectId={subjectId} active={panel === w.id} />}
             {w.node}
             <button type="button" className="sw-remove" aria-label={`Remover ${w.label}`} title="Remover widget" onClick={() => hide(w.id)}><X size={14} /></button>
           </div>
