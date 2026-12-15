@@ -1,0 +1,27 @@
+.dhub { --dh-soft: color-mix(in srgb, var(--dh) 8%, transparent); --dh-line: color-mix(in srgb, var(--dh) 18%, transparent); margin: 16px 0; }
+.dhub h2 { font-family: Georgia, serif; font-weight: 500; font-size: 26px; margin: 24px 0 8px; }
+.dhub button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-height: 44px; }
+.dhub :focus-visible { outline: 2px solid var(--dh); outline-offset: 2px; }
+.dhub-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 14px; padding: 12px 0; background: var(--dh-soft); border-radius: 22px; text-align: center; }
+.dhub-stats div { display: flex; flex-direction: column-reverse; padding: 0 4px; }
+.dhub-stats div + div { border-left: 1px solid var(--dh-line); }
+.dhub-stats dd { margin: 0; font-family: Georgia, serif; font-size: 20px; }
+.dhub-stats dt { font-size: 11px; opacity: .7; }
+.dhub-search { display: flex; align-items: center; gap: 10px; padding: 0 16px; min-height: 48px; border: 1px solid var(--dh-line); border-radius: 999px; }
+.dhub-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font-size: 16px; }
+.dhub-chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px; scrollbar-width: none; }
+.dhub .dhub-chips button { flex: none; padding: 0 18px; border-radius: 999px; background: var(--dh-soft); }
+.dhub .dhub-chips button[aria-pressed="true"] { background: var(--dh); color: #fff; }
+.dhub-guide { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; border-radius: 18px; background: color-mix(in srgb, var(--dh) 14%, transparent); border-left: 4px solid var(--dh); color: inherit; text-decoration: none; }
+.dhub-guide span, .dhub-list a { display: flex; flex-direction: column; gap: 3px; }
+.dhub small { opacity: .7; font-size: 12.5px; }
+.dhub-guide strong, .dhub-list strong { font-family: Georgia, serif; font-weight: 600; }
+.dhub-list { list-style: none; margin: 0; padding: 0; }
+.dhub-list li { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--dh-line); }
+.dhub-list a { flex: 1; min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.dhub .dhub-num { flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--dh); color: #fff; font-family: Georgia, serif; }
+.dhub .dhub-num[aria-pressed="true"] { background: var(--dh-soft); color: var(--dh); }
+.dhub .dhub-fav { width: 44px; }
+.dhub .dhub-fav[aria-pressed="true"] { color: var(--dh); }
+.dhub-actions { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 18px; border: 1px solid var(--dh-line); border-radius: 18px; }
+.dhub .dhub-actions button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px; font-size: 12.5px; }
