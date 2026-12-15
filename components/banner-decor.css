@@ -27,3 +27,8 @@
 /* A dica some sozinha para não cobrir o título e os enfeites. */
 .subject-banner-art .subject-banner-hint{pointer-events:none;animation:bdHint 4.5s ease forwards}
 @keyframes bdHint{0%,65%{opacity:1}100%{opacity:0;visibility:hidden}}
+/* Elementos livres (estetoscópio, batimento, livros...): desenho em linha, cor escolhida no editor. */
+.bd-wrap .bd-element{font-size:calc(min(clamp(15px,5cqw,22px),20cqh)*var(--s)*var(--fit)*1.7);color:#7a2740}
+.bd-element svg{display:block;width:2.6em;height:2.6em;overflow:visible;filter:drop-shadow(0 0 2px rgba(255,255,255,.8))}
+/* Editando: o banner acompanha a rolagem e fica sempre à vista enquanto o painel rola. */
+.subject-banner.is-editing .bd-wrap{position:sticky;top:0;z-index:7;border-radius:13px;box-shadow:0 6px 18px rgba(74,48,54,.18)}
