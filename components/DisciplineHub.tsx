@@ -16,8 +16,8 @@ type Props = {
   /** Quem contém o caderno da disciplina (null se ele é um caderno principal). Para onde "subir um nível" leva. */
   grandparent: { id: string; title: string } | null;
   items: PageRow[];
-  /** Páginas que já estão em algum assunto (null enquanto os assuntos carregam). */
-  linkedIds: string[] | null;
+  /** Páginas que já estão em algum assunto (não afeta mais a lista: ela mostra todas as páginas da disciplina). */
+  linkedIds?: string[] | null;
   setItems: (updater: (current: PageRow[]) => PageRow[]) => void;
   reload: () => Promise<void>;
   onError: (message: string | null) => void;
@@ -28,7 +28,7 @@ const meta = (p: PageRow) => (p.props ?? {}) as Record<string, unknown>;
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const shortDate = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 
-export default function DisciplineHub({ parent, grandparent, items, linkedIds, setItems, reload, onError }: Props) {
+export default function DisciplineHub({ parent, grandparent, items, setItems, reload, onError }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [moving, setMoving] = useState<PageRow | null>(null);
@@ -74,10 +74,10 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
   const lastReview = items.map((c) => String(meta(c).reviewedAt ?? "")).sort().pop();
   const guide = items.find((c) => plain(c.title).startsWith("por onde comecar"));
   const browsing = filter === "all" && !query.trim();
-  const linked = new Set(linkedIds ?? []);
-  // Sem busca nem filtro, esta lista mostra só o que ainda não está em nenhum assunto; as pastas de assuntos (com as outras aulas) continuam logo abaixo, na mesma lista.
+  // Lista única: mostra todas as páginas da disciplina (estejam ou não dentro de um assunto), numeradas na ordem.
+  // Os assuntos (pastas) continuam logo abaixo, só para organizar.
   const shown = items.filter((c) => {
-    if (browsing && (c.id === guide?.id || linked.has(c.id))) return false;
+    if (browsing && c.id === guide?.id) return false;
     if (!plain(c.title).includes(plain(query.trim()))) return false;
     if (filter === "fav") return !!meta(c).favorite;
     if (filter === "todo") return !meta(c).done;
