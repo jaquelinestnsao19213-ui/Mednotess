@@ -20,7 +20,7 @@ import { countLabel, topicPageIds, transferCheck, type ImportMode } from "@/lib/
 import { PlannerChecklist } from "@/components/NotebookCover";
 
 /** Espaço de estudo da disciplina, dentro do próprio caderno: assuntos, calendário e foco da semana. */
-export default function SubjectSpace({ id }: { id: string }) {
+export default function SubjectSpace({ id, onLinkedChange }: { id: string; /** Avisa quais páginas já estão em algum assunto, sempre que isso muda. */ onLinkedChange?: (pageIds: string[]) => void }) {
   const router = useRouter();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [calendarStyle, setCalendarStyle] = useState<{ color?: string; title?: string }>({});
@@ -88,6 +88,15 @@ export default function SubjectSpace({ id }: { id: string }) {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // Avisa a lista de cima quais páginas já estão em algum assunto (ela mostra só as "sem assunto").
+  // Só depois que tudo carregou (treePages é a última coisa a chegar), para não piscar.
+  const ready = treePages !== null;
+  useEffect(() => {
+    if (!ready) return;
+    onLinkedChange?.([...new Set(topics.flatMap((t) => topicPageIds(t, links.filter((l) => l.topic_id === t.id))))]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topics, links, ready]);
 
   async function updateSubject(patch: Partial<Subject>) {
     setSubject((s) => (s ? { ...s, ...patch } : s));
@@ -401,8 +410,8 @@ export default function SubjectSpace({ id }: { id: string }) {
               </div>
             </div>
             <form className="subject-add-topic" onSubmit={(e) => { e.preventDefault(); void addTopic(); }}>
-              <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Adicionar aula ou assunto..." aria-label="Novo assunto" />
-              <button type="submit" disabled={!newTopic.trim()}>＋ Adicionar</button>
+              <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Nome do novo assunto..." aria-label="Novo assunto" />
+              <button type="submit" disabled={!newTopic.trim()}>＋ Assunto</button>
             </form>
             {topics.length === 0 ? (
               <p className="empty">Nenhum assunto ainda. Adicione os temas desta disciplina.</p>
