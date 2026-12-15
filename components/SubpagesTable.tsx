@@ -11,6 +11,7 @@ import type { PageRow } from "@/lib/types";
 import PageMovePicker from "@/components/PageMovePicker";
 import PageRowMenu from "@/components/PageRowMenu";
 import SubjectSpace from "@/components/SubjectSpace";
+import DisciplineHub from "@/components/DisciplineHub";
 import "./subpages-menu.css";
 
 type Props = {
@@ -25,11 +26,12 @@ type Props = {
 };
 
 /**
- * Se este caderno é o de uma disciplina, os assuntos, o calendário e o foco da semana aparecem aqui em cima
- * e a tabela com todas as páginas fica recolhida logo abaixo (nada some). Nos demais cadernos, só a tabela.
+ * Se este caderno é o de uma disciplina, aparece o painel da disciplina (indicadores, busca, filtros e lista);
+ * assuntos, calendário, foco da semana e a tabela de edição ficam recolhidos em "Organizar e editar" (nada some).
+ * Nos demais cadernos, só a tabela.
  */
 export default function SubpagesTable(props: Props) {
-  const { parent, items } = props;
+  const { parent } = props;
   const [subjectId, setSubjectId] = useState<string | null>(null);
   useEffect(() => {
     if (parent.type !== "notebook") return;
@@ -43,9 +45,10 @@ export default function SubpagesTable(props: Props) {
   if (!subjectId) return <SubpagesList {...props} />;
   return (
     <>
-      <SubjectSpace id={subjectId} />
-      <details className="subject-all-pages">
-        <summary>Todas as páginas do caderno ({items.length})</summary>
+      <DisciplineHub parent={parent} items={props.items} setItems={props.setItems} reload={props.reload} onError={props.onError} />
+      <details className="subject-all-pages" id="dhub-organize">
+        <summary>Organizar e editar</summary>
+        <SubjectSpace id={subjectId} />
         <SubpagesList {...props} />
       </details>
     </>
