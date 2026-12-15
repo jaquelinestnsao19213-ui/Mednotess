@@ -16,7 +16,7 @@
 .be-tabs button[aria-selected=true]{color:var(--be-accent)}
 .be-tabs button[aria-selected=true] svg{opacity:1}
 .be-tabs button[aria-selected=true]:after{content:"";position:absolute;left:20%;right:20%;bottom:-1px;height:2.5px;border-radius:4px 4px 0 0;background:var(--be-accent)}
-.be-body{max-height:260px;overflow:auto;padding:2px 18px 14px}
+.be-body{max-height:300px;overflow:auto;padding:2px 18px 14px}
 .be-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px}
 .be-grid button{display:grid;justify-items:center;gap:4px;padding:8px 4px;border:1px solid var(--be-border);border-radius:12px;background:#fcfbf9;font-size:.68rem;color:var(--be-muted)}
 .be-grid button[aria-pressed=true]{border-color:var(--be-accent);background:var(--be-soft)}
@@ -41,6 +41,16 @@
 .be-dots button[aria-pressed=true]{outline:2px solid var(--be-accent)}
 .be-dots .be-plus{position:relative;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;outline:1px dashed #b88a96;font-size:1.1rem}
 .be-dots .be-plus input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+/* Cores do desenho da capa e elementos que a compõem */
+.be-sub{display:flex;align-items:center;gap:8px;margin:14px 0 8px;font-size:.78rem;font-weight:600;color:var(--be-text)}
+.be-sub:first-child{margin-top:2px}
+.be-sub span{font-weight:400;color:var(--be-muted);font-size:.7rem}
+.be-inline{margin:0;padding:0;font-weight:400}
+.be-sw{position:relative;display:block;width:34px;height:34px;overflow:hidden;border:2px solid #fff;border-radius:50%;outline:1px solid var(--be-border);cursor:pointer}
+.be-sw input{position:absolute;inset:-8px;width:60px;height:60px;opacity:0;cursor:pointer}
+.be-parts{display:flex;flex-wrap:wrap;gap:6px}
+.be-parts button{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--be-border);border-radius:99px;background:#fff;font-size:.76rem;color:var(--be-muted)}
+.be-parts button[aria-pressed=true]{border-color:var(--be-accent);background:var(--be-soft);color:var(--be-accent);font-weight:600}
 .be-hint{margin:6px 20px 12px;color:var(--be-muted);font-size:.78rem;line-height:1.45}
 .be-chips{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;padding:2px 18px 8px}
 .be-chips span{flex:0 0 auto;color:var(--be-muted);font-size:.72rem}

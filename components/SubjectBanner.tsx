@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { uploadFile } from "@/lib/upload";
 import type { PageRow } from "@/lib/types";
 import { BannerDecor, type Decor } from "./BannerDecor";
-import { CoverArt, type CoverVisual } from "./NotebookCover";
+import { CoverArt, coverSvgOf, type CoverVisual } from "./NotebookCover";
 import BannerEditor, { type EditorTab } from "./BannerEditor";
+import { coverColorsOf, coverPartsOf } from "./cover-edit";
 
 type Rec = Record<string, unknown>;
 
@@ -69,7 +70,7 @@ export default function SubjectBanner({ page, notebookView, hideTitle, update, o
     draftRef.current = next;
     setDraftState(next);
   };
-  // Cada mudança entra no histórico. Mudanças contínuas (barras de tamanho, texto) com a mesma chave viram um passo só.
+  // Cada mudança entra no histórico. Mudanças contínuas (barras de tamanho, texto, cor) com a mesma chave viram um passo só.
   const mutate = (patch: Rec, key?: string) => {
     const cur = draftRef.current;
     if (!cur) return;
@@ -272,13 +273,29 @@ export default function SubjectBanner({ page, notebookView, hideTitle, update, o
   const coverStyle = typeof vis.bannerCoverStyle === "string" ? vis.bannerCoverStyle : "";
   const coverVariant = num(vis.bannerCoverVariant, 0);
   const pickCover = (style: string | null, variant = 0) => {
+    // Trocar de capa ou de cor da capa descarta as cores e os elementos escondidos da anterior.
+    const changed = (style ?? "") !== coverStyle || (style ? variant : 0) !== coverVariant;
     setBanner({
       bannerCoverStyle: style ?? undefined,
       bannerCoverVariant: style ? variant : undefined,
       bannerHidePhoto: photo ? true : undefined,
+      ...(changed ? { bannerRecolor: undefined, bannerHide: undefined } : {}),
     });
   };
-  const coverVisual = (coverStyle ? { ...vis, coverStyle, coverVariant } : vis) as CoverVisual;
+
+  // Edição do desenho da capa: cores trocadas (original -> nova) e elementos escondidos, só neste banner.
+  const recolor = (vis.bannerRecolor && typeof vis.bannerRecolor === "object" ? vis.bannerRecolor : {}) as Record<string, string>;
+  const hidden = Array.isArray(vis.bannerHide) ? (vis.bannerHide as number[]) : [];
+  const baseCover = (coverStyle ? { ...vis, coverStyle, coverVariant } : vis) as CoverVisual;
+  const coverVisual: CoverVisual = { ...baseCover, coverRecolor: recolor, coverHide: hidden };
+  const baseKey = `${baseCover.coverStyle ?? ""}|${baseCover.coverVariant ?? 0}`;
+  const baseSvg = useMemo(
+    () => (bannerEdit && !photo ? coverSvgOf(page.id, baseCover, page.title) : ""),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bannerEdit, photo, baseKey, page.id, page.title],
+  );
+  const coverColors = useMemo(() => coverColorsOf(baseSvg), [baseSvg]);
+  const coverParts = useMemo(() => coverPartsOf(baseSvg), [baseSvg]);
 
   return (
     <>
@@ -361,6 +378,14 @@ export default function SubjectBanner({ page, notebookView, hideTitle, update, o
             onList={(next, key) => setBanner({ bannerDecor: next }, key)}
             cover={{ style: coverStyle, variant: coverVariant }}
             onCover={pickCover}
+            coverColors={coverColors}
+            recolor={recolor}
+            onRecolor={(orig, next) => setBanner({ bannerRecolor: { ...recolor, [orig]: next } }, `recolor:${orig}`)}
+            onRecolorReset={() => setBanner({ bannerRecolor: undefined })}
+            parts={coverParts}
+            hiddenParts={hidden}
+            onTogglePart={(i) => setBanner({ bannerHide: hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i] })}
+            onPartsReset={() => setBanner({ bannerHide: undefined })}
             photo={photo}
             hasPhoto={!!ownPhoto}
             photoHidden={vis.bannerHidePhoto === true}

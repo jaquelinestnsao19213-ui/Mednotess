@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronsDown, ChevronsUp, Copy, Image as ImageIcon, Layers, Move, Palette, Redo2, RotateCw, Star, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronsDown, ChevronsUp, Copy, Eye, EyeOff, Image as ImageIcon, Layers, Move, Palette, Redo2, RotateCw, Star, Trash2, Undo2, X } from "lucide-react";
 import { ARTS, CHARMS, ELEMENTS, type Decor } from "./BannerDecor";
 import { CoverArt } from "./NotebookCover";
 import { ART } from "./notebook-covers";
@@ -34,6 +34,15 @@ type Props = {
   onList: (next: Decor[], key?: string) => void;
   cover: { style: string; variant: number };
   onCover: (style: string | null, variant?: number) => void;
+  // Desenho da capa: cores originais, cores trocadas e elementos que o compõem
+  coverColors: string[];
+  recolor: Record<string, string>;
+  onRecolor: (original: string, next: string) => void;
+  onRecolorReset: () => void;
+  parts: { label: string }[];
+  hiddenParts: number[];
+  onTogglePart: (index: number) => void;
+  onPartsReset: () => void;
   photo: string;
   hasPhoto: boolean;
   photoHidden: boolean;
@@ -94,6 +103,7 @@ export default function BannerEditor(p: Props) {
 
   const shownCovers = allCovers ? COVERS : COVERS.slice(0, 14);
   const currentCover = COVERS.find((c) => c.id === p.cover.style);
+  const recolored = Object.keys(p.recolor).length > 0;
 
   return (
     <div className="be-panel" role="region" aria-label="Editar banner da disciplina">
@@ -129,9 +139,9 @@ export default function BannerEditor(p: Props) {
               {COVERS.length > 14 && <button type="button" className="be-link" onClick={() => setAllCovers((v) => !v)}>{allCovers ? "Ver menos" : "Ver todas →"}</button>}
               {currentCover && (
                 <div className="be-dots">
-                  <span>Cor da capa</span>
+                  <span>Variação da capa</span>
                   {currentCover.v.slice(0, 3).map((v, i) => (
-                    <button type="button" key={i} aria-label={`Cor ${i + 1}`} aria-pressed={p.cover.variant === i} style={{ background: v[0] }} onClick={() => p.onCover(currentCover.id, i)} />
+                    <button type="button" key={i} aria-label={`Variação ${i + 1}`} aria-pressed={p.cover.variant === i} style={{ background: v[0] }} onClick={() => p.onCover(currentCover.id, i)} />
                   ))}
                 </div>
               )}
@@ -139,26 +149,60 @@ export default function BannerEditor(p: Props) {
           )}
 
           {p.tab === "elementos" && (
-            <div className="be-grid">
-              <button type="button" disabled={hasTitle} onClick={() => add("title")}><span className="be-ico be-aa">Aa</span><small>Título</small></button>
-              {!p.velvet && <button type="button" disabled={hasInitial} onClick={() => add("initial")}><span className="be-ico be-d">D</span><small>Letra</small></button>}
-              {Object.entries(ARTS).map(([k, a]) => (
-                <button type="button" key={k} onClick={() => add(k)}><span className="be-ico"><svg viewBox={artBox(k)}>{a.art}</svg></span><small>{a.label}</small></button>
-              ))}
-            </div>
+            <>
+              {p.parts.length > 0 && !p.photo && (
+                <>
+                  <p className="be-sub">Desenho da capa <span>toque para mostrar ou esconder</span></p>
+                  <div className="be-parts">
+                    {p.parts.map((pt, i) => {
+                      const off = p.hiddenParts.includes(i);
+                      return <button type="button" key={i} aria-pressed={!off} onClick={() => p.onTogglePart(i)}>{off ? <EyeOff size={15} /> : <Eye size={15} />}{pt.label}</button>;
+                    })}
+                  </div>
+                  {p.hiddenParts.length > 0 && <button type="button" className="be-link" onClick={p.onPartsReset}>Mostrar todos</button>}
+                </>
+              )}
+              <p className="be-sub">Adicionar ao banner</p>
+              <div className="be-grid">
+                <button type="button" disabled={hasTitle} onClick={() => add("title")}><span className="be-ico be-aa">Aa</span><small>Título</small></button>
+                {!p.velvet && <button type="button" disabled={hasInitial} onClick={() => add("initial")}><span className="be-ico be-d">D</span><small>Letra</small></button>}
+                {Object.entries(ARTS).map(([k, a]) => (
+                  <button type="button" key={k} onClick={() => add(k)}><span className="be-ico"><svg viewBox={artBox(k)}>{a.art}</svg></span><small>{a.label}</small></button>
+                ))}
+              </div>
+            </>
           )}
 
           {p.tab === "cores" && (
-            item && !CHARMS[item.k] && !lockedLetter ? (
-              <div className="be-dots">
-                <span>Cor de {labelOf(item)}</span>
-                {SWATCHES.map((c) => <button type="button" key={c} aria-label={`Cor ${c}`} aria-pressed={item.c === c} style={{ background: c }} onClick={() => patch({ c })} />)}
-                <label className="be-plus" aria-label="Outra cor">+<input type="color" value={item.c ?? "#7c2d3e"} onChange={(e) => patch({ c: e.target.value }, `cor:${item.id}`)} /></label>
-                <button type="button" className="be-link" onClick={() => patch({ c: undefined })}>Cor original</button>
-              </div>
-            ) : (
-              <p className="be-hint" style={{ margin: 0 }}>{lockedLetter ? "A letra da capa Veludo mantém o dourado da capa." : item ? "Pingentes têm cor própria. Escolha um texto ou um elemento de linha para trocar a cor." : "Toque num texto ou elemento do banner para escolher a cor."}</p>
-            )
+            <>
+              <p className="be-sub">Cores do banner {recolored && <button type="button" className="be-link be-inline" onClick={p.onRecolorReset}>Restaurar</button>}</p>
+              {p.coverColors.length > 0 && !p.photo ? (
+                <div className="be-dots" style={{ marginTop: 0 }}>
+                  {p.coverColors.map((o) => {
+                    const cur = p.recolor[o] ?? o;
+                    return (
+                      <label key={o} className="be-sw" style={{ background: cur }} aria-label={`Trocar a cor ${o}`}>
+                        <input type="color" value={cur} onChange={(e) => p.onRecolor(o, e.target.value)} />
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="be-hint" style={{ margin: 0 }}>{p.photo ? "O banner está com foto: ajuste o brilho na aba Fotos." : "Esta capa é lisa e não tem desenho para recolorir. Escolha outra na aba Capas."}</p>
+              )}
+
+              <p className="be-sub">Elemento selecionado</p>
+              {item && !CHARMS[item.k] && !lockedLetter ? (
+                <div className="be-dots" style={{ marginTop: 0 }}>
+                  <span>Cor de {labelOf(item)}</span>
+                  {SWATCHES.map((c) => <button type="button" key={c} aria-label={`Cor ${c}`} aria-pressed={item.c === c} style={{ background: c }} onClick={() => patch({ c })} />)}
+                  <label className="be-plus" aria-label="Outra cor">+<input type="color" value={item.c ?? "#7c2d3e"} onChange={(e) => patch({ c: e.target.value }, `cor:${item.id}`)} /></label>
+                  <button type="button" className="be-link" onClick={() => patch({ c: undefined })}>Cor original</button>
+                </div>
+              ) : (
+                <p className="be-hint" style={{ margin: 0 }}>{lockedLetter ? "A letra da capa Veludo mantém o dourado da capa." : item ? "Pingentes têm cor própria. Escolha um texto ou um elemento de linha para trocar a cor." : "Toque num texto ou elemento do banner para escolher a cor."}</p>
+              )}
+            </>
           )}
 
           {p.tab === "fotos" && (
