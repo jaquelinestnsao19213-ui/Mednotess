@@ -1,19 +1,18 @@
 "use client";
 
-import { BannerDecor, type Decor } from "@/components/BannerDecor";
+import type { Decor } from "@/components/BannerDecor";
+import SubjectBanner, { bannerPhotoOf } from "@/components/SubjectBanner";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { supabase } from "@/lib/supabase";
-import { uploadFile } from "@/lib/upload";
 import { LESSON_TEMPLATE, toDoc } from "@/lib/doc";
 import type { PageRow } from "@/lib/types";
 import PageAssistant from "@/components/PageAssistant";
 import NotebookPersonalization from "@/components/NotebookPersonalization";
 import NotebookWorkspace, { type PaperSetting } from "@/components/NotebookWorkspace";
-import { CoverArt } from "@/components/NotebookCover";
 import SubpagesTable from "@/components/SubpagesTable";
 import PageMovePicker from "@/components/PageMovePicker";
 import SharePanel from "@/components/SharePanel";
@@ -25,12 +24,6 @@ const Editor = dynamic(() => import("@/components/Editor"), { ssr: false });
 type Crumb = { id: string; title: string };
 // share_token só existe depois de executar o schema21.sql
 type SharedPageRow = PageRow & { share_token?: string | null };
-
-// Enquadramento do banner: deslocamento (fração da largura/altura do banner), zoom e altura em pixels (nulo = altura padrão).
-// Com foto, x/y são o ponto da foto em foco (0–100%), z o zoom, f mostra a foto inteira e l é o brilho.
-type BannerView = { x: number; y: number; z: number; h: number | null; f?: boolean; l?: number };
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 // Tamanho de referência da escrita à mão: largura da folha (em pixels) e espaço entre parágrafos da tela em que a escrita foi feita.
 // Fica guardado na página (chave "inkRef") para o link compartilhado montar a folha do mesmo jeito e a escrita ficar no lugar.
@@ -94,19 +87,8 @@ function PageView({ id }: { id: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [movingSelf, setMovingSelf] = useState(false);
 
-  // Ajuste do banner por gestos: arrastar (mover), pinça (zoom) e puxar a borda de baixo (altura).
-  const [bannerEdit, setBannerEdit] = useState(false);
-  const [liveBanner, setLiveBanner] = useState<BannerView | null>(null);
-  const liveRef = useRef<BannerView | null>(null);
-  const artRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDetailsElement>(null);
-  const touches = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ kind: "pan"; sx: number; sy: number; bx: number; by: number } | { kind: "pinch"; d0: number; z0: number } | null>(null);
-  const dragH = useRef<{ y0: number; h0: number } | null>(null);
-
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const coverInput = useRef<HTMLInputElement>(null);
   const [mariaSelection, setMariaSelection] = useState<string | null>(null);
   const mariaReplaceRef = useRef<((replacement: string) => void) | null>(null);
 
@@ -339,20 +321,6 @@ function PageView({ id }: { id: string }) {
     router.push(`/p/${data.id}`);
   }
 
-  async function onCover(file: File | undefined) {
-    if (!file) return;
-    try {
-      const url = await uploadFile(file);
-      if (!page) return;
-      // A foto do banner é separada da capa do caderno: enviar uma foto não mexe na capa.
-      const v = (page.props?.visual ?? {}) as Record<string, unknown>;
-      update({ props: { ...page.props, visual: { ...v, bannerPhoto: url, bannerPX: 50, bannerPY: 50, bannerPZ: 1, bannerFit: false, bannerLight: 100 } } });
-      setBannerEdit(true);
-    } catch {
-      setError("Não foi possível enviar a capa. Confira se rodou o schema2.sql no Supabase.");
-    }
-  }
-
   async function remove() {
     if (!page) return;
     const plan = await planDeletion(id);
@@ -377,125 +345,12 @@ function PageView({ id }: { id: string }) {
   const visual = (page.props?.visual ?? {}) as Record<string, unknown>;
   const paper = visual.paper as PaperSetting | undefined;
 
-  // Enquadramento do banner: o que está salvo na página, ou o que está sendo ajustado agora com os dedos.
-  const ownPhoto = typeof visual.bannerPhoto === "string" ? visual.bannerPhoto : "";
-  // Páginas antigas: sem capa ilustrada, a foto da capa continua aparecendo no banner.
-  const photo = ownPhoto || (!visual.coverStyle ? page.cover_url ?? "" : "");
+  // Foto do banner (a edição do banner em si fica em SubjectBanner).
+  const photo = bannerPhotoOf(visual, page.cover_url);
   // Título abaixo da capa: a usuária escolhe no menu •••. Sem escolha, nos cadernos ele some quando o nome já está na capa.
   const notebookView = isLesson || page.type === "notebook" || page.type === "page";
   const nameOnCover = !photo || (Array.isArray(visual.bannerDecor) && (visual.bannerDecor as Decor[]).some((d) => d.k === "title"));
   const hideTitle = notebookView && (typeof visual.showTitle === "boolean" ? !visual.showTitle : nameOnCover);
-  const height = typeof visual.bannerH === "number" && Number.isFinite(visual.bannerH) ? clamp(visual.bannerH, 70, 360) : null;
-  const stored: BannerView = photo
-    ? {
-        x: clamp(num(visual.bannerPX, 50), 0, 100),
-        y: clamp(num(visual.bannerPY, 50), 0, 100),
-        z: clamp(num(visual.bannerPZ, 1), 1, 4),
-        h: height,
-        f: visual.bannerFit === true,
-        l: clamp(num(visual.bannerLight, 100), 50, 150),
-      }
-    : {
-        x: clamp(num(visual.bannerX, 0), -1, 1),
-        y: clamp(num(visual.bannerY, 0), -1, 1),
-        z: clamp(num(visual.bannerZoom, 1), 0.3, 4),
-        h: height,
-      };
-  const view = liveBanner ?? stored;
-  const zMin = photo ? 1 : 0.3;
-  const reset = photo ? { x: 50, y: 50, z: 1, f: false, l: 100 } : { x: 0, y: 0, z: 1 };
-  const hasCustomBanner = stored.h !== null || stored.x !== reset.x || stored.y !== reset.y || stored.z !== 1 || !!stored.f || (stored.l ?? 100) !== 100;
-  const toProps = (v: BannerView) => photo
-    ? { bannerPX: v.x, bannerPY: v.y, bannerPZ: v.z, bannerH: v.h, bannerFit: !!v.f, bannerLight: v.l ?? 100 }
-    : { bannerX: v.x, bannerY: v.y, bannerZoom: v.z, bannerH: v.h };
-  const setBanner = (patch: Record<string, unknown>) => update({ props: { ...page.props, visual: { ...visual, ...patch } } });
-  const setLive = (v: BannerView | null) => {
-    liveRef.current = v;
-    setLiveBanner(v);
-  };
-  const commitBanner = () => {
-    const v = liveRef.current;
-    if (!v) return;
-    setLive(null);
-    setBanner(toProps(v));
-  };
-  const startPan = (clientX: number, clientY: number) => {
-    const b = liveRef.current ?? stored;
-    gesture.current = { kind: "pan", sx: clientX, sy: clientY, bx: b.x, by: b.y };
-  };
-  const onArtDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!bannerEdit) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const pts = [...touches.current.values()];
-    if (pts.length >= 2) {
-      const b = liveRef.current ?? stored;
-      gesture.current = { kind: "pinch", d0: Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)), z0: b.z };
-    } else {
-      startPan(e.clientX, e.clientY);
-    }
-  };
-  const onArtMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!bannerEdit || !touches.current.has(e.pointerId)) return;
-    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const g = gesture.current;
-    if (!g) return;
-    const base = liveRef.current ?? stored;
-    if (g.kind === "pinch") {
-      const pts = [...touches.current.values()];
-      if (pts.length < 2) return;
-      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      setLive({ ...base, z: clamp((g.z0 * d) / g.d0, zMin, 4) });
-    } else if (photo) {
-      // Arrasta a própria foto, revelando as partes cortadas.
-      const img = artRef.current?.querySelector("img");
-      if (!img || !img.naturalWidth) return;
-      const W = img.clientWidth, H = img.clientHeight;
-      const k = (base.f ? Math.min : Math.max)(W / img.naturalWidth, H / img.naturalHeight);
-      const move = (from: number, delta: number, size: number, box: number) => {
-        const spare = size * base.z - box;
-        return Math.abs(spare) < 1 ? from : clamp(from - (delta / spare) * 100, 0, 100);
-      };
-      setLive({ ...base, x: move(g.bx, e.clientX - g.sx, img.naturalWidth * k, W), y: move(g.by, e.clientY - g.sy, img.naturalHeight * k, H) });
-      gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, bx: liveRef.current!.x, by: liveRef.current!.y };
-    } else {
-      const rect = artRef.current?.getBoundingClientRect();
-      if (!rect || rect.width === 0 || rect.height === 0) return;
-      setLive({
-        ...base,
-        x: clamp(g.bx + (e.clientX - g.sx) / rect.width, -1, 1),
-        y: clamp(g.by + (e.clientY - g.sy) / rect.height, -1, 1),
-      });
-    }
-  };
-  const onArtUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    touches.current.delete(e.pointerId);
-    if (touches.current.size === 1) {
-      // Soltou um dedo da pinça: continua arrastando com o outro, sem pular.
-      const p = [...touches.current.values()][0];
-      startPan(p.x, p.y);
-      return;
-    }
-    if (touches.current.size === 0) {
-      gesture.current = null;
-      commitBanner();
-    }
-  };
-  const onHandleDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragH.current = { y0: e.clientY, h0: artRef.current?.getBoundingClientRect().height ?? 150 };
-  };
-  const onHandleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragH.current;
-    if (!d) return;
-    const base = liveRef.current ?? stored;
-    setLive({ ...base, h: clamp(d.h0 + e.clientY - d.y0, 70, 360) });
-  };
-  const onHandleUp = () => {
-    if (!dragH.current) return;
-    dragH.current = null;
-    commitBanner();
-  };
 
   const table = (
     <SubpagesTable
@@ -537,74 +392,7 @@ function PageView({ id }: { id: string }) {
         ))}
       </nav>
 
-      <section className="subject-banner" style={{ ["--subject-color" as string]: (visual.widgetColor as string | undefined) ?? "#526d62" }}>
-        <BannerDecor items={Array.isArray(visual.bannerDecor) ? (visual.bannerDecor as Decor[]) : []} title={page.title || "Sem título"} editing={bannerEdit} onChange={(next) => setBanner({ bannerDecor: next })}>
-        <div
-          ref={artRef}
-          className={`subject-banner-art${bannerEdit ? " editing" : ""}`}
-          style={view.h ? { height: view.h } : undefined}
-          onPointerDown={onArtDown}
-          onPointerMove={onArtMove}
-          onPointerUp={onArtUp}
-          onPointerCancel={onArtUp}
-        >
-          {photo ? (
-            <img
-              className="banner-photo"
-              src={photo}
-              alt="Foto do banner"
-              draggable={false}
-              style={{ objectFit: view.f ? "contain" : "cover", objectPosition: `${view.x}% ${view.y}%`, transformOrigin: `${view.x}% ${view.y}%`, transform: `scale(${view.z})`, filter: `brightness(${view.l ?? 100}%)` }}
-            />
-          ) : (
-            <div className="subject-banner-pan" style={{ transform: `translate(${view.x * 100}%, ${view.y * 100}%) scale(${view.z})` }}>
-              <CoverArt id={page.id} visual={visual} name={page.title} photo={page.cover_url ?? null} />
-            </div>
-          )}
-          {bannerEdit && <p className="subject-banner-hint">Arraste para mover · pince para ampliar · puxe a borda de baixo</p>}
-        </div>
-        </BannerDecor>
-        {bannerEdit && (
-          <div className="subject-banner-handle" role="separator" aria-label="Arraste para ajustar a altura do banner" onPointerDown={onHandleDown} onPointerMove={onHandleMove} onPointerUp={onHandleUp} onPointerCancel={onHandleUp}>
-            <span />
-          </div>
-        )}
-        {bannerEdit && photo && (
-          <div className="banner-tools">
-            <label>Zoom<input type="range" min={1} max={4} step={0.01} value={view.z} onChange={(e) => setLive({ ...view, z: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
-            <label>Posição vertical · 100% mostra a parte de baixo<input aria-label="Enquadramento vertical, do topo à parte inferior da foto" type="range" min={0} max={100} step={1} value={view.y} disabled={view.f} onChange={(e) => setLive({ ...view, y: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
-            <label>Brilho<input type="range" min={50} max={150} value={view.l ?? 100} onChange={(e) => setLive({ ...view, l: Number(e.target.value) })} onPointerUp={commitBanner} onKeyUp={commitBanner} /></label>
-            <button type="button" onClick={() => setBanner(toProps({ ...view, f: !view.f, z: 1 }))}>{view.f ? "Preencher" : "Foto inteira"}</button>
-            <button type="button" onClick={() => coverInput.current?.click()}>Trocar foto</button>
-          </div>
-        )}
-        <div className="subject-banner-actions">
-          {bannerEdit ? (
-            <button type="button" className="subject-banner-done" aria-label="Concluir ajuste da capa" onClick={() => { commitBanner(); setBannerEdit(false); }}>✓</button>
-          ) : (
-            <details className="subject-action-menu" ref={menuRef}>
-              <summary aria-label="Mais ações">•••</summary>
-              <div className="subject-action-popover">
-                {notebookView && <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBanner({ showTitle: hideTitle }); }}>{hideTitle ? "Mostrar título abaixo da capa" : "Ocultar título abaixo da capa"}</button>}
-                <button type="button" onClick={() => coverInput.current?.click()}>{photo ? "Trocar foto do banner" : "Usar uma foto no banner"}</button>
-                {ownPhoto && <button type="button" onClick={() => setBanner({ bannerPhoto: null })}>Banner acompanha a capa</button>}
-                {ownPhoto && <button type="button" onClick={() => { const v = { ...visual }; delete v.coverStyle; update({ cover_url: ownPhoto, props: { ...page.props, visual: v } }); }}>Usar esta foto também na capa</button>}
-                {!ownPhoto && photo && <button type="button" onClick={() => update({ cover_url: null })}>Remover foto da capa e do banner</button>}
-                <button type="button" onClick={() => { menuRef.current?.removeAttribute("open"); setBannerEdit(true); }}>Ajustar e enfeitar banner</button>
-                {hasCustomBanner && <button type="button" onClick={() => { setLive(null); setBanner(toProps({ ...reset, h: null })); }}>Restaurar enquadramento</button>}
-              </div>
-            </details>
-          )}
-        </div>
-        <div className="subject-banner-heading">
-          <span className="subject-banner-icon" aria-hidden>{page.icon || "📓"}</span>
-          <div>
-            <h1 className="display">{page.title || "Sem título"}</h1>
-            <p>Seu espaço de estudo · organize aulas, revisões e prioridades</p>
-          </div>
-        </div>
-      </section>
-      <input ref={coverInput} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = ""; }} />
+      <SubjectBanner page={page} notebookView={notebookView} hideTitle={hideTitle} update={update} onError={(message) => setError(message)} />
 
       <div
         className="titlebar"
