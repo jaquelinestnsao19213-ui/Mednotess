@@ -6,7 +6,7 @@
 .sw-restore { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .sw-restore button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1px dashed #b7a99b; background: transparent; color: #6e6053; font: inherit; font-size: 0.8rem; cursor: pointer; }
 
-/* Celular e tablet: widgets sempre visíveis na página, abaixo dos assuntos. Os botões da borda também os abrem num painel lateral. */
+/* Telas de celular, tablet ou "site para computador" no celular: widgets viram abas na borda direita e abrem num painel lateral, sem ocupar espaço na página. */
 @media (max-width: 1100px) {
   .subject-merged .subject-workspace { grid-template-columns: minmax(0, 1fr); }
   .sw-rail { display: flex; position: fixed; right: 0; top: 46%; transform: translateY(-50%); flex-direction: column; gap: 8px; z-index: 55; }
@@ -14,11 +14,14 @@
   .sw-tab.on { background: #1f5c5c; color: #fff; }
   .sw-backdrop { display: block; position: fixed; inset: 0; padding: 0; border: 0; background: rgba(40, 32, 24, 0.28); z-index: 58; }
 
-  .subject-merged .subject-sidebar.sw-aside.open { position: fixed; top: 0; right: 0; bottom: 0; width: min(90vw, 380px); max-width: none; margin: 0; padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; background: #f4efe4; box-shadow: -8px 0 28px rgba(40, 32, 24, 0.22); z-index: 60; display: flex; flex-direction: column; gap: 12px; }
-  .sw-aside.open .sw-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; font-family: Georgia, serif; font-size: 1.05rem; }
+  .subject-merged .subject-sidebar.sw-aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(90vw, 380px); max-width: none; margin: 0; padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; background: #f4efe4; box-shadow: -8px 0 28px rgba(40, 32, 24, 0.22); transform: translateX(105%); visibility: hidden; transition: transform 0.22s ease, visibility 0s linear 0.22s; z-index: 60; display: flex; flex-direction: column; gap: 12px; }
+  .subject-merged .subject-sidebar.sw-aside.open { transform: none; visibility: visible; transition: transform 0.22s ease; }
+  .sw-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; font-family: Georgia, serif; font-size: 1.05rem; }
   .sw-close { width: 44px; height: 44px; padding: 0; border: 1px solid #e6decf; border-radius: 12px; background: #fffdfa; color: inherit; display: grid; place-items: center; cursor: pointer; }
-  .sw-aside.open .sw-item:not(.is-active) { display: none; }
-  .sw-aside.open .sw-restore:not(.menu) { display: none; }
+  .sw-item { display: none; }
+  .sw-item.is-active { display: block; }
+  .sw-restore { display: none; }
+  .sw-restore.menu { display: flex; }
   /* O menu ••• da capa não fica por cima do painel aberto. */
   body:has(.sw-aside.open) .subject-banner-actions { visibility: hidden; }
 }
