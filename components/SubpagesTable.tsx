@@ -26,8 +26,8 @@ type Props = {
 };
 
 /**
- * Se este caderno é o de uma disciplina, aparecem os widgets da disciplina (assuntos, calendário, foco da semana)
- * e o painel (indicadores, busca, filtros e lista); a tabela de edição fica recolhida em "Organizar e editar".
+ * Se este caderno é o de uma disciplina, aparecem o painel (indicadores, busca, filtros e lista) e depois
+ * os assuntos com os widgets (calendário e foco da semana); a tabela de edição fica recolhida em "Organizar e editar".
  * Nos demais cadernos, só a tabela.
  */
 export default function SubpagesTable(props: Props) {
@@ -45,8 +45,8 @@ export default function SubpagesTable(props: Props) {
   if (!subjectId) return <SubpagesList {...props} />;
   return (
     <>
-      <SubjectSpace id={subjectId} />
       <DisciplineHub parent={parent} items={props.items} setItems={props.setItems} reload={props.reload} onError={props.onError} />
+      <SubjectSpace id={subjectId} />
       <details className="subject-all-pages" id="dhub-organize">
         <summary>Organizar e editar</summary>
         <SubpagesList {...props} />
