@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, CornerLeftUp, FileText, FolderInput, Plus, Trash2 } from "lucide-react";
+import { BookOpen, CornerLeftUp, FileText, FolderInput, FolderPlus, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { deletePages, deletionMessage, movePage, planDeletion, saveOrder } from "@/lib/page-ops";
 import { useRowReorder } from "@/lib/use-row-reorder";
@@ -26,13 +26,14 @@ type Props = {
 };
 
 /**
- * Se este caderno é o de uma disciplina, aparecem o painel (indicadores, busca, filtros e lista) e depois
- * os assuntos com os widgets (calendário e foco da semana); a tabela de edição fica recolhida em "Organizar e editar".
- * Nos demais cadernos, só a tabela.
+ * Se este caderno é o de uma disciplina, aparecem o painel (indicadores, busca, filtros e as páginas sem assunto) e depois
+ * os assuntos (pastas com suas aulas) e os widgets (calendário e foco da semana). Renomear, data, mover e excluir ficam no "⋯" de cada aula;
+ * o botão "+ Adicionar" é um só (nova aula, novo assunto, trazer para cá). Nos demais cadernos, só a tabela.
  */
 export default function SubpagesTable(props: Props) {
   const { parent } = props;
   const [subjectId, setSubjectId] = useState<string | null>(null);
+  const [linkedIds, setLinkedIds] = useState<string[] | null>(null);
   useEffect(() => {
     if (parent.type !== "notebook") return;
     let cancelled = false;
@@ -45,18 +46,15 @@ export default function SubpagesTable(props: Props) {
   if (!subjectId) return <SubpagesList {...props} />;
   return (
     <>
-      <DisciplineHub parent={parent} items={props.items} setItems={props.setItems} reload={props.reload} onError={props.onError} />
-      <SubjectSpace id={subjectId} />
-      <details className="subject-all-pages" id="dhub-organize">
-        <summary>Organizar e editar</summary>
-        <SubpagesList {...props} />
-      </details>
+      <DisciplineHub parent={parent} grandparent={props.grandparent} items={props.items} linkedIds={linkedIds} setItems={props.setItems} reload={props.reload} onError={props.onError} />
+      <SubjectSpace id={subjectId} onLinkedChange={setLinkedIds} />
+      <SubpagesList {...props} headless />
     </>
   );
 }
 
-/** Tabela "Aulas e páginas": editar título e data, reordenar arrastando, mover, trazer de outro lugar e excluir. */
-function SubpagesList({ parent, grandparent, items, setItems, reload, onAdd, onError }: Props) {
+/** Tabela "Aulas e páginas": editar título e data, reordenar arrastando, mover, trazer de outro lugar e excluir. Em "headless" (disciplina) mostra só o botão "+ Adicionar" e os seletores. */
+function SubpagesList({ parent, grandparent, items, setItems, reload, onAdd, onError, headless = false }: Props & { headless?: boolean }) {
   const isLesson = parent.type === "lesson";
   const [picker, setPicker] = useState<{ mode: "move"; page: PageRow } | { mode: "bring" } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,6 +100,12 @@ function SubpagesList({ parent, grandparent, items, setItems, reload, onAdd, onE
     setBusy(false);
   }
 
+  function newSubject() {
+    const input = document.querySelector<HTMLInputElement>(".subject-add-topic input");
+    input?.scrollIntoView({ behavior: "smooth", block: "center" });
+    input?.focus();
+  }
+
   const addMenu = (
     <div className="add-menu">
       <button type="button" className="add-menu-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
@@ -113,6 +117,7 @@ function SubpagesList({ parent, grandparent, items, setItems, reload, onAdd, onE
           <div className="add-menu-pop" role="menu">
             <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("lesson"); }}><BookOpen size={15} aria-hidden="true" /> Nova aula</button>
             <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAdd("page"); }}><FileText size={15} aria-hidden="true" /> Nova página</button>
+            {headless && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); newSubject(); }}><FolderPlus size={15} aria-hidden="true" /> Novo assunto</button>}
             <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setPicker({ mode: "bring" }); }}><FolderInput size={15} aria-hidden="true" /> Trazer para cá</button>
           </div>
         </>
@@ -122,14 +127,14 @@ function SubpagesList({ parent, grandparent, items, setItems, reload, onAdd, onE
 
   return (
     <section className="subpages">
-      {(items.length > 0 || !slot) && (
-        <div className={"subpages-head" + (items.length === 0 ? " is-empty" : "")}>
-          {items.length > 0 && <h2>{isLesson ? "Páginas dentro desta aula" : "Aulas e páginas"}</h2>}
+      {(headless ? !slot : items.length > 0 || !slot) && (
+        <div className={"subpages-head" + (headless || items.length === 0 ? " is-empty" : "")}>
+          {!headless && items.length > 0 && <h2>{isLesson ? "Páginas dentro desta aula" : "Aulas e páginas"}</h2>}
           {!slot && addMenu}
         </div>
       )}
       {slot && createPortal(addMenu, slot)}
-      {items.length > 0 && (
+      {!headless && items.length > 0 && (
         <div className="table-wrap">
           <table className="data">
             <thead><tr><th>Aula / tema</th><th>Data</th><th></th></tr></thead>
