@@ -1,0 +1,23 @@
+@media (prefers-color-scheme: light) {
+  body:has(.fl-home) { background: #f3ede7; }
+}
+.fl-home h1.display::before { content: "✦ "; font-size: .7em; }
+.fl-sub { margin: -8px 0 16px; font-family: Georgia, serif; font-style: italic; opacity: .75; }
+.fl-pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
+.fl-pills button { flex: none; min-height: 40px; padding: 0 18px; border-radius: 99px; border: 1px solid #d8ccc2; background: rgba(255, 255, 255, .45); color: inherit; }
+.fl-pills button[aria-pressed="true"] { background: #123c39; border-color: #123c39; color: #fff; }
+
+.fl .fl-grid .fl-folder { aspect-ratio: 1 / 1; border-radius: 6px 18px 18px 18px; background-image: linear-gradient(140deg, rgba(255, 255, 255, .16), transparent 55%); box-shadow: 0 16px 26px -16px rgba(40, 30, 25, .55), inset 10px 0 0 rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.fl .fl-folder::after { content: ""; position: absolute; inset: 0; margin: auto; width: 42%; height: 42%; background: currentColor; opacity: .85; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.2'%3E%3Cpath d='M12 2l1.8 8.2L22 12l-8.2 1.8L12 22l-1.8-8.2L2 12l8.2-1.8z'/%3E%3C/svg%3E"); }
+.fl .fl-folder[aria-label*="semestre" i]::after, .fl .fl-folder[aria-label*="medicina" i]::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M5 3v6a5 5 0 0010 0V3M10 14v2a5 5 0 0010 0v-2'/%3E%3Ccircle cx='20' cy='11' r='2.5'/%3E%3C/svg%3E"); }
+.fl .fl-folder[aria-label*="pesquisa" i]::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6'/%3E%3C/svg%3E"); }
+.fl .fl-folder[aria-label*="pessoal" i]::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.2'%3E%3Cpath d='M12 21S3 15 3 8.5C3 4 9 2 12 7c3-5 9-3 9 1.500C21 15 12 21 12 21z'/%3E%3C/svg%3E"); }
+.fl .fl-folder[aria-label*="química" i]::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M9 3h6M10 3v6L4 19q0 2 2 2h12q2 0 2-2L14 9V3M7 15h10'/%3E%3C/svg%3E"); }
+.fl .fl-folder[aria-label*="projeto" i]::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v11H5zM2 19h20'/%3E%3C/svg%3E"); }
+.fl .fl-folder span { width: auto; background: rgba(0, 0, 0, .18); color: #fff; }
+.fl .fl-folder span::after { content: " itens"; }
+.fl-label strong { font-family: Georgia, serif; font-size: 17px; }
+
+@media (max-width: 600px) {
+  .fl .fl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

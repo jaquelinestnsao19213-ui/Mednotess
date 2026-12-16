@@ -7,6 +7,8 @@ import type { CoverVisual } from "@/components/NotebookCover";
 import type { PageRow, Subject } from "@/lib/types";
 import { COLORS, ColorPicker, ICONS, IconPicker } from "@/components/SubjectBits";
 import FolderLibrary, { type LibraryItem } from "@/components/FolderLibrary";
+import FolderPills from "@/components/FolderPills";
+import "@/components/folder-premium.css";
 
 export default function Subjects() {
   const router = useRouter();
@@ -100,11 +102,12 @@ export default function Subjects() {
   ];
 
   return (
-    <>
+    <div className="fl-home">
       <div className="head">
         <h1 className="display">Meus cadernos</h1>
-        {!creating && <button className="primary" onClick={() => setCreating(true)}>Nova disciplina</button>}
+        {!creating && <button className="primary" onClick={() => setCreating(true)}>+ Nova disciplina</button>}
       </div>
+      <p className="fl-sub">Organize seus estudos com propósito ♡</p>
       {error && <p className="notice">{error}</p>}
 
       {creating && (
@@ -124,7 +127,8 @@ export default function Subjects() {
         </form>
       )}
 
+      <FolderPills />
       {(subjects === null || unassignedPages === null) && !error ? <p className="muted">Carregando…</p> : <FolderLibrary items={items} />}
-    </>
+    </div>
   );
 }
