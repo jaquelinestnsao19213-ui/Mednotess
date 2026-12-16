@@ -3,3 +3,7 @@
 .dhub-date { flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 0 0 6px 60px; font-size: 13px; }
 .dhub-date input { min-height: 40px; border: 1px solid var(--dh-line); border-radius: 12px; padding: 0 10px; background: transparent; color: inherit; font: inherit; }
 .dhub-date button { padding: 0 14px; border-radius: 999px; background: var(--dh-soft); }
+
+/* Com filtro (qualquer um que não seja "Tudo") ou busca, aparecem só os resultados, sem as pastas. */
+.dhub:has(.dhub-chips button:not(:first-child)[aria-pressed="true"]) ~ .subject-merged .subpages,
+.dhub:has(.dhub-search input:not(:placeholder-shown)) ~ .subject-merged .subpages { display: none; }
