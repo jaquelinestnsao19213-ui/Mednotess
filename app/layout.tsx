@@ -17,7 +17,7 @@ import "./pdf-select.css";
 import "./page-layout.css";
 
 export const metadata: Metadata = {
-  title: "Meus cadernos",
+  title: "Mednotess",
   description: "Cadernos, aulas e diário com transcrição e resumo por IA.",
 };
 

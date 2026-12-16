@@ -96,7 +96,7 @@ function LoginForm() {
 
   return (
     <main className="shell login">
-      <h1 className="display">Meus cadernos</h1>
+      <h1 className="display">Mednotess</h1>
       <p className="muted">Entre para ver suas aulas, resumos e diário.</p>
       <label>
         E-mail
