@@ -16,7 +16,7 @@ type Props = {
   /** Quem contém o caderno da disciplina (null se ele é um caderno principal). Para onde "subir um nível" leva. */
   grandparent: { id: string; title: string } | null;
   items: PageRow[];
-  /** Páginas que já estão em algum assunto (não afeta mais a lista: ela mostra todas as páginas da disciplina). */
+  /** Páginas que já estão em alguma pasta: aparecem só dentro dela, para não repetir. */
   linkedIds?: string[] | null;
   setItems: (updater: (current: PageRow[]) => PageRow[]) => void;
   reload: () => Promise<void>;
@@ -28,7 +28,14 @@ const meta = (p: PageRow) => (p.props ?? {}) as Record<string, unknown>;
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const shortDate = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 
-export default function DisciplineHub({ parent, grandparent, items, setItems, reload, onError }: Props) {
+// Na mesma lista: as pastas vêm logo depois das páginas soltas; criar e importar ficam no fim.
+const MERGE_CSS = `
+.subject-merged .subpages{display:flex;flex-direction:column}
+.subject-merged .subpages>.subject-add-topic{order:1}
+.subject-merged .subpages>.topic-import{order:2}
+`;
+
+export default function DisciplineHub({ parent, grandparent, items, linkedIds, setItems, reload, onError }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [moving, setMoving] = useState<PageRow | null>(null);
@@ -74,10 +81,9 @@ export default function DisciplineHub({ parent, grandparent, items, setItems, re
   const lastReview = items.map((c) => String(meta(c).reviewedAt ?? "")).sort().pop();
   const guide = items.find((c) => plain(c.title).startsWith("por onde comecar"));
   const browsing = filter === "all" && !query.trim();
-  // Lista única: mostra todas as páginas da disciplina (estejam ou não dentro de um assunto), numeradas na ordem.
-  // Os assuntos (pastas) continuam logo abaixo, só para organizar.
+  // Na navegação normal, quem está em uma pasta aparece só dentro dela. Busca e filtros olham todas as páginas.
   const shown = items.filter((c) => {
-    if (browsing && c.id === guide?.id) return false;
+    if (browsing && (c.id === guide?.id || linkedIds?.includes(c.id))) return false;
     if (!plain(c.title).includes(plain(query.trim()))) return false;
     if (filter === "fav") return !!meta(c).favorite;
     if (filter === "todo") return !meta(c).done;
@@ -88,6 +94,7 @@ export default function DisciplineHub({ parent, grandparent, items, setItems, re
 
   return (
     <section className="dhub" style={{ ["--dh" as string]: accent }}>
+      <style>{MERGE_CSS}</style>
       <dl className="dhub-stats">
         <div><dt>{items.length === 1 ? "página" : "páginas"}</dt><dd>{items.length}</dd></div>
         <div><dt>concluído</dt><dd>{items.length ? Math.round((done / items.length) * 100) : 0}%</dd></div>
@@ -115,12 +122,12 @@ export default function DisciplineHub({ parent, grandparent, items, setItems, re
       {items.length > 0 && (browsing || shown.length > 0) && <h2>{heading}</h2>}
       {shown.length > 0 && (
         <ul className="dhub-list">
-          {shown.map((c) => {
+          {shown.map((c, index) => {
             const canLift = grandparent !== null || c.type === "notebook";
             return (
               <li key={c.id}>
                 <button type="button" className="dhub-num" aria-pressed={!!meta(c).done} aria-label={meta(c).done ? "Desmarcar como concluída" : "Marcar como concluída"} onClick={() => void toggle(c, meta(c).done ? { done: false } : { done: true, reviewedAt: new Date().toISOString() })}>
-                  {meta(c).done ? "✓" : String(items.indexOf(c) + 1).padStart(2, "0")}
+                  {meta(c).done ? "✓" : String(index + 1).padStart(2, "0")}
                 </button>
                 <Link href={`/p/${c.id}`}>
                   <strong>{c.title || "Sem título"}</strong>
