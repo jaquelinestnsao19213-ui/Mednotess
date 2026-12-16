@@ -41,7 +41,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       <header className="topbar">
-        <Link href="/" className="brand">Meus cadernos</Link>
+        <Link href="/" className="brand">Mednotess</Link>
         <button className="link-button" onClick={() => supabase.auth.signOut()}>
           Sair
         </button>
