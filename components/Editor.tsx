@@ -42,7 +42,10 @@ import { armScrollGuard, copyRich, installSelectionGuard } from "@/lib/smart-cop
 import { exportEditorAsPdf } from "@/lib/export-pdf";
 import { cleanClipboardHTML } from "@/lib/clipboard-clean";
 import { looksLikeMarkdown, markdownToHtml } from "@/lib/markdown-paste";
+import SelectionBar from "./editor/SelectionBar";
+import InsertSheet from "./editor/InsertSheet";
 import "@/app/bubble-touch.css";
+import "@/app/editor-toolbars.css";
 
 type Cmd = { label: string; keywords: string; run: (e: TipEditor) => void };
 
@@ -915,6 +918,23 @@ export default function Editor({
   // No toque, a barrinha abre embaixo da seleção (em cima fica o menu do próprio aparelho).
   const coarse = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
+  // Botão "Maria" da barrinha de seleção: pede à Maria para editar somente o trecho selecionado.
+  const askMariaSelection = () => {
+    const { from, to } = editor.state.selection;
+    const selected = editor.state.doc.textBetween(from, to, "\n\n").trim();
+    if (!selected) return;
+    onAskMaria?.(selected, (replacement) => {
+      const current = editor.state.doc.textBetween(from, to, "\n\n").trim();
+      if (current !== selected) { setMessage("O trecho mudou enquanto a Maria preparava a sugestão. Selecione-o novamente."); return; }
+      const html = markdownToHtml(replacement);
+      const parsed = new window.DOMParser().parseFromString(html, "text/html");
+      const slice = PMDOMParser.fromSchema(editor.schema).parseSlice(parsed.body, { preserveWhitespace: true });
+      editor.view.dispatch(editor.state.tr.replaceRange(from, to, slice).scrollIntoView());
+      editor.commands.focus();
+      setMessage("Trecho atualizado. O restante da página foi preservado.");
+    });
+  };
+
   const chip = (label: string, run: () => void, active = false, aria?: string) => (
     <button type="button" key={label} aria-label={aria ?? label} className={active ? "chip on" : "chip"} onClick={run}>
       {label}
@@ -928,34 +948,17 @@ export default function Editor({
         editor={editor}
         tippyOptions={{ duration: 100, placement: coarse ? "bottom" : "top", offset: coarse ? [0, 44] : [0, 10], maxWidth: "none" }}
       >
-        <div className={holding ? "bubble is-hold" : "bubble"} onMouseDown={keep}>
-          <button type="button" aria-label="Pedir à Maria para editar somente o trecho selecionado" className="txt" onClick={() => {
-            const { from, to } = editor.state.selection;
-            const selected = editor.state.doc.textBetween(from, to, "\n\n").trim();
-            if (!selected) return;
-            onAskMaria?.(selected, (replacement) => {
-              const current = editor.state.doc.textBetween(from, to, "\n\n").trim();
-              if (current !== selected) { setMessage("O trecho mudou enquanto a Maria preparava a sugestão. Selecione-o novamente."); return; }
-              const html = markdownToHtml(replacement);
-              const parsed = new window.DOMParser().parseFromString(html, "text/html");
-              const slice = PMDOMParser.fromSchema(editor.schema).parseSlice(parsed.body, { preserveWhitespace: true });
-              editor.view.dispatch(editor.state.tr.replaceRange(from, to, slice).scrollIntoView());
-              editor.commands.focus();
-              setMessage("Trecho atualizado. O restante da página foi preservado.");
-            });
-          }}>✦ Maria</button>
-          <button type="button" aria-label="Copiar texto selecionado" className="txt" onClick={() => { void copySelection(); }}>Copiar</button>
-          <button type="button" aria-label="Selecionar o parágrafo inteiro" className="txt" onClick={selectParagraph}>Parágrafo</button>
-          <button type="button" aria-label="Esticar a seleção até o fim do próximo parágrafo" className="txt" onClick={extendSelection}>+ Parágrafo</button>
-          <button type="button" aria-label="Selecionar a página inteira" className="txt" onClick={selectEverything}>Tudo</button>
-          <button type="button" aria-label="Negrito" className={editor.isActive("bold") ? "on" : ""} onClick={() => chain().toggleBold().run()}><b>B</b></button>
-          <button type="button" aria-label="Itálico" className={editor.isActive("italic") ? "on" : ""} onClick={() => chain().toggleItalic().run()}><i>I</i></button>
-          <button type="button" aria-label="Sublinhado" className={editor.isActive("underline") ? "on" : ""} onClick={() => chain().toggleUnderline().run()}><u>U</u></button>
-          <button type="button" aria-label="Tachado" className={editor.isActive("strike") ? "on" : ""} onClick={() => chain().toggleStrike().run()}><s>S</s></button>
-          <button type="button" aria-label="Marca-texto amarelo" className={editor.isActive("highlight") ? "on" : ""} onClick={() => chain().toggleHighlight({ color: MARKERS[0].v }).run()}>▮</button>
-          <button type="button" aria-label="Baixar em PDF" className="pdf-export-bubble" onClick={exportPdf}>PDF</button>
-          <button type="button" aria-label="Mais opções de texto" onClick={() => setSheet(sheet === "format" ? null : "format")}>Aa</button>
-        </div>
+        <SelectionBar
+          editor={editor}
+          holding={holding}
+          onMaria={askMariaSelection}
+          onCopy={() => { void copySelection(); }}
+          onSelectParagraph={selectParagraph}
+          onExtend={extendSelection}
+          onSelectAll={selectEverything}
+          onPdf={exportPdf}
+          onMore={() => setSheet(sheet === "format" ? null : "format")}
+        />
       </BubbleMenu>
 
       <MediaIndex editor={editor} />
@@ -997,17 +1000,7 @@ export default function Editor({
 
       {(focused || sheet) && (
         <>
-          {sheet === "insert" && (
-            <div className="sheet" onMouseDown={keep}>
-              <div className="sheet-grid">
-                {allItems.map((it) => (
-                  <button type="button" key={it.label} className="chip" onClick={() => { it.run(editor); setSheet(null); }}>
-                    {it.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {sheet === "insert" && <InsertSheet editor={editor} items={allItems} onDone={() => setSheet(null)} />}
 
           {source && (
             <div className="sheet" onMouseDown={keep}>
