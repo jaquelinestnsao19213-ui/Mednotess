@@ -44,6 +44,7 @@ import { cleanClipboardHTML } from "@/lib/clipboard-clean";
 import { looksLikeMarkdown, markdownToHtml } from "@/lib/markdown-paste";
 import SelectionBar from "./editor/SelectionBar";
 import InsertSheet from "./editor/InsertSheet";
+import CalloutBar, { calloutRect } from "./editor/CalloutBar";
 import "@/app/bubble-touch.css";
 import "@/app/editor-toolbars.css";
 
@@ -959,6 +960,22 @@ export default function Editor({
           onPdf={exportPdf}
           onMore={() => setSheet(sheet === "format" ? null : "format")}
         />
+      </BubbleMenu>
+
+      {/* Barrinha de cor do destaque: aparece em cima do quadro quando o cursor está dentro dele (sem texto selecionado). */}
+      <BubbleMenu
+        editor={editor}
+        pluginKey="calloutBar"
+        shouldShow={({ editor: e, state }) => e.isActive("callout") && state.selection.empty}
+        tippyOptions={{
+          duration: 100,
+          placement: "top",
+          offset: [0, 8],
+          maxWidth: "none",
+          getReferenceClientRect: () => calloutRect(editor),
+        }}
+      >
+        <CalloutBar editor={editor} />
       </BubbleMenu>
 
       <MediaIndex editor={editor} />

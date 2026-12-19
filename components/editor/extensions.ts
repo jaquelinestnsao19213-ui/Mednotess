@@ -124,7 +124,7 @@ export const ResizableImage = ImageWithWidth.extend({
   },
 });
 
-// Bloco de destaque (callout) com ícone.
+// Bloco de destaque (callout): quadro colorido com fundo e cor do texto escolhidos pela barrinha de cor.
 export const Callout = Node.create({
   name: "callout",
   group: "block",
@@ -139,16 +139,25 @@ export const Callout = Node.create({
       },
       backgroundColor: {
         default: null,
+        rendered: false,
         parseHTML: (el: HTMLElement) => el.style.backgroundColor || null,
       },
       textColor: {
         default: null,
+        rendered: false,
         parseHTML: (el: HTMLElement) => el.style.color || null,
       },
     };
   },
   parseHTML() {
-    return [{ tag: "div[data-callout]", contentElement: ".callout-body" }];
+    // O conteúdo fica em ".callout-body"; quando o HTML vem sem essa camada (ex.: copiado para o Google Docs e de volta),
+    // o próprio quadro é o conteúdo. Antes o destaque colado chegava vazio.
+    return [
+      {
+        tag: "div[data-callout]",
+        contentElement: (node: globalThis.Node) => ((node as HTMLElement).querySelector(".callout-body") ?? node) as HTMLElement,
+      },
+    ];
   },
   renderHTML({ node, HTMLAttributes }) {
     const styles = [
