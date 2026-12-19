@@ -75,7 +75,9 @@ export function createAutosaver<T>(
         } catch (error) {
           inflight = null;
           // A alteração que falhou volta para a fila; se algo mais novo chegou nesse meio-tempo, os dois se juntam (o mais novo vence).
-          pending = pending ? { value: merge(job.value, pending.value) } : job;
+          // `schedule()` pode ter mudado `pending` durante o await; o tipo explícito evita que o TypeScript o trate como sempre nulo.
+          const newer = pending as { value: T } | null;
+          pending = newer ? { value: merge(job.value, newer.value) } : job;
           failures += 1;
           onStatus("error", error);
           if (!disposed && !retryTimer) {
