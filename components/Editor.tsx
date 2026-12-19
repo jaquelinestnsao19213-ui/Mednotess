@@ -26,7 +26,7 @@ import TableGrip from "./editor/TableGrip";
 import { AudioNote, VideoNote } from "./editor/media-extensions";
 import { InkBlock } from "./editor/ink-extension";
 import { CONTEXT_EVENT, type ContextDetail } from "./editor/context-switch";
-import { NodeSelection, Selection } from "@tiptap/pm/state";
+import { AllSelection, NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import InkOverlay, { readInkLayer, type InkLayer, type InkReflow } from "./editor/InkOverlay";
 import { buildAnchors, measureBlocks, parseInkRef, warpItemsTo, type Anchors, type BlockMap } from "@/lib/ink-anchors";
 import { PasteEnhancer } from "./editor/paste-enhancer";
@@ -37,6 +37,7 @@ import { fileExtension, uploadFile } from "@/lib/upload";
 import { extFromFile, mediaErrorMessage, mediaKindOf, parseVideoLink, uploadMedia } from "@/lib/media";
 import { Slice } from "@tiptap/pm/model";
 import { richClipboard } from "@/lib/copy-html";
+import { armScrollGuard, copyRich, installSelectionGuard } from "@/lib/smart-copy";
 import { exportEditorAsPdf } from "@/lib/export-pdf";
 import { cleanClipboardHTML } from "@/lib/clipboard-clean";
 import { looksLikeMarkdown, markdownToHtml } from "@/lib/markdown-paste";
@@ -466,6 +467,12 @@ export default function Editor({
 
   useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
+  // Seleção e cópia no toque: com texto selecionado o teclado fica escondido e a tela não pula para o topo (veja lib/smart-copy.ts).
+  useEffect(() => {
+    if (!editor) return;
+    return installSelectionGuard(editor.view.dom as HTMLElement);
+  }, [editor]);
+
   // Caneta automática: padrão ligado em tablet/celular (toque), desligado no computador; a escolha fica guardada no aparelho.
   useEffect(() => {
     const coarse = !!window.matchMedia?.("(pointer: coarse)").matches;
@@ -701,66 +708,71 @@ export default function Editor({
   async function copyWholePage() {
     const e = editorRef.current;
     if (!e) return;
-    const { html, text } = richClipboard(e.view, new Slice(e.state.doc.content, 0, 0));
-    let ok = false;
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
-      ok = true;
-    } catch {
-      // navegador sem ClipboardItem: seleciona uma cópia invisível e usa o comando antigo de copiar
-      const holder = document.createElement("div");
-      holder.contentEditable = "true";
-      holder.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
-      holder.innerHTML = html;
-      document.body.append(holder);
-      const range = document.createRange();
-      range.selectNodeContents(holder);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-      ok = document.execCommand("copy");
-      sel?.removeAllRanges();
-      holder.remove();
-    }
-    setMessage(ok ? "Página copiada com a formatação. Cole no Google Docs, Word ou outro app." : "Não foi possível copiar. Selecione o texto e use Copiar.");
-    if (ok) window.setTimeout(() => setMessage((m) => (m && m.startsWith("Página copiada") ? null : m)), 5000);
+    armScrollGuard();
+    const result = await copyRich(richClipboard(e.view, new Slice(e.state.doc.content, 0, 0)));
+    setMessage(
+      result === "rich"
+        ? "Página copiada com a formatação. Cole no Google Docs, Word ou outro app."
+        : result === "plain"
+          ? "Página copiada só como texto (o aparelho não liberou a formatação)."
+          : "Não foi possível copiar. Selecione o texto e use Copiar."
+    );
+    if (result) window.setTimeout(() => setMessage((m) => (m && m.startsWith("Página copiada") ? null : m)), 5000);
   }
 
-  // Botão "Copiar" da barrinha de seleção: copia só o trecho selecionado, com a formatação.
+  // Botão "Copiar" da barrinha de seleção: copia só o trecho selecionado, com a formatação,
+  // sem abrir teclado, sem mexer na seleção e sem a tela pular.
   async function copySelection() {
     const e = editorRef.current;
     if (!e || e.state.selection.empty) return;
-    const { html, text } = richClipboard(e.view, e.state.selection.content());
-    let ok = false;
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
-      ok = true;
-    } catch {
-      // navegador sem ClipboardItem: usa o comando antigo de copiar numa cópia invisível
-      const holder = document.createElement("div");
-      holder.contentEditable = "true";
-      holder.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
-      holder.innerHTML = html;
-      document.body.append(holder);
-      const range = document.createRange();
-      range.selectNodeContents(holder);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-      ok = document.execCommand("copy");
-      sel?.removeAllRanges();
-      holder.remove();
-    }
-    setMessage(ok ? "Texto copiado." : "Não foi possível copiar. Toque e segure no texto e use o menu do aparelho.");
-    if (ok) window.setTimeout(() => setMessage((m) => (m === "Texto copiado." ? null : m)), 2500);
+    armScrollGuard();
+    const result = await copyRich(richClipboard(e.view, e.state.selection.content()));
+    setMessage(
+      result === "rich"
+        ? "Texto copiado com a formatação."
+        : result === "plain"
+          ? "Texto copiado (só o texto, sem formatação)."
+          : "Não foi possível copiar. Toque e segure no texto e use o menu do aparelho."
+    );
+    if (result) window.setTimeout(() => setMessage((m) => (m && m.startsWith("Texto copiado") ? null : m)), 2500);
   }
 
   // Botão "Parágrafo" da barrinha de seleção: seleciona o parágrafo inteiro onde a seleção está.
+  // Muda só a seleção (sem focar de novo), para o teclado não subir e a tela não rolar.
   function selectParagraph() {
     const e = editorRef.current;
     if (!e) return;
     const { $from } = e.state.selection;
-    e.chain().focus().setTextSelection({ from: $from.start(), to: $from.end() }).run();
+    if (!$from.parent.isTextblock) return;
+    e.view.dispatch(e.state.tr.setSelection(TextSelection.create(e.state.doc, $from.start(), $from.end())));
+  }
+
+  // Botão "+ Parágrafo": estica a seleção até o fim do próximo parágrafo. Cada toque leva mais um, então dá para
+  // selecionar um texto longo sem arrastar a alça pela tela.
+  function extendSelection() {
+    const e = editorRef.current;
+    if (!e) return;
+    const { doc, selection } = e.state;
+    const { from, to } = selection;
+    const found: { end: number | null } = { end: null };
+    doc.nodesBetween(to, doc.content.size, (node, pos) => {
+      if (found.end !== null) return false;
+      if (node.isTextblock) {
+        const stop = pos + node.nodeSize - 1;
+        if (stop > to) found.end = stop;
+        return false;
+      }
+      return true;
+    });
+    if (found.end === null) return;
+    e.view.dispatch(e.state.tr.setSelection(TextSelection.create(doc, from, found.end)));
+  }
+
+  // Botão "Tudo": seleciona a página inteira.
+  function selectEverything() {
+    const e = editorRef.current;
+    if (!e) return;
+    e.view.dispatch(e.state.tr.setSelection(new AllSelection(e.state.doc)));
   }
 
   // Botão "Colar imagem": lê a área de transferência (precisa de toque do usuário e HTTPS).
@@ -868,6 +880,8 @@ export default function Editor({
           }}>✦ Maria</button>
           <button type="button" aria-label="Copiar texto selecionado" className="txt" onClick={() => { void copySelection(); }}>Copiar</button>
           <button type="button" aria-label="Selecionar o parágrafo inteiro" className="txt" onClick={selectParagraph}>Parágrafo</button>
+          <button type="button" aria-label="Esticar a seleção até o fim do próximo parágrafo" className="txt" onClick={extendSelection}>+ Parágrafo</button>
+          <button type="button" aria-label="Selecionar a página inteira" className="txt" onClick={selectEverything}>Tudo</button>
           <button type="button" aria-label="Negrito" className={editor.isActive("bold") ? "on" : ""} onClick={() => chain().toggleBold().run()}><b>B</b></button>
           <button type="button" aria-label="Itálico" className={editor.isActive("italic") ? "on" : ""} onClick={() => chain().toggleItalic().run()}><i>I</i></button>
           <button type="button" aria-label="Sublinhado" className={editor.isActive("underline") ? "on" : ""} onClick={() => chain().toggleUnderline().run()}><u>U</u></button>
