@@ -1,0 +1,60 @@
+/* Menu "Inserir": busca fixa no topo, painel mais baixo e uma só lista rolável. */
+
+.editor .sheet.insert-sheet:not(.link-box) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  max-height: min(42vh, 380px, calc(100vh - var(--kb, 0px) - 140px));
+}
+
+.editor .insert-sheet .ins-search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  margin: 10px 12px 6px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--muted);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.editor .insert-sheet .ins-search:focus-within {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.editor .insert-sheet .ins-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.editor .insert-sheet .ins-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 14px 10px;
+}
+
+.editor .insert-sheet .ins-empty {
+  margin: 16px 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 520px) {
+  .editor .insert-sheet .ins-search { margin: 8px 10px 4px; }
+  .editor .insert-sheet .ins-scroll { padding: 4px 10px 8px; }
+}

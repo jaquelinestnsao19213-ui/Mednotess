@@ -1,14 +1,16 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import type { Editor as TipEditor } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
 import {
   AudioLines, Bookmark, ChevronRight, ClipboardPaste, Code, Copy, FileText, Globe, Heading1, Heading2, Heading3,
   ImagePlus, Info, Link as LinkIcon, List, ListOrdered, ListTodo, Mic, Minus, Music, Paperclip, Pencil, PenLine,
-  Pilcrow, Quote, Table as TableIcon, Tag, Video,
+  Pilcrow, Quote, Search, Table as TableIcon, Tag, Video,
 } from "lucide-react";
+import "@/app/insert-search.css";
 
-// Menu "Inserir": os mesmos itens de antes, agora em grupos com ícone (em vez de um paredão de botões).
+// Menu "Inserir": busca fixa no topo, linha "Mais usados" e, embaixo, todos os itens em grupos com ícone (uma só lista rolável).
 // "label" é o nome do item na lista do editor (e do menu "/"); "short" é o nome curto mostrado aqui.
 type Entry = { label: string; short: string; Icon: LucideIcon };
 
@@ -40,7 +42,7 @@ const GROUPS: { title: string; entries: Entry[] }[] = [
     title: "Escrita à mão",
     entries: [
       { label: "Escrever à mão (página inteira)", short: "Página inteira", Icon: PenLine },
-      { label: "Bloco de caneta (folha dentro do texto)", short: "Bloco de caneta", Icon: Pencil },
+      { label: "Bloco de caneta (folha dentro do texto)", short: "Caneta", Icon: Pencil },
     ],
   },
   {
@@ -76,46 +78,114 @@ const GROUPS: { title: string; entries: Entry[] }[] = [
   },
 ];
 
-export default function InsertSheet({
-  editor,
-  items,
-  onDone,
-}: {
-  editor: TipEditor;
-  items: { label: string; run: (e: TipEditor) => void }[];
-  onDone: () => void;
-}) {
+const ENTRY = new Map(GROUPS.flatMap((g) => g.entries).map((e) => [e.label, e]));
+
+// Os itens do dia a dia, a um toque, sem rolar.
+const POPULAR = ["Texto", "Título 1", "Lista com marcadores", "Lista de tarefas", "Tabela", "Imagem"];
+
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+type Item = { label: string; keywords?: string; run: (e: TipEditor) => void };
+
+export default function InsertSheet({ editor, items, onDone }: { editor: TipEditor; items: Item[]; onDone: () => void }) {
+  const [query, setQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const tapRef = useRef(0);
   const byLabel = new Map(items.map((item) => [item.label, item]));
+
+  // Tocar na busca tira o foco do texto, e o editor fecha os painéis quando perde o foco.
+  // Enquanto este painel está aberto, a perda de foco para o campo de busca não chega ao editor.
+  useEffect(() => {
+    const onBlur = (e: FocusEvent) => {
+      const root = rootRef.current;
+      const target = e.target as HTMLElement | null;
+      if (!root || !target?.closest?.(".tiptap")) return;
+      const next = e.relatedTarget as Node | null;
+      if ((next && root.contains(next)) || performance.now() - tapRef.current < 700) e.stopPropagation();
+    };
+    window.addEventListener("blur", onBlur, true);
+    return () => window.removeEventListener("blur", onBlur, true);
+  }, []);
+
+  const q = norm(query.trim());
+  const matches = q
+    ? items.filter((item) => ENTRY.has(item.label) && norm(`${item.label} ${ENTRY.get(item.label)?.short ?? ""} ${item.keywords ?? ""}`).includes(q))
+    : [];
+
+  const run = (label: string) => {
+    byLabel.get(label)?.run(editor);
+    onDone();
+  };
+
+  const tile = (label: string, key = label) => {
+    const entry = ENTRY.get(label);
+    if (!entry || !byLabel.has(label)) return null;
+    const { short, Icon } = entry;
+    return (
+      <button type="button" role="menuitem" key={key} className="ins-item" title={label} aria-label={label} onClick={() => run(label)}>
+        <Icon size={18} aria-hidden="true" />
+        <span>{short}</span>
+      </button>
+    );
+  };
+
   return (
-    <div className="sheet insert-sheet" onMouseDown={(e) => e.preventDefault()} role="menu" aria-label="Inserir">
-      {GROUPS.map((group) => {
-        const present = group.entries.filter((entry) => byLabel.has(entry.label));
-        if (!present.length) return null;
-        return (
-          <section key={group.title} className="ins-group">
-            <h3 className="ins-title">{group.title}</h3>
-            <div className="ins-grid">
-              {present.map(({ label, short, Icon }) => (
-                <button
-                  type="button"
-                  role="menuitem"
-                  key={label}
-                  className="ins-item"
-                  title={label}
-                  aria-label={label}
-                  onClick={() => {
-                    byLabel.get(label)?.run(editor);
-                    onDone();
-                  }}
-                >
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{short}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        );
-      })}
+    <div ref={rootRef} className="sheet insert-sheet" onMouseDown={(e) => e.preventDefault()} role="dialog" aria-label="Inserir">
+      <div className="ins-search">
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="text"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Buscar bloco..."
+          aria-label="Buscar bloco para inserir"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={() => { tapRef.current = performance.now(); }}
+          onTouchStart={() => { tapRef.current = performance.now(); }}
+          onBlur={(e) => {
+            const next = e.relatedTarget as Node | null;
+            if (!next || !rootRef.current?.contains(next)) onDone();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") { e.preventDefault(); onDone(); }
+            if (e.key === "Enter" && matches[0]) { e.preventDefault(); run(matches[0].label); }
+          }}
+        />
+      </div>
+
+      <div className="ins-scroll" role="menu">
+        {q ? (
+          matches.length ? (
+            <section className="ins-group">
+              <h3 className="ins-title">Resultados</h3>
+              <div className="ins-grid">{matches.map((m) => tile(m.label))}</div>
+            </section>
+          ) : (
+            <p className="ins-empty">Nada encontrado. Tente outra palavra.</p>
+          )
+        ) : (
+          <>
+            <section className="ins-group">
+              <h3 className="ins-title">Mais usados</h3>
+              <div className="ins-grid">{POPULAR.map((label) => tile(label, `pop-${label}`))}</div>
+            </section>
+            {GROUPS.map((group) => {
+              const present = group.entries.filter((entry) => byLabel.has(entry.label));
+              if (!present.length) return null;
+              return (
+                <section key={group.title} className="ins-group">
+                  <h3 className="ins-title">{group.title}</h3>
+                  <div className="ins-grid">{present.map((entry) => tile(entry.label))}</div>
+                </section>
+              );
+            })}
+          </>
+        )}
+      </div>
     </div>
   );
 }
