@@ -58,12 +58,9 @@ export function inlineStyles(root: HTMLElement): HTMLElement {
   });
   root.querySelectorAll("ul[data-type='taskList']").forEach((ul) => ((ul as HTMLElement).style.paddingLeft = "6pt"));
 
-  // aviso: caixa colorida com o ícone no começo
+  // destaque: caixa colorida (as cores escolhidas vêm no próprio estilo da caixa e têm prioridade). Sem ícone.
   root.querySelectorAll("div[data-callout]").forEach((box) => {
     const body = box.querySelector(":scope > .callout-body");
-    const icon = box.getAttribute("data-icon");
-    const first = body?.firstElementChild;
-    if (icon && first) first.insertBefore(doc.createTextNode(`${icon} `), first.firstChild);
     if (body) box.replaceChildren(...Array.from(body.childNodes));
     add(box, `padding:10pt 12pt;margin:8pt 0;border:1px solid #dbe3e8;border-left:3px solid ${ACCENT};background-color:#f8fafc`);
   });

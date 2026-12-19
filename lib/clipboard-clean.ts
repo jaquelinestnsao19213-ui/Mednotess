@@ -52,11 +52,13 @@ const isBlock = (n: Node) => n.nodeType === 1 && BLOCK_TAGS.has((n as Element).t
 
 // O editor só lê fonte/tamanho/cor de elementos <span>. Navegadores costumam colocar esses estilos
 // no parágrafo, título, item de lista ou célula; aqui eles são levados para dentro de um <span>.
+// A caixa do destaque fica de fora: a cor dela fica guardada no próprio bloco (e não em cada trecho de texto),
+// assim trocar a cor do destaque depois continua mudando o texto junto.
 function carryTextStyles(body: HTMLElement) {
   body.querySelectorAll<HTMLElement>(INLINE_WITH_STYLE).forEach((el) => wrapChildren(el, textProps(el)));
 
   const walk = (el: HTMLElement, inherited: Record<string, string>) => {
-    const own = { ...inherited, ...textProps(el) };
+    const own = el.hasAttribute("data-callout") ? inherited : { ...inherited, ...textProps(el) };
     const kids = Array.from(el.childNodes);
     if (kids.some(isBlock)) {
       kids.forEach((k) => {
@@ -91,12 +93,14 @@ export function cleanClipboardHTML(html: string): Document {
         el.removeAttribute(attr.name);
       } else if (name === "style") {
         const style = (el as HTMLElement).style;
+        const isCallout = el.hasAttribute("data-callout");
         const kept: string[] = [];
         for (const property of Array.from(style)) {
           const value = style.getPropertyValue(property).trim();
           if (!ALLOWED_STYLES.has(property) || !value) continue;
           if (/url\s*\(|expression\s*\(/i.test(value)) continue;
-          if (property === "color" && isNearWhite(value)) continue;
+          // destaque com fundo escuro tem texto branco de propósito: não descartar essa cor
+          if (property === "color" && isNearWhite(value) && !isCallout) continue;
           kept.push(`${property}: ${value}`);
         }
         if (kept.length) el.setAttribute("style", kept.join("; "));

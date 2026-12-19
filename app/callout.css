@@ -10,3 +10,72 @@
   gap: 0;
   padding: 12px 16px;
 }
+
+/* Barrinha de cor que aparece em cima do destaque quando o cursor está dentro dele */
+.callout-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 94vw;
+  padding: 7px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgb(20 35 50 / 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.callout-bar::-webkit-scrollbar { display: none; }
+
+.callout-bar .cb-swatch {
+  flex: 0 0 auto;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 50%;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.callout-bar .cb-swatch.none { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.callout-bar .cb-swatch:active { transform: scale(0.9); }
+.callout-bar .cb-swatch.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.callout-bar .cb-divider {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 22px;
+  margin: 0 2px;
+  background: var(--line);
+}
+
+.callout-bar .cb-custom {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 50%;
+  background: conic-gradient(#f87171, #fbbf24, #4ade80, #60a5fa, #c084fc, #f87171);
+}
+.callout-bar .cb-custom input {
+  position: absolute;
+  inset: -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .callout-bar .cb-swatch,
+  .callout-bar .cb-custom { width: 36px; min-width: 36px; height: 36px; }
+}
