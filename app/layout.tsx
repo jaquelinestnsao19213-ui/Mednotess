@@ -15,6 +15,7 @@ import "./notebook-ux.css";
 import "./notebook-personalization.css";
 import "./pdf-select.css";
 import "./page-layout.css";
+import "./callout.css";
 
 export const metadata: Metadata = {
   title: "Mednotess",
@@ -24,6 +25,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  interactiveWidth: undefined,
   interactiveWidget: "resizes-content",
 };
 

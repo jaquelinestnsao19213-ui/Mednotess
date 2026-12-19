@@ -1,0 +1,12 @@
+/* Bloco de destaque (callout): sem o ícone da lâmpada, só o texto dentro do quadro colorido. */
+.callout::before,
+.tiptap .callout::before,
+[data-type="callout"]::before {
+  content: none !important;
+  display: none !important;
+}
+
+.callout {
+  gap: 0;
+  padding: 12px 16px;
+}
