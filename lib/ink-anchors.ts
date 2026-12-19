@@ -12,6 +12,31 @@ import { unionBox, type LayerItem } from "@/components/editor/ink-text";
 export type BlockMap = { tops: number[]; sigs: string[]; h: number; w: number };
 export type Anchors = { o: number[]; v: number[] };
 
+// Referência guardada na página (chave "inkRef"): largura da folha em que a escrita está posicionada e o mapa dos blocos dessa tela.
+export type InkRefLike = { w: number; pg: "compact" | "normal" | "airy"; tops?: number[]; h?: number; sigs?: string[] };
+
+export function parseInkRef(value: unknown): InkRefLike | null {
+  const r = value as { w?: unknown; pg?: unknown; tops?: unknown; h?: unknown; sigs?: unknown } | null | undefined;
+  if (!r || typeof r.w !== "number" || !Number.isFinite(r.w) || r.w < 200 || r.w > 4000) return null;
+  const ref: InkRefLike = { w: Math.round(r.w), pg: r.pg === "compact" || r.pg === "airy" ? r.pg : "normal" };
+  if (
+    Array.isArray(r.tops) &&
+    r.tops.length > 0 &&
+    r.tops.length <= 5000 &&
+    r.tops.every((t) => typeof t === "number" && Number.isFinite(t)) &&
+    typeof r.h === "number" &&
+    Number.isFinite(r.h) &&
+    r.h > 0
+  ) {
+    ref.tops = r.tops as number[];
+    ref.h = r.h;
+    if (Array.isArray(r.sigs) && r.sigs.length === r.tops.length && r.sigs.every((s) => typeof s === "string")) {
+      ref.sigs = r.sigs as string[];
+    }
+  }
+  return ref;
+}
+
 const SKIP = ["ProseMirror-gapcursor", "ProseMirror-widget", "ProseMirror-separator", "ProseMirror-trailingBreak"];
 
 // Blocos de primeiro nível do texto (parágrafos, imagens, tabelas, vídeos...), sem os elementos auxiliares do editor.
@@ -130,6 +155,21 @@ export function warpItems(items: LayerItem[], w: number, a: Anchors): LayerItem[
     const cy = ((b[1] + b[3]) / 2) * w;
     const dy = (mapY(cy, a) - cy) / w;
     if (Math.abs(dy * w) < 0.5) return it;
+    return it.kind === "text" ? { ...it, y: it.y + dy } : moveItem(it, 0, dy);
+  });
+}
+
+// Igual a warpItems, mas a folha de destino pode ter outra largura (celular, tablet, janela redimensionada).
+// As posições da escrita são frações da largura: o centro de cada item é levado para o ponto onde o bloco
+// do texto ao lado dele está agora (em pixels) e convertido de volta em fração da nova largura.
+export function warpItemsTo(items: LayerItem[], fromW: number, toW: number, a: Anchors): LayerItem[] {
+  if (!fromW || !toW || !items.length) return items;
+  return items.map((it): LayerItem => {
+    const b = unionBox([it], new Set([it.id]), fromW);
+    if (!b) return it;
+    const c = (b[1] + b[3]) / 2; // centro vertical, em fração da largura de origem
+    const dy = mapY(c * fromW, a) / toW - c;
+    if (Math.abs(dy * toW) < 0.5) return it;
     return it.kind === "text" ? { ...it, y: it.y + dy } : moveItem(it, 0, dy);
   });
 }

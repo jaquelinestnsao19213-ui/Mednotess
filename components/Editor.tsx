@@ -28,6 +28,7 @@ import { InkBlock } from "./editor/ink-extension";
 import { CONTEXT_EVENT, type ContextDetail } from "./editor/context-switch";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import InkOverlay, { readInkLayer, type InkLayer, type InkReflow } from "./editor/InkOverlay";
+import { buildAnchors, measureBlocks, parseInkRef, warpItemsTo, type Anchors, type BlockMap } from "@/lib/ink-anchors";
 import { PasteEnhancer } from "./editor/paste-enhancer";
 import AudioRecorder, { type RecordingData } from "./editor/AudioRecorder";
 import TranscribeRecorder from "./editor/TranscribeRecorder";
@@ -146,6 +147,14 @@ export default function Editor({
   const reflowN = useRef(0);
   const contentEndRef = useRef(0);
 
+  // Âncoras da escrita: cada traço acompanha o bloco do texto (parágrafo, imagem, tabela...) ao lado do qual foi escrito.
+  // "baselineRef" é o mapa dos blocos nesta tela, o último em que a escrita estava no lugar; quando os blocos mudam de lugar
+  // sem digitação (outra largura, imagem ou fonte que terminou de carregar, tela girada), a escrita é levada junto.
+  // "inkKey" muda a cada reposicionamento: a camada de escrita recomeça limpa (sem histórico de desfazer na posição antiga).
+  const [inkKey, setInkKey] = useState(0);
+  const baselineRef = useRef<BlockMap | null>(null);
+  const typingAtRef = useRef(0);
+
   const slashRef = useRef(slash);
   slashRef.current = slash;
   const indexRef = useRef(0);
@@ -159,6 +168,26 @@ export default function Editor({
     setLayer(next);
     const e = editorRef.current;
     if (e) onChangeRef.current(withLayer(e.getJSON()));
+  }
+
+  // Leva a escrita à mão para onde os blocos do texto estão agora ("from" = onde estavam, "to" = onde estão).
+  // Não salva nada: o que está guardado só muda quando você escreve ou digita (aí esta tela passa a ser a referência).
+  function warpInk(from: { tops: number[]; h: number; sigs?: string[]; w: number }, to: BlockMap): boolean {
+    const cur = layerRef.current;
+    if (!cur.items.length) return false;
+    let a: Anchors | null = buildAnchors(from.tops, from.h, to.tops, to.h, from.sigs, to.sigs);
+    // Poucos blocos casaram: melhor não deslocar errado.
+    if (a && a.o.length - 1 < Math.max(2, Math.floor(from.tops.length * 0.5))) a = null;
+    if (!a) {
+      // Sem como casar os blocos (ou nada mudou de lugar): só acompanha a mudança de largura da folha, se houver.
+      if (Math.abs(from.w - to.w) < 1.5) return false;
+      a = { o: [0, from.h], v: [0, from.h] };
+    }
+    const next: InkLayer = { ...cur, items: warpItemsTo(cur.items, from.w, to.w, a) };
+    layerRef.current = next;
+    setLayer(next);
+    setInkKey((k) => k + 1);
+    return true;
   }
 
   const elementRef = useRef(false);
@@ -468,6 +497,8 @@ export default function Editor({
 
   // O texto digitado empurra a escrita à mão: quando o fim do texto desce ou sobe por causa de uma edição,
   // a escrita que está abaixo de onde você digitou desce ou sobe junto.
+  // Mudanças de layout que NÃO vêm de digitação (outra largura, tela girada, imagem ou fonte que terminou de carregar)
+  // levam a escrita junto com o bloco do texto ao lado do qual ela está (veja warpInk).
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!editor || !wrap) return;
@@ -479,8 +510,11 @@ export default function Editor({
     };
     contentEndRef.current = contentEnd();
     let raf = 0;
+    let liveTimer = 0;
+    let dead = false;
     const onTransaction = ({ transaction }: { transaction: { docChanged: boolean } }) => {
       if (!transaction.docChanged) return;
+      typingAtRef.current = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         raf = 0;
@@ -499,20 +533,65 @@ export default function Editor({
         setReflow({ n: reflowN.current, y, dy });
       });
     };
-    // Mudanças que não vêm de edição (imagem carregando, janela girando) só atualizam a referência.
+    // Layout mudou sem digitação: mede os blocos e leva a escrita junto. Durante a digitação (ou com a escrita aberta)
+    // o empurrão da digitação cuida disso: aqui só se atualiza a referência, para não deslocar duas vezes.
+    const live = () => {
+      liveTimer = 0;
+      if (dead || raf) return;
+      const map = measureBlocks(dom, wrap, false);
+      if (!map) return;
+      const base = baselineRef.current;
+      baselineRef.current = map;
+      if (!base || overlayOnRef.current || performance.now() - typingAtRef.current < 800) return;
+      warpInk(base, map);
+    };
+    // Mudanças que não vêm de edição (imagem carregando, janela girando) só atualizam a referência do empurrão
+    // e pedem o reposicionamento da escrita.
     const refresh = () => {
       if (!raf) contentEndRef.current = contentEnd();
+      if (dead) return;
+      window.clearTimeout(liveTimer);
+      liveTimer = window.setTimeout(live, 160);
     };
     editor.on("transaction", onTransaction);
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(refresh) : null;
     ro?.observe(dom);
     dom.addEventListener("load", refresh, true);
+    const fonts = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts;
+    fonts?.ready?.then(refresh).catch(() => undefined);
     return () => {
+      dead = true;
       editor.off("transaction", onTransaction);
       ro?.disconnect();
       dom.removeEventListener("load", refresh, true);
       cancelAnimationFrame(raf);
+      window.clearTimeout(liveTimer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  // Escrita feita em outra tela (outra largura, imagem que mudou de altura...): ao abrir a página, cada traço acompanha
+  // o bloco do texto ao lado do qual foi escrito. Espera as imagens carregarem para medir as alturas certas.
+  // Nada é salvo por isso: o que está guardado só muda quando você escreve ou digita (aí esta tela vira a referência).
+  useEffect(() => {
+    if (!editor) return;
+    const startItems = layerRef.current.items;
+    const ref = parseInkRef((initial as { inkRef?: unknown }).inkRef);
+    let tries = 0;
+    const iv = window.setInterval(() => {
+      tries += 1;
+      const wrap = wrapRef.current;
+      const map = wrap ? measureBlocks(editor.view.dom as HTMLElement, wrap, true) : null;
+      if (!map && tries < 12) return;
+      window.clearInterval(iv);
+      if (!map) return;
+      baselineRef.current = map;
+      // Já escreveu ou digitou escrita antes de a medida ficar pronta: a escrita já está nesta tela.
+      if (!startItems.length || layerRef.current.items !== startItems) return;
+      if (ref?.tops && ref.h) warpInk({ tops: ref.tops, h: ref.h, sigs: ref.sigs, w: ref.w }, map);
+    }, 400);
+    return () => window.clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
   // As ferramentas da escrita à mão ficam acima da barra de digitação (sem uma cobrir a outra).
@@ -803,6 +882,7 @@ export default function Editor({
       <div ref={wrapRef} style={{ position: "relative" }}>
         <EditorContent editor={editor} />
         <InkOverlay
+          key={inkKey}
           layer={layer}
           onChange={changeLayer}
           active={overlayOn}
