@@ -47,6 +47,28 @@ type Cmd = { label: string; keywords: string; run: (e: TipEditor) => void };
 
 const PEN_AUTO_KEY = "mednotes-pen-auto"; // caneta automática: lembrada no aparelho ("1" ligada, "0" desligada)
 
+// Envia vários arquivos (3 por vez) e devolve os endereços na mesma ordem em que foram escolhidos; o que falhar volta como null.
+async function uploadMany(files: File[], onProgress?: (done: number) => void): Promise<(string | null)[]> {
+  const urls: (string | null)[] = new Array(files.length).fill(null);
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= files.length) return;
+      try {
+        urls[index] = await uploadFile(files[index]);
+      } catch {
+        urls[index] = null;
+      }
+      done += 1;
+      onProgress?.(done);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
+  return urls;
+}
+
 const BLOCKS: Cmd[] = [
   { label: "Texto", keywords: "texto paragrafo", run: (e) => e.chain().focus().setParagraph().run() },
   { label: "Título 1", keywords: "titulo h1 grande", run: (e) => e.chain().focus().setHeading({ level: 1 }).run() },
@@ -612,25 +634,27 @@ export default function Editor({
     };
   }, [focused, sheet, overlayOn]);
 
+  // Várias imagens de uma vez (galeria, Drive, colar ou soltar): todas são enviadas e entram juntas, na ordem escolhida.
+  // (Inserir uma por uma fazia cada imagem nova substituir a anterior, porque a recém-inserida fica selecionada.)
   async function insertImages(files: File[], pos?: number) {
     const e = editorRef.current;
     if (!e || !files.length) return;
-    setMessage(files.length > 1 ? "Enviando imagens…" : "Enviando imagem…");
-    try {
-      let at = pos;
-      for (const file of files) {
-        const src = await uploadFile(file);
-        const node = { type: "image", attrs: { src } };
-        if (at === undefined) e.chain().focus().insertContent(node).run();
-        else {
-          e.chain().focus().insertContentAt(at, node).run();
-          at = undefined; // as próximas entram logo depois, onde o cursor ficou
-        }
-      }
-      setMessage(null);
-    } catch {
-      setMessage("Não foi possível enviar a imagem. Confira se rodou o schema2.sql no Supabase e se você está logada.");
+    const total = files.length;
+    setMessage(total > 1 ? `Enviando ${total} imagens…` : "Enviando imagem…");
+    const urls = await uploadMany(files, (n) => {
+      if (total > 1) setMessage(`Enviando imagens… ${n} de ${total}`);
+    });
+    const nodes: JSONContent[] = urls.filter((u): u is string => !!u).map((src) => ({ type: "image", attrs: { src } }));
+    if (nodes.length) {
+      if (pos === undefined) e.chain().focus().insertContent(nodes).run();
+      else e.chain().focus().insertContentAt(pos, nodes).run();
     }
+    const failed = total - nodes.length;
+    setMessage(
+      failed
+        ? `Não foi possível enviar ${failed} ${failed === 1 ? "imagem" : "imagens"}. Confira se rodou o schema2.sql no Supabase e se você está logada.`
+        : null
+    );
   }
   imagesRef.current = insertImages;
 
@@ -797,20 +821,22 @@ export default function Editor({
     }
   }
 
-  // Aceita vários arquivos de uma vez (PDFs ou imagens): cada um é enviado e inserido em ordem.
+  // Aceita vários arquivos de uma vez (PDFs ou imagens): todos são enviados e entram juntos, na ordem escolhida.
+  // Inseridos de uma vez só: um por vez, cada arquivo novo substituía o anterior (o recém-inserido fica selecionado).
   async function send(files: File[], kind: "image" | "pdf") {
     if (!files.length || !editor) return;
-    setMessage(files.length > 1 ? `Enviando ${files.length} arquivos…` : "Enviando arquivo…");
-    let failed = 0;
-    for (const file of files) {
-      try {
-        const url = await uploadFile(file);
-        if (kind === "image") editor.chain().focus().setImage({ src: url }).run();
-        else editor.chain().focus().insertContent({ type: "fileCard", attrs: { url, name: file.name } }).run();
-      } catch {
-        failed += 1;
-      }
-    }
+    const total = files.length;
+    setMessage(total > 1 ? `Enviando ${total} arquivos…` : "Enviando arquivo…");
+    const urls = await uploadMany(files, (n) => {
+      if (total > 1) setMessage(`Enviando arquivos… ${n} de ${total}`);
+    });
+    const nodes: JSONContent[] = [];
+    urls.forEach((url, index) => {
+      if (!url) return;
+      nodes.push(kind === "image" ? { type: "image", attrs: { src: url } } : { type: "fileCard", attrs: { url, name: files[index].name } });
+    });
+    if (nodes.length) editor.chain().focus().insertContent(nodes).run();
+    const failed = total - nodes.length;
     setMessage(
       failed
         ? `Não foi possível enviar ${failed} ${failed === 1 ? "arquivo" : "arquivos"}. Confira se rodou o schema2.sql no Supabase.`
