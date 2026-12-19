@@ -34,6 +34,7 @@ import AudioRecorder, { type RecordingData } from "./editor/AudioRecorder";
 import TranscribeRecorder from "./editor/TranscribeRecorder";
 import MediaIndex from "./editor/MediaIndex";
 import { fileExtension, uploadFile } from "@/lib/upload";
+import { DRIVE_MIME, DriveError, driveConfig, pickFromDrive } from "@/lib/google-drive";
 import { extFromFile, mediaErrorMessage, mediaKindOf, parseVideoLink, uploadMedia } from "@/lib/media";
 import { Slice } from "@tiptap/pm/model";
 import { richClipboard } from "@/lib/copy-html";
@@ -133,6 +134,7 @@ export default function Editor({
   const [message, setMessage] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [sheet, setSheet] = useState<null | "format" | "insert">(null);
+  const [source, setSource] = useState<null | "image" | "pdf">(null); // "de onde?" (aparelho ou Google Drive) ao adicionar imagens ou PDFs
   const [slash, setSlash] = useState<null | { query: string; top: number; left: number }>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [linkBox, setLinkBox] = useState(false);
@@ -277,10 +279,10 @@ export default function Editor({
     { label: "Etiqueta pastel", keywords: "sticker adesivo etiqueta texto pastel", run: (e) => e.chain().focus().insertContent({ type: "stickerLabel", attrs: { variant: "label", color: "rose" }, content: [{ type: "text", text: "Sua anotação" }] }).run() },
     { label: "Pílula de texto", keywords: "sticker pill pílula etiqueta", run: (e) => e.chain().focus().insertContent({ type: "stickerLabel", attrs: { variant: "pill", color: "sage" }, content: [{ type: "text", text: "Conceito-chave" }] }).run() },
     { label: "Fita washi", keywords: "washi tape fita translúcida adesivo", run: (e) => e.chain().focus().insertContent({ type: "stickerLabel", attrs: { variant: "washi", color: "butter" }, content: [{ type: "text", text: "Lembrete" }] }).run() },
-    { label: "Imagem", keywords: "imagem foto figura", run: () => imageInput.current?.click() },
+    { label: "Imagem", keywords: "imagem foto figura drive galeria", run: () => openSource("image") },
     { label: "Copiar página inteira", keywords: "copiar tudo pagina inteira google docs word formatacao", run: () => { void copyWholePage(); } },
     { label: "Colar imagem", keywords: "colar imagem foto copiar area transferencia print", run: () => { void pasteImageFromClipboard(); } },
-    { label: "PDF", keywords: "pdf arquivo anexo", run: () => pdfInput.current?.click() },
+    { label: "PDF", keywords: "pdf arquivo anexo drive", run: () => openSource("pdf") },
     { label: "Site", keywords: "site link url pagina web incorporar embed", run: () => { setLinkValue(""); setLinkError(null); setLinkBox(true); } },
     { label: "Gravar áudio", keywords: "gravar audio microfone voz explicacao gravacao", run: () => setRecorder(true) },
     { label: "Transcrever áudio (resumo ou texto)", keywords: "transcrever transcricao gravar aula reuniao resumo ia audio", run: () => setTranscriber(true) },
@@ -381,6 +383,7 @@ export default function Editor({
     onBlur: () => {
       setFocused(false);
       setSheet(null);
+      setSource(null);
       setSlash(null);
     },
     editorProps: {
@@ -632,7 +635,7 @@ export default function Editor({
     return () => {
       root.style.setProperty("--dock-h", "0px");
     };
-  }, [focused, sheet, overlayOn]);
+  }, [focused, sheet, source, overlayOn]);
 
   // Várias imagens de uma vez (galeria, Drive, colar ou soltar): todas são enviadas e entram juntas, na ordem escolhida.
   // (Inserir uma por uma fazia cada imagem nova substituir a anterior, porque a recém-inserida fica selecionada.)
@@ -844,6 +847,43 @@ export default function Editor({
     );
   }
 
+  // Imagens e PDFs: com o Google Drive configurado, pergunta de onde (aparelho ou Drive); sem ele, abre direto o seletor do aparelho.
+  function openSource(kind: "image" | "pdf") {
+    if (!driveConfig()) {
+      fromDevice(kind);
+      return;
+    }
+    setSheet(null);
+    setSource(kind);
+  }
+
+  function fromDevice(kind: "image" | "pdf") {
+    setSource(null);
+    (kind === "image" ? imageInput : pdfInput).current?.click();
+  }
+
+  // Abre o seletor do Drive (pastas, Drives compartilhados, várias escolhas), baixa o que foi marcado e insere tudo junto.
+  // Google Docs e Slides entram como PDF.
+  async function fromDrive(kind: "image" | "pdf") {
+    setSource(null);
+    setMessage("Conectando ao Google Drive…");
+    try {
+      const result = await pickFromDrive({
+        mimeTypes: [...(kind === "image" ? DRIVE_MIME.images : DRIVE_MIME.pdf)],
+        onProgress: (p) => setMessage(`Baixando do Drive (${p.fileIndex + 1} de ${p.fileCount}): ${p.name}`),
+      });
+      if (result.files.length) await send(result.files, kind);
+      else setMessage(null);
+      if (result.failures.length) setMessage(result.failures.slice(0, 2).map((f) => f.message).join(" "));
+    } catch (cause) {
+      if (cause instanceof DriveError && cause.kind === "cancelled") {
+        setMessage(null);
+        return;
+      }
+      setMessage(cause instanceof Error ? cause.message : "Não consegui acessar o Google Drive agora.");
+    }
+  }
+
   function insertSite() {
     if (!editor) return;
     let raw = linkValue.trim();
@@ -965,6 +1005,17 @@ export default function Editor({
                     {it.label}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {source && (
+            <div className="sheet" onMouseDown={keep}>
+              <p className="sheet-label">{source === "image" ? "Adicionar imagens de…" : "Adicionar PDFs de…"}</p>
+              <div className="sheet-row">
+                {chip("📱 Do aparelho", () => fromDevice(source))}
+                {chip("☁️ Google Drive", () => { void fromDrive(source); })}
+                {chip("Cancelar", () => setSource(null))}
               </div>
             </div>
           )}
@@ -1177,7 +1228,7 @@ export default function Editor({
             <span className="dock-divider" aria-hidden="true" />
 
             <div className="dock-group" aria-label="Mídia e escrita manual">
-              <button type="button" title="Inserir imagem" aria-label="Inserir imagem" onClick={() => imageInput.current?.click()}>
+              <button type="button" title="Inserir imagem" aria-label="Inserir imagem" onClick={() => openSource("image")}>
                 <ImagePlus size={18} />
               </button>
 
