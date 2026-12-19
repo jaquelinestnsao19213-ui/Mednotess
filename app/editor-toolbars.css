@@ -118,12 +118,13 @@
 }
 
 /* ----- Painéis abertos pela barra de baixo (Inserir e Aa) ----- */
+/* Ficam logo acima da barra de baixo, seja ela de uma ou de duas linhas (--dock-h é a altura medida pelo editor). */
 .editor .sheet:not(.link-box) {
   left: 50%;
   right: auto;
   transform: translateX(-50%);
   width: min(780px, calc(100vw - 20px));
-  bottom: calc(var(--kb, 0px) + 76px);
+  bottom: calc(var(--kb, 0px) + max(76px, calc(var(--dock-h, 0px) + 8px)));
   max-height: min(52vh, 460px);
   padding: 14px 14px 8px;
   border-radius: 20px;
@@ -214,6 +215,68 @@
   border-radius: 11px;
 }
 .editor .dock button.pdf-export-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); filter: none; transform: none; }
+
+/* ----- Barra de baixo: uma linha no computador e no tablet, duas linhas no celular ----- */
+/* No computador as duas "linhas" se desmancham (display: contents) e tudo fica em uma fila só, na mesma ordem de antes. */
+.editor .dock .dock-row { display: contents; }
+.editor .dock .dock-more { display: none; }
+.editor .dock .dock-insert { order: 1; }
+.editor .dock .d1 { order: 2; }
+.editor .dock .dock-quick { order: 3; }
+.editor .dock .d2 { order: 4; }
+.editor .dock .dock-media { order: 5; }
+.editor .dock .d3 { order: 6; }
+.editor .dock .dock-history { order: 7; }
+.editor .dock .dock-close { order: 8; }
+
+/* No celular: linha de baixo com o que se usa o tempo todo; linha de cima (mídia, caneta, áudio, PDF e fechar teclado) abre no botão ⋯. */
+@media (max-width: 520px) {
+  .editor .dock {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: calc(100vw - 12px);
+    overflow: visible;
+    padding: 6px;
+  }
+
+  .editor .dock .dock-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    width: 100%;
+  }
+
+  .editor .dock .dock-extra { display: none; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+  .editor .dock.more .dock-extra { display: flex; }
+
+  .editor .dock .d3 { display: none; }
+  .editor .dock .dock-divider { margin: 0 1px; }
+
+  .editor .dock .dock-group { order: 0; gap: 2px; justify-content: space-around; min-width: 0; }
+  .editor .dock .dock-insert { flex: 2 1 0; }
+  .editor .dock .dock-quick { flex: 5 1 0; }
+  .editor .dock .dock-history { flex: 2 1 0; }
+  .editor .dock .dock-media { flex: 5 1 0; }
+  .editor .dock .d1,
+  .editor .dock .d2,
+  .editor .dock .dock-close { order: 0; }
+
+  /* Os botões se espremem juntos em telas estreitas (até uns 30px de largura), sem tirar nenhum da barra. */
+  .editor .dock .dock-group button,
+  .editor .dock .dock-more,
+  .editor .dock .dock-close {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 42px;
+    height: 40px;
+    margin: 0;
+  }
+
+  .editor .dock .dock-more { display: grid; }
+}
 
 /* ----- Menu "/" com a mesma moldura ----- */
 .editor .slash {
