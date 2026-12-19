@@ -17,7 +17,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
 import {
   Plus, Type, Bold, Italic, Highlighter, List, ListTodo,
-  ImagePlus, PenLine, Mic, AudioLines, FileDown, Undo2, Redo2, ChevronDown,
+  ImagePlus, PenLine, Mic, AudioLines, FileDown, Undo2, Redo2, ChevronDown, MoreHorizontal,
 } from "lucide-react";
 import { Callout, FileCard, FontSize, ResizableImage, StickerLabel, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
 import { FontFamily, StyledTableCell, StyledTableHeader } from "./editor/format-extensions";
@@ -51,6 +51,7 @@ import "@/app/editor-toolbars.css";
 type Cmd = { label: string; keywords: string; run: (e: TipEditor) => void };
 
 const PEN_AUTO_KEY = "mednotes-pen-auto"; // caneta automática: lembrada no aparelho ("1" ligada, "0" desligada)
+const DOCK_MORE_KEY = "mednotes-dock-more"; // linha de cima da barra de baixo (celular): lembrada no aparelho ("1" aberta)
 
 // Envia vários arquivos (3 por vez) e devolve os endereços na mesma ordem em que foram escolhidos; o que falhar volta como null.
 async function uploadMany(files: File[], onProgress?: (done: number) => void): Promise<(string | null)[]> {
@@ -149,6 +150,10 @@ export default function Editor({
   const [videoLinkBox, setVideoLinkBox] = useState(false);
   const [videoLinkValue, setVideoLinkValue] = useState("");
   const [videoLinkError, setVideoLinkError] = useState<string | null>(null);
+
+  // Barra de baixo no celular: a linha de cima (imagem, caneta, áudio, transcrever, PDF e fechar teclado) abre no botão ⋯.
+  // No computador e no tablet a barra continua em uma linha só e este estado não muda nada.
+  const [dockMore, setDockMore] = useState(false);
 
   // Barrinha de seleção: no toque, fica escondida enquanto a seleção ainda está sendo arrastada.
   const [holding, setHolding] = useState(false);
@@ -271,6 +276,15 @@ export default function Editor({
     if (v) penPausedRef.current = false;
     try {
       window.localStorage.setItem(PEN_AUTO_KEY, v ? "1" : "0");
+    } catch {
+      // armazenamento indisponível: vale só nesta sessão
+    }
+  }
+
+  function changeDockMore(v: boolean) {
+    setDockMore(v);
+    try {
+      window.localStorage.setItem(DOCK_MORE_KEY, v ? "1" : "0");
     } catch {
       // armazenamento indisponível: vale só nesta sessão
     }
@@ -513,6 +527,15 @@ export default function Editor({
     }
   }, []);
 
+  // Linha de cima da barra de baixo (celular): volta como foi deixada neste aparelho.
+  useEffect(() => {
+    try {
+      setDockMore(window.localStorage.getItem(DOCK_MORE_KEY) === "1");
+    } catch {
+      // armazenamento indisponível: começa fechada
+    }
+  }, []);
+
   // Caneta automática: a caneta chegando perto (ou tocando) da página já abre a escrita à mão, sem apertar ✍ e sem fechar o teclado.
   useEffect(() => {
     const el = wrapRef.current;
@@ -632,6 +655,7 @@ export default function Editor({
 
   // As ferramentas da escrita à mão ficam acima da barra de digitação (sem uma cobrir a outra).
   // A barra agora é flutuante (10px acima da borda), então soma-se essa folga à altura.
+  // A altura muda quando a linha de cima da barra abre ou fecha (celular), por isso dockMore entra na lista.
   useEffect(() => {
     const root = document.documentElement;
     const el = dockRef.current;
@@ -639,7 +663,7 @@ export default function Editor({
     return () => {
       root.style.setProperty("--dock-h", "0px");
     };
-  }, [focused, sheet, source, overlayOn]);
+  }, [focused, sheet, source, overlayOn, dockMore]);
 
   // Várias imagens de uma vez (galeria, Drive, colar ou soltar): todas são enviadas e entram juntas, na ordem escolhida.
   // (Inserir uma por uma fazia cada imagem nova substituir a anterior, porque a recém-inserida fica selecionada.)
@@ -1147,139 +1171,156 @@ export default function Editor({
 
           <div
             ref={dockRef}
-            className="dock"
+            className={dockMore ? "dock more" : "dock"}
             onMouseDown={keep}
             role="toolbar"
             aria-label="Ferramentas de escrita"
           >
-            <div className="dock-group" aria-label="Inserção e formatação">
-              <button
-                type="button"
-                title="Inserir bloco"
-                aria-label="Inserir bloco"
-                className={sheet === "insert" ? "on" : ""}
-                aria-pressed={sheet === "insert"}
-                onClick={() => setSheet(sheet === "insert" ? null : "insert")}
-              >
-                <Plus size={19} />
-              </button>
+            {/* Linha de cima (celular: abre no botão ⋯). No computador e no tablet tudo fica em uma linha só. */}
+            <div className="dock-row dock-extra">
+              <div className="dock-group dock-media" aria-label="Mídia e escrita manual">
+                <button type="button" title="Inserir imagem" aria-label="Inserir imagem" onClick={() => openSource("image")}>
+                  <ImagePlus size={18} />
+                </button>
+
+                <button type="button" title="Escrever à mão" aria-label="Escrever à mão sobre a página inteira" onClick={startOverlay}>
+                  <PenLine size={18} />
+                </button>
+
+                <button type="button" title="Gravar áudio" aria-label="Gravar áudio" onClick={() => setRecorder(true)}>
+                  <Mic size={18} />
+                </button>
+
+                <button type="button" title="Gravar e transcrever (resumo ou texto)" aria-label="Gravar e transcrever áudio" onClick={() => setTranscriber(true)}>
+                  <AudioLines size={18} />
+                </button>
+
+                <button type="button" title="Baixar PDF" aria-label="Baixar PDF" className="pdf-export-btn" onClick={exportPdf}>
+                  <FileDown size={18} />
+                </button>
+              </div>
+
+              <span className="dock-divider d3" aria-hidden="true" />
 
               <button
                 type="button"
-                title="Mais opções de formatação"
-                aria-label="Formatação do texto"
-                className={sheet === "format" ? "on" : ""}
-                aria-pressed={sheet === "format"}
-                onClick={() => setSheet(sheet === "format" ? null : "format")}
+                className="dock-close"
+                title="Fechar teclado"
+                aria-label="Fechar teclado"
+                onClick={() => editor.commands.blur()}
               >
-                <Type size={19} />
+                <ChevronDown size={19} />
               </button>
             </div>
 
-            <span className="dock-divider" aria-hidden="true" />
+            {/* Linha de baixo: o que se usa o tempo todo. */}
+            <div className="dock-row dock-main">
+              <div className="dock-group dock-insert" aria-label="Inserção e formatação">
+                <button
+                  type="button"
+                  title="Inserir bloco"
+                  aria-label="Inserir bloco"
+                  className={sheet === "insert" ? "on" : ""}
+                  aria-pressed={sheet === "insert"}
+                  onClick={() => setSheet(sheet === "insert" ? null : "insert")}
+                >
+                  <Plus size={19} />
+                </button>
 
-            <div className="dock-group" aria-label="Formatação rápida">
+                <button
+                  type="button"
+                  title="Mais opções de formatação"
+                  aria-label="Formatação do texto"
+                  className={sheet === "format" ? "on" : ""}
+                  aria-pressed={sheet === "format"}
+                  onClick={() => setSheet(sheet === "format" ? null : "format")}
+                >
+                  <Type size={19} />
+                </button>
+              </div>
+
+              <span className="dock-divider d1" aria-hidden="true" />
+
+              <div className="dock-group dock-quick" aria-label="Formatação rápida">
+                <button
+                  type="button"
+                  title="Negrito"
+                  aria-label="Negrito"
+                  className={editor.isActive("bold") ? "on" : ""}
+                  aria-pressed={editor.isActive("bold")}
+                  onClick={() => chain().toggleBold().run()}
+                >
+                  <Bold size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  title="Itálico"
+                  aria-label="Itálico"
+                  className={editor.isActive("italic") ? "on" : ""}
+                  aria-pressed={editor.isActive("italic")}
+                  onClick={() => chain().toggleItalic().run()}
+                >
+                  <Italic size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  title="Marca-texto"
+                  aria-label="Marca-texto amarelo"
+                  className={editor.isActive("highlight") ? "on" : ""}
+                  aria-pressed={editor.isActive("highlight")}
+                  onClick={() => chain().toggleHighlight({ color: MARKERS[0].v }).run()}
+                >
+                  <Highlighter size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  title="Lista com marcadores"
+                  aria-label="Lista com marcadores"
+                  className={editor.isActive("bulletList") ? "on" : ""}
+                  aria-pressed={editor.isActive("bulletList")}
+                  onClick={() => chain().toggleBulletList().run()}
+                >
+                  <List size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  title="Lista de tarefas"
+                  aria-label="Lista de tarefas"
+                  className={editor.isActive("taskList") ? "on" : ""}
+                  aria-pressed={editor.isActive("taskList")}
+                  onClick={() => chain().toggleTaskList().run()}
+                >
+                  <ListTodo size={18} />
+                </button>
+              </div>
+
+              <span className="dock-divider d2" aria-hidden="true" />
+
+              <div className="dock-group dock-history" aria-label="Histórico de edição">
+                <button type="button" title="Desfazer" aria-label="Desfazer" disabled={!editor.can().undo()} onClick={() => chain().undo().run()}>
+                  <Undo2 size={18} />
+                </button>
+
+                <button type="button" title="Refazer" aria-label="Refazer" disabled={!editor.can().redo()} onClick={() => chain().redo().run()}>
+                  <Redo2 size={18} />
+                </button>
+              </div>
+
               <button
                 type="button"
-                title="Negrito"
-                aria-label="Negrito"
-                className={editor.isActive("bold") ? "on" : ""}
-                aria-pressed={editor.isActive("bold")}
-                onClick={() => chain().toggleBold().run()}
+                className={dockMore ? "dock-more on" : "dock-more"}
+                title={dockMore ? "Ocultar imagem, caneta, áudio e PDF" : "Mais: imagem, caneta, áudio, PDF e fechar teclado"}
+                aria-label={dockMore ? "Ocultar mais ferramentas" : "Mostrar mais ferramentas"}
+                aria-expanded={dockMore}
+                onClick={() => changeDockMore(!dockMore)}
               >
-                <Bold size={18} />
-              </button>
-
-              <button
-                type="button"
-                title="Itálico"
-                aria-label="Itálico"
-                className={editor.isActive("italic") ? "on" : ""}
-                aria-pressed={editor.isActive("italic")}
-                onClick={() => chain().toggleItalic().run()}
-              >
-                <Italic size={18} />
-              </button>
-
-              <button
-                type="button"
-                title="Marca-texto"
-                aria-label="Marca-texto amarelo"
-                className={editor.isActive("highlight") ? "on" : ""}
-                aria-pressed={editor.isActive("highlight")}
-                onClick={() => chain().toggleHighlight({ color: MARKERS[0].v }).run()}
-              >
-                <Highlighter size={18} />
-              </button>
-
-              <button
-                type="button"
-                title="Lista com marcadores"
-                aria-label="Lista com marcadores"
-                className={editor.isActive("bulletList") ? "on" : ""}
-                aria-pressed={editor.isActive("bulletList")}
-                onClick={() => chain().toggleBulletList().run()}
-              >
-                <List size={18} />
-              </button>
-
-              <button
-                type="button"
-                title="Lista de tarefas"
-                aria-label="Lista de tarefas"
-                className={editor.isActive("taskList") ? "on" : ""}
-                aria-pressed={editor.isActive("taskList")}
-                onClick={() => chain().toggleTaskList().run()}
-              >
-                <ListTodo size={18} />
+                <MoreHorizontal size={19} />
               </button>
             </div>
-
-            <span className="dock-divider" aria-hidden="true" />
-
-            <div className="dock-group" aria-label="Mídia e escrita manual">
-              <button type="button" title="Inserir imagem" aria-label="Inserir imagem" onClick={() => openSource("image")}>
-                <ImagePlus size={18} />
-              </button>
-
-              <button type="button" title="Escrever à mão" aria-label="Escrever à mão sobre a página inteira" onClick={startOverlay}>
-                <PenLine size={18} />
-              </button>
-
-              <button type="button" title="Gravar áudio" aria-label="Gravar áudio" onClick={() => setRecorder(true)}>
-                <Mic size={18} />
-              </button>
-
-              <button type="button" title="Gravar e transcrever (resumo ou texto)" aria-label="Gravar e transcrever áudio" onClick={() => setTranscriber(true)}>
-                <AudioLines size={18} />
-              </button>
-
-              <button type="button" title="Baixar PDF" aria-label="Baixar PDF" className="pdf-export-btn" onClick={exportPdf}>
-                <FileDown size={18} />
-              </button>
-            </div>
-
-            <span className="dock-divider" aria-hidden="true" />
-
-            <div className="dock-group" aria-label="Histórico de edição">
-              <button type="button" title="Desfazer" aria-label="Desfazer" disabled={!editor.can().undo()} onClick={() => chain().undo().run()}>
-                <Undo2 size={18} />
-              </button>
-
-              <button type="button" title="Refazer" aria-label="Refazer" disabled={!editor.can().redo()} onClick={() => chain().redo().run()}>
-                <Redo2 size={18} />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className="dock-close"
-              title="Fechar teclado"
-              aria-label="Fechar teclado"
-              onClick={() => editor.commands.blur()}
-            >
-              <ChevronDown size={19} />
-            </button>
           </div>
         </>
       )}
