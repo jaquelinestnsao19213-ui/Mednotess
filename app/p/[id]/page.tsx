@@ -19,6 +19,8 @@ import PageMovePicker from "@/components/PageMovePicker";
 import SharePanel from "@/components/SharePanel";
 import { deletePages, deletionMessage, movePage, planDeletion } from "@/lib/page-ops";
 import { measureOwnerBlocks } from "@/lib/ink-anchors";
+import { createAutosaver, type Autosaver, type SaveStatus } from "@/lib/autosave";
+import { clearDraft, mergePatch, readDraft, writeDraft, type Patch } from "@/lib/page-save";
 
 const Editor = dynamic(() => import("@/components/Editor"), { ssr: false });
 
@@ -87,7 +89,7 @@ function PageView({ id }: { id: string }) {
   const [page, setPage] = useState<SharedPageRow | null>(null);
   const [children, setChildren] = useState<PageRow[]>([]);
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
-  const [status, setStatus] = useState<"saved" | "saving">("saved");
+  const [status, setStatus] = useState<SaveStatus>("idle");
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editorVersion, setEditorVersion] = useState(0);
@@ -104,8 +106,11 @@ function PageView({ id }: { id: string }) {
   const gesture = useRef<{ kind: "pan"; sx: number; sy: number; bx: number; by: number } | { kind: "pinch"; d0: number; z0: number } | null>(null);
   const dragH = useRef<{ y0: number; h0: number } | null>(null);
 
-  const pending = useRef<Record<string, unknown>>({});
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Salvamento: a fila só esvazia depois que o banco confirma (lib/autosave.ts); se falhar, tenta de novo sozinha
+  // e as alterações ficam guardadas num rascunho neste aparelho (lib/page-save.ts) até serem confirmadas.
+  const saverRef = useRef<Autosaver<Patch> | null>(null);
+  const statusRef = useRef<SaveStatus>("idle");
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const coverInput = useRef<HTMLInputElement>(null);
   const [mariaSelection, setMariaSelection] = useState<string | null>(null);
   const mariaReplaceRef = useRef<((replacement: string) => void) | null>(null);
@@ -147,24 +152,62 @@ function PageView({ id }: { id: string }) {
     return { ...doc, inkRef: ref };
   }
 
-  async function flush() {
-    const patch = pending.current;
-    pending.current = {};
-    if (Object.keys(patch).length === 0) return;
-    const content = patch.content as JSONContent | undefined;
-    if (content && inkItemsOf(content)) patch.content = withBlockMap(content);
-    const { error } = await supabase.from("pages").update(patch).eq("id", id);
-    setError(error ? "Não foi possível salvar. Tente de novo." : null);
-    setStatus("saved");
+  // Grava uma alteração no banco. Lança erro se não for confirmada (o salvador então mantém na fila e tenta de novo).
+  async function writePatch(patch: Patch) {
+    const next: Patch = { ...patch };
+    const content = next.content as JSONContent | undefined;
+    if (content && inkItemsOf(content)) next.content = withBlockMap(content);
+    const { data, error } = await supabase.from("pages").update(next).eq("id", id).select("id");
+    if (error) throw error;
+    // Sem erro mas sem nenhuma linha atualizada (sessão expirada, sem permissão ou página apagada): não vale como salvo.
+    if (!data || data.length === 0) throw new Error("A página não foi atualizada (sessão expirada ou sem permissão).");
   }
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
+  const writeRef = useRef(writePatch);
+  writeRef.current = writePatch;
 
-  function save(patch: Record<string, unknown>) {
-    pending.current = { ...pending.current, ...patch };
-    setStatus("saving");
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => flushRef.current(), 800);
+  // Rascunho local: tudo que ainda não foi confirmado (inclui o que está sendo enviado agora).
+  function persistDraftNow() {
+    const value = saverRef.current?.peek();
+    if (value) writeDraft(id, value);
+  }
+  function persistDraftSoon() {
+    if (draftTimer.current) return;
+    draftTimer.current = setTimeout(() => {
+      draftTimer.current = null;
+      persistDraftNow();
+    }, 400);
+  }
+
+  function getSaver(): Autosaver<Patch> {
+    if (!saverRef.current) {
+      saverRef.current = createAutosaver<Patch>(
+        (patch) => writeRef.current(patch),
+        (next, cause) => {
+          if (next === "error") console.error("Falha ao salvar a página:", cause);
+          statusRef.current = next;
+          setStatus(next);
+          if (next === "saved") setError((current) => (current && current.startsWith("Recuperei") ? null : current));
+        },
+        800,
+        5000,
+        {
+          merge: mergePatch,
+          onPending: persistDraftSoon,
+          onSettled: () => {
+            if (draftTimer.current) {
+              clearTimeout(draftTimer.current);
+              draftTimer.current = null;
+            }
+            clearDraft(id);
+          },
+        },
+      );
+    }
+    return saverRef.current;
+  }
+
+  function save(patch: Patch) {
+    getSaver().schedule(patch);
   }
 
   function update(patch: Partial<PageRow>) {
@@ -243,28 +286,75 @@ function PageView({ id }: { id: string }) {
   }
 
   useEffect(() => {
+    // Saindo da aba ou do app: guarda o rascunho no aparelho e já tenta enviar.
     const onHide = () => {
-      if (document.visibilityState === "hidden") flushRef.current();
+      if (document.visibilityState === "hidden") {
+        persistDraftNow();
+        void saverRef.current?.flush();
+      }
+    };
+    const onPageHide = () => {
+      persistDraftNow();
+      void saverRef.current?.flush();
+    };
+    // Se o salvamento estiver falhando, avisa antes de fechar a aba (o rascunho também fica guardado no aparelho).
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (statusRef.current !== "error") return;
+      persistDraftNow();
+      event.preventDefault();
+      event.returnValue = "";
     };
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", onHide);
-      if (timer.current) clearTimeout(timer.current);
-      flushRef.current();
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      persistDraftNow();
+      if (draftTimer.current) {
+        clearTimeout(draftTimer.current);
+        draftTimer.current = null;
+      }
+      const saver = saverRef.current;
+      saverRef.current = null;
+      if (saver) {
+        void saver.flush();
+        saver.dispose();
+      }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     (async () => {
       const { data: row } = await supabase.from("pages").select("*").eq("id", id).maybeSingle();
       if (!row) return setNotFound(true);
-      const current = row as SharedPageRow;
+      let current = row as SharedPageRow;
+
+      // Rascunho deste aparelho: alterações que não chegaram a ser confirmadas pelo banco (internet caiu, aba fechada...).
+      const draft = readDraft(id);
+      let recovered: Patch | null = null;
+      if (draft) {
+        const serverTime = Date.parse(current.updated_at) || 0;
+        if (serverTime <= draft.savedAt) {
+          current = { ...current, ...(draft.patch as Partial<SharedPageRow>) };
+          recovered = draft.patch;
+        } else {
+          // A página foi atualizada depois, em outro lugar: vale a versão mais nova.
+          clearDraft(id);
+          setError("Este aparelho tinha alterações não enviadas, mas a página foi atualizada depois em outro lugar. Mantive a versão mais nova.");
+        }
+      }
+
       const loaded = toDoc(current.content);
       inkRefRef.current = readInkRef((loaded as { inkRef?: unknown }).inkRef);
       lastInkItems.current = inkItemsOf(loaded);
       setPage(current);
+      if (recovered) {
+        setError("Recuperei alterações que não tinham sido salvas e estou enviando agora.");
+        getSaver().schedule(recovered);
+      }
 
       await loadChildren();
 
@@ -278,6 +368,7 @@ function PageView({ id }: { id: string }) {
       }
       setCrumbs(trail);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, reloadKey]);
 
   // Páginas com escrita à mão feitas antes desta correção não têm a referência guardada (largura da folha, topo e assinatura de cada bloco):
@@ -358,7 +449,8 @@ function PageView({ id }: { id: string }) {
     const plan = await planDeletion(id);
     if (!plan) return setError("Não foi possível conferir o que será excluído. Tente de novo.");
     if (!window.confirm(deletionMessage(page.title, plan))) return;
-    pending.current = {};
+    // A página vai ser apagada: o que estava na fila (e o rascunho) não deve mais ser enviado.
+    saverRef.current?.discard();
     if (!(await deletePages(plan.ids))) return setError("Não foi possível excluir.");
     router.push(page.parent_id ? `/p/${page.parent_id}` : "/");
   }
@@ -519,7 +611,7 @@ function PageView({ id }: { id: string }) {
         const doc = withInkRef(raw);
         // Atualiza o estado da página local imediatamente para o PageAssistant receber o texto novo
         setPage((current) => current ? { ...current, content: doc } : current);
-        // Mantém a função de salvamento com a lógica de espera (debounce) para o banco de dados
+        // Entra na fila de salvamento (espera, junta alterações, tenta de novo se falhar)
         save({ content: doc });
       }} 
     />
@@ -638,7 +730,7 @@ function PageView({ id }: { id: string }) {
               ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }}
               aria-label="Título da página"
             />
-            <p className="muted small titlebar-status">{status === "saving" ? "Salvando…" : "Salvo"}</p>
+            {(status === "saving" || status === "dirty") && <p className="muted small titlebar-status">Salvando…</p>}
           </div>
         )}
       </div>
@@ -653,6 +745,12 @@ function PageView({ id }: { id: string }) {
         onToken={(token) => setPage((current) => (current ? { ...current, share_token: token } : current))}
       />
       {error && <p className="notice">{error}</p>}
+      {status === "error" && (
+        <p className="notice" role="status">
+          {typeof navigator !== "undefined" && navigator.onLine === false ? "Sem conexão." : "Não foi possível salvar agora."} Suas alterações estão guardadas neste aparelho e vou tentar de novo sozinha.{" "}
+          <button type="button" className="secondary" onClick={() => void saverRef.current?.flush()}>Tentar agora</button>
+        </p>
+      )}
 
       {isLesson && (
         <div className="props">
