@@ -236,6 +236,8 @@ export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
   const shownItems = items.filter((i) => (q ? i.title.toLowerCase().includes(q) : ((i.pageId && places[i.pageId]) || null) === here));
   const count = (id: string) => folders.filter((f) => f.parent_id === id).length + items.filter((i) => i.pageId && places[i.pageId] === id).length;
   const overClass = (id: string) => (over === id ? "is-over" : "");
+  // enquanto as pastas não chegaram, não mostra nada (senão todos os cadernos aparecem soltos por um instante)
+  const loading = !ready && !error;
 
   return (
     <section className="fl">
@@ -254,31 +256,37 @@ export default function FolderLibrary({ items }: { items: LibraryItem[] }) {
       )}
       {ready && <p className="fl-hint">Segure uma capa e arraste. Para várias, segure uma e toque nas outras.</p>}
 
-      <div className="fl-grid">
-        {shownFolders.map((f) => (
-          <div key={f.id} className={`fl-card ${overClass(f.id)}`} data-drop={f.id} {...handlers({ kind: "folder", id: f.id, label: f.name })}>
-            <button className={`fl-folder ${f.color === "#d9c9bd" || f.color === "#dca6ad" ? "is-light" : ""}`} style={{ "--tint": f.color } as React.CSSProperties} onClick={() => tapFolder(f.id)} aria-label={`Abrir ${f.name}`}>
-              <span>{count(f.id)}</span>
-            </button>
-            <div className="fl-label">
-              <strong>{f.name}</strong>
-              <button className="fl-more" aria-label={`Editar ${f.name}`} onClick={() => openEdit(f)}>⋮</button>
-            </div>
+      {loading ? (
+        <p className="muted">Carregando…</p>
+      ) : (
+        <>
+          <div className="fl-grid">
+            {shownFolders.map((f) => (
+              <div key={f.id} className={`fl-card ${overClass(f.id)}`} data-drop={f.id} {...handlers({ kind: "folder", id: f.id, label: f.name })}>
+                <button className={`fl-folder ${f.color === "#d9c9bd" || f.color === "#dca6ad" ? "is-light" : ""}`} style={{ "--tint": f.color } as React.CSSProperties} onClick={() => tapFolder(f.id)} aria-label={`Abrir ${f.name}`}>
+                  <span>{count(f.id)}</span>
+                </button>
+                <div className="fl-label">
+                  <strong>{f.name}</strong>
+                  <button className="fl-more" aria-label={`Editar ${f.name}`} onClick={() => openEdit(f)}>⋮</button>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      <div className="fl-grid">
-        {shownItems.map((i) => (
-          <div key={i.id} role="button" tabIndex={0} className={`fl-card ${i.pageId && selected.includes(i.pageId) ? "is-selected" : ""}`} onClick={() => tapItem(i)} onKeyDown={(e) => e.key === "Enter" && tapItem(i)} {...(i.pageId ? handlers({ kind: "item", id: i.pageId, label: i.title }) : {})}>
-            <div className="nbc-book">
-              <CoverArt id={i.pageId ?? i.id} visual={i.visual} name={i.title} photo={i.photo} />
-            </div>
-            <div className="fl-label"><strong>{i.title}</strong></div>
+          <div className="fl-grid">
+            {shownItems.map((i) => (
+              <div key={i.id} role="button" tabIndex={0} className={`fl-card ${i.pageId && selected.includes(i.pageId) ? "is-selected" : ""}`} onClick={() => tapItem(i)} onKeyDown={(e) => e.key === "Enter" && tapItem(i)} {...(i.pageId ? handlers({ kind: "item", id: i.pageId, label: i.title }) : {})}>
+                <div className="nbc-book">
+                  <CoverArt id={i.pageId ?? i.id} visual={i.visual} name={i.title} photo={i.photo} />
+                </div>
+                <div className="fl-label"><strong>{i.title}</strong></div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      {!shownFolders.length && !shownItems.length && <p className="empty">{q ? "Nada encontrado." : "Pasta vazia."}</p>}
+          {!shownFolders.length && !shownItems.length && <p className="empty">{q ? "Nada encontrado." : "Pasta vazia."}</p>}
+        </>
+      )}
 
       {selected.length > 0 && (
         <>
