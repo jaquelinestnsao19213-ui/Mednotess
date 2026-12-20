@@ -208,17 +208,18 @@ export const opPatchSticker = (page: number, from: PdfSticker, to: PdfSticker): 
 
 // ---------- Ferramentas ----------
 // Ferramentas disponíveis na barra do PDF.
+// Adesivos fica em 6º lugar de propósito: a fila de ferramentas rola para o lado no celular, e quem está lá no fim some da tela.
 export const TOOLS: { id: Tool; label: string; glyph: string }[] = [
   { id: "hand", label: "Navegar", glyph: "✋" },
   { id: "pen", label: "Caneta", glyph: "✎" },
   { id: "highlighter", label: "Marca-texto", glyph: "▮" },
   { id: "circle", label: "Círculo", glyph: "◯" },
   { id: "eraser", label: "Borracha", glyph: "⌫" },
+  { id: "sticker", label: "Adesivos", glyph: "⭐" },
   { id: "lasso", label: "Laço", glyph: "⬚" },
   { id: "note", label: "Comentário", glyph: "💬" },
   { id: "select", label: "Selecionar texto", glyph: "T" },
   { id: "clip", label: "Copiar imagem", glyph: "✂" },
-  { id: "sticker", label: "Adesivos", glyph: "⭐" },
 ];
 
 export const INK_COLORS = ["#1b2430", "#dc2626", "#2563eb", "#16a34a", "#9333ea", "#ea580c"];
