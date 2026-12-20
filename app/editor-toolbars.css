@@ -255,7 +255,8 @@
   .editor .dock .dock-divider { margin: 0 1px; }
 
   .editor .dock .dock-group { order: 0; gap: 2px; justify-content: space-around; min-width: 0; }
-  .editor .dock .dock-insert { flex: 2 1 0; }
+  /* "Inserir", "Aa" e "Adesivos" ficam juntos: três botões, então esse grupo ganha um pouco mais de largura. */
+  .editor .dock .dock-insert { flex: 3 1 0; }
   .editor .dock .dock-quick { flex: 5 1 0; }
   .editor .dock .dock-history { flex: 2 1 0; }
   .editor .dock .dock-media { flex: 5 1 0; }
@@ -276,6 +277,26 @@
   }
 
   .editor .dock .dock-more { display: grid; }
+}
+
+/* ----- Biblioteca de adesivos: painel fixo logo acima da barra de baixo ----- */
+/* Abre pelo botão "Adesivos" da barra de baixo (ou pelo "Adesivos" do topo do caderno). Fica à vista em qualquer ponto da página,
+   então o adesivo escolhido entra no meio da tela, perto de onde você está escrevendo, e não lá em cima, no começo da folha. */
+.nb-workspace > .nb-sticker-drawer {
+  position: fixed;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: calc(var(--kb, 0px) + max(12px, calc(var(--dock-h, 0px) + 8px)));
+  z-index: 60;
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 20px));
+  max-height: min(52vh, 460px);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: color-mix(in srgb, var(--surface, #fffefa) 97%, transparent);
+  box-shadow: 0 8px 28px rgb(20 35 50 / 0.16);
 }
 
 /* ----- Menu "/" com a mesma moldura ----- */
