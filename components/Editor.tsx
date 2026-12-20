@@ -17,7 +17,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
 import {
   Plus, Type, Bold, Italic, Highlighter, List, ListTodo,
-  ImagePlus, PenLine, Mic, AudioLines, FileDown, Undo2, Redo2, ChevronDown, MoreHorizontal,
+  ImagePlus, PenLine, Mic, AudioLines, FileDown, Undo2, Redo2, ChevronDown, MoreHorizontal, Sticker,
 } from "lucide-react";
 import { Callout, FileCard, FontSize, ResizableImage, StickerLabel, Toggle, TrailingNode, WebEmbed } from "./editor/extensions";
 import { FontFamily, StyledTableCell, StyledTableHeader } from "./editor/format-extensions";
@@ -154,6 +154,9 @@ export default function Editor({
   // Barra de baixo no celular: a linha de cima (imagem, caneta, áudio, transcrever, PDF e fechar teclado) abre no botão ⋯.
   // No computador e no tablet a barra continua em uma linha só e este estado não muda nada.
   const [dockMore, setDockMore] = useState(false);
+
+  // O botão "Adesivos" da barra de baixo só aparece quando o editor está dentro de um caderno (é lá que fica a biblioteca de adesivos).
+  const [hasStickers, setHasStickers] = useState(false);
 
   // Barrinha de seleção: no toque, fica escondida enquanto a seleção ainda está sendo arrastada.
   const [holding, setHolding] = useState(false);
@@ -536,6 +539,12 @@ export default function Editor({
     }
   }, []);
 
+  // Botão "Adesivos" da barra de baixo: só quando este editor está dentro de um caderno (a biblioteca de adesivos fica no caderno).
+  // Depende do editor porque a página só existe na tela depois que o editor fica pronto.
+  useEffect(() => {
+    setHasStickers(!!wrapRef.current?.closest(".nb-workspace"));
+  }, [editor]);
+
   // Caneta automática: a caneta chegando perto (ou tocando) da página já abre a escrita à mão, sem apertar ✍ e sem fechar o teclado.
   useEffect(() => {
     const el = wrapRef.current;
@@ -912,6 +921,15 @@ export default function Editor({
     }
   }
 
+  // Botão "Adesivos" da barra de baixo: abre (ou fecha) a biblioteca de adesivos do caderno, a mesma do botão "Adesivos" do topo da página.
+  // A biblioteca mora no caderno que envolve este editor; aqui só se aperta o botão dela. Ela abre fixa logo acima da barra (veja editor-toolbars.css).
+  function toggleStickers() {
+    const root = wrapRef.current?.closest(".nb-workspace");
+    const toggle = Array.from(root?.querySelectorAll<HTMLButtonElement>(".nb-sticker-drawer-toggle") ?? []).find((b) => b.textContent?.includes("Adesivos"));
+    if (toggle) toggle.click();
+    else setMessage("Não achei a biblioteca de adesivos desta página.");
+  }
+
   function insertSite() {
     if (!editor) return;
     let raw = linkValue.trim();
@@ -1237,6 +1255,12 @@ export default function Editor({
                 >
                   <Type size={19} />
                 </button>
+
+                {hasStickers && (
+                  <button type="button" title="Adesivos" aria-label="Adesivos" onClick={toggleStickers}>
+                    <Sticker size={19} />
+                  </button>
+                )}
               </div>
 
               <span className="dock-divider d1" aria-hidden="true" />
