@@ -4,10 +4,11 @@ import { useEffect, useId, useState } from "react";
 import { ART, coverSvg } from "./notebook-covers";
 import { CUTE, cuteSvg } from "./cute-covers";
 import { PREMIUM, premiumSvg } from "./premium-covers";
+import { applyBeadTitle } from "./bead-title";
 import "./notebook-cover.css";
 import { useCoverFrame } from "./useCoverFrame";
 
-export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string; coverLetterSize?: number; coverLetterX?: number; coverLetterY?: number };
+export type CoverVisual = { coverStyle?: string; coverVariant?: number; coverTitle?: string; coverYear?: string; coverLetterSize?: number; coverLetterX?: number; coverLetterY?: number; coverTitleStyle?: "beads" };
 
 const SIMPLE: Record<string, string> = { paper: "#e9e1d3,#c9bba6", olive: "#d7ddce,#879681", ink: "#263849,#536879", clay: "#e6c9b8,#b87962", midnight: "#172433,#34485d" };
 
@@ -25,7 +26,10 @@ export function CoverArt({ id, visual, name, photo }: { id: string; visual?: Cov
   if (!style && photo) return <div className="nbc-art" role="img" aria-label={`Capa de ${name}`} style={{ backgroundImage: `url("${photo}")` }} />;
   if (style && SIMPLE[style]) return <div className="nbc-art" style={{ background: `linear-gradient(135deg,${SIMPLE[style]})` }} />;
   const draw = style?.startsWith("pm-") ? premiumSvg : CUTE.some((c) => c.id === style) ? cuteSvg : coverSvg;
-  let svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, visual?.coverTitle ?? name, visual?.coverYear ?? String(new Date().getFullYear()), uid, visual?.coverLetterSize);
+  const title = visual?.coverTitle ?? name;
+  let svg = draw(style ?? defaultStyle(id), visual?.coverVariant ?? 0, title, visual?.coverYear ?? String(new Date().getFullYear()), uid, visual?.coverLetterSize);
+  // Título em miçangas de letra (escolhido em Personalizar caderno).
+  if (visual?.coverTitleStyle === "beads") svg = applyBeadTitle(svg, title, uid);
   // Posição escolhida para a letra grande (o primeiro texto de um só caractere).
   if (hasMonogram(style ?? defaultStyle(id))) svg = svg.replace(/<text ([^>]*)>(.)<\/text>/u, `<text $1 transform="translate(${Number(visual?.coverLetterX) || 0} ${Number(visual?.coverLetterY) || 0})">$2</text>`);
   // Cor da própria capa ao redor do desenho quando ela é afastada com a pinça.

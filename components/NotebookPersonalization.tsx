@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
-import { CalendarDays, Check, ChevronLeft, Droplet, Eye, Plus, SunMoon, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, Droplet, Eye, Gem, Plus, SunMoon, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PREMIUM, type Premium } from "./premium-covers";
 import { CoverArt, MiniCalendar, defaultStyle, hasMonogram } from "./NotebookCover";
@@ -13,7 +13,7 @@ import "./notebook-header.css";
 import "./notebook-personalizer.css";
 
 type Settings = {
-  coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string; coverLetterSize?:number; coverLetterX?:number; coverLetterY?:number;
+  coverStyle?:string; coverVariant?:number; coverTitle?:string; coverYear?:string; coverLetterSize?:number; coverLetterX?:number; coverLetterY?:number; coverTitleStyle?:"beads";
   theme?:"light"|"midnight"; widgets?:string[]; widgetColor?:string;
   stickers?:string[]; stickerPack?:string; bannerPhoto?:string|null;
   calendar?:{enabled?:boolean;color?:string;title?:string};
@@ -72,6 +72,7 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
     if(dirty){
       const next={...draft};
       if(next.coverTitle!==undefined&&!next.coverTitle.trim()) delete next.coverTitle;
+      if(!next.coverTitleStyle) delete next.coverTitleStyle;
       onChange(next);
     }
     close();
@@ -83,7 +84,7 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
   const list = PREMIUM.filter((c)=>filter==="todos"||c.cats.includes(filter));
 
   const sheet = <div className="npz" data-mode={draft.theme==="midnight"?"midnight":"light"} role="dialog" aria-modal="true" aria-label="Personalizar caderno" style={{"--npz-accent":accent} as CSSProperties} onKeyDown={(e)=>{if(e.key==="Escape"){if(detail)setDetail(false);else back();}}}>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600;700&display=swap"/>
     <header className="npz-top">
       <button type="button" className="npz-back" aria-label="Voltar" autoFocus onClick={back}><ChevronLeft size={22}/></button>
       <div><h2>Personalizar caderno</h2><p>Crie um caderno único, do seu jeito</p></div>
@@ -100,6 +101,9 @@ export default function NotebookPersonalization({value,onChange}:{value:Settings
         <section className="npz-card npz-fields">
           <label>Nome na capa<input value={draft.coverTitle??name} maxLength={32} onChange={(e)=>set({coverTitle:e.target.value})}/></label>
           <label>Ano<select value={year} onChange={(e)=>set({coverYear:e.target.value})}>{years.map((y)=><option key={y}>{y}</option>)}</select></label>
+        </section>
+        <section className="npz-card">
+          <label className="npz-switch"><Gem size={20}/><span><strong>Título em miçangas</strong><small>Letras em contas redondas, como nos planners</small></span><input type="checkbox" role="switch" checked={draft.coverTitleStyle==="beads"} onChange={(e)=>set({coverTitleStyle:e.target.checked?"beads":undefined})}/></label>
         </section>
         <section className="npz-card">
           <h3>Escolha seu estilo</h3>
