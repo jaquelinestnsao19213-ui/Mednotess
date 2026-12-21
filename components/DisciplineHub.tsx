@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Bookmark, CalendarDays, CornerLeftUp, FolderInput, Pencil, Search, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { LESSON_TEMPLATE } from "@/lib/doc";
 import { deletePages, deletionMessage, movePage, planDeletion } from "@/lib/page-ops";
 import type { PageRow } from "@/lib/types";
 import PageMovePicker from "@/components/PageMovePicker";
@@ -33,13 +31,9 @@ const shortDate = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00
 const LIST_CSS = `
 .subject-merged .subpages{display:none}
 .add-menu-pop button:nth-child(3){display:none}
-.dhub-new{display:flex;gap:8px;margin:12px 0 4px}
-.dhub-new button{flex:1;min-height:44px;border-radius:999px;background:var(--dh);color:#fff;font-weight:600}
 `;
 
 export default function DisciplineHub({ parent, grandparent, items, setItems, reload, onError }: Props) {
-  const router = useRouter();
-  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [moving, setMoving] = useState<PageRow | null>(null);
@@ -73,19 +67,6 @@ export default function DisciplineHub({ parent, grandparent, items, setItems, re
     if (!window.confirm(deletionMessage(page.title, plan))) return;
     if (await deletePages(plan.ids)) setItems((list) => list.filter((c) => c.id !== page.id));
     else onError("Não foi possível excluir. Tente de novo.");
-  }
-
-  async function create(type: "lesson" | "page") {
-    if (creating) return;
-    setCreating(true);
-    onError(null);
-    const row = type === "lesson" ? { title: "Nova aula / tema", type, content: LESSON_TEMPLATE } : { title: "Nova página", type };
-    const { data, error } = await supabase.from("pages").insert({ ...row, parent_id: parent.id, position: items.length }).select("id").single();
-    if (error || !data) {
-      setCreating(false);
-      return onError("Não foi possível criar a página.");
-    }
-    router.push(`/p/${data.id}`);
   }
 
   function rename(page: PageRow) {
@@ -135,11 +116,6 @@ export default function DisciplineHub({ parent, grandparent, items, setItems, re
         </Link>
       )}
 
-      <div className="dhub-new">
-        <button type="button" disabled={creating} onClick={() => void create("lesson")}>+ Nova aula</button>
-        <button type="button" disabled={creating} onClick={() => void create("page")}>+ Nova página</button>
-      </div>
-
       {items.length > 0 && (browsing || shown.length > 0) && <h2>{heading}</h2>}
       {shown.length > 0 && (
         <ul className="dhub-list">
@@ -178,7 +154,7 @@ export default function DisciplineHub({ parent, grandparent, items, setItems, re
           })}
         </ul>
       )}
-      {items.length === 0 && <p className="muted">Toque em Nova aula ou Nova página para começar.</p>}
+      {items.length === 0 && <p className="muted">Toque no botão + para criar a primeira aula ou página.</p>}
       {items.length > 0 && !browsing && shown.length === 0 && <p className="muted">Nada encontrado com essa busca ou filtro.</p>}
 
       {moving && (
