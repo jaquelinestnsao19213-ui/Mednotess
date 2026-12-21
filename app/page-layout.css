@@ -5,6 +5,22 @@ html[data-pw="full"] .shell:has(.editor) { max-width: none; }
 html[data-pg="compact"] .tiptap > * + * { margin-top: 0.25em; }
 html[data-pg="airy"] .tiptap > * + * { margin-top: 1em; }
 
+/* Fontes dos títulos (Aa > Fonte dos títulos): título da página e títulos H1–H3 do texto */
+html[data-ft="playfair"] .tiptap :is(h1,h2,h3), html[data-ft="playfair"] .title-input { font-family: "Playfair Display", Georgia, serif; }
+html[data-ft="cormorant"] .tiptap :is(h1,h2,h3), html[data-ft="cormorant"] .title-input { font-family: "Cormorant Garamond", Georgia, serif; }
+html[data-ft="lora"] .tiptap :is(h1,h2,h3), html[data-ft="lora"] .title-input { font-family: Lora, Georgia, serif; }
+html[data-ft="nunito"] .tiptap :is(h1,h2,h3), html[data-ft="nunito"] .title-input { font-family: Nunito, system-ui, sans-serif; }
+html[data-ft="caveat"] .tiptap :is(h1,h2,h3), html[data-ft="caveat"] .title-input { font-family: Caveat, "Segoe Print", cursive; }
+html[data-ft="patrick"] .tiptap :is(h1,h2,h3), html[data-ft="patrick"] .title-input { font-family: "Patrick Hand", "Segoe Print", cursive; }
+
+/* Fontes das anotações (Aa > Fonte das anotações). As de letra de mão são menores, então ganham um pouco de tamanho */
+html[data-fb="playfair"] .tiptap { font-family: "Playfair Display", Georgia, serif; }
+html[data-fb="cormorant"] .tiptap { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.1em; }
+html[data-fb="lora"] .tiptap { font-family: Lora, Georgia, serif; }
+html[data-fb="nunito"] .tiptap { font-family: Nunito, system-ui, sans-serif; }
+html[data-fb="caveat"] .tiptap { font-family: Caveat, "Segoe Print", cursive; font-size: 1.25em; }
+html[data-fb="patrick"] .tiptap { font-family: "Patrick Hand", "Segoe Print", cursive; font-size: 1.08em; }
+
 /* Tabelas no celular: colunas com largura legível e rolagem para o lado, em vez de espremer tudo na tela */
 @media (max-width: 640px) {
   .tiptap table { table-layout: auto; width: max-content; min-width: 100%; }
