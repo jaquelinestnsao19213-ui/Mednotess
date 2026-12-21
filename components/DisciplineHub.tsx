@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Bookmark, CalendarDays, CornerLeftUp, FolderInput, Pencil, Search, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { LESSON_TEMPLATE } from "@/lib/doc";
 import { deletePages, deletionMessage, movePage, planDeletion } from "@/lib/page-ops";
 import type { PageRow } from "@/lib/types";
 import PageMovePicker from "@/components/PageMovePicker";
@@ -16,7 +18,6 @@ type Props = {
   /** Quem contém o caderno da disciplina (null se ele é um caderno principal). Para onde "subir um nível" leva. */
   grandparent: { id: string; title: string } | null;
   items: PageRow[];
-  /** Páginas que já estão em alguma pasta: aparecem só dentro dela, para não repetir. */
   linkedIds?: string[] | null;
   setItems: (updater: (current: PageRow[]) => PageRow[]) => void;
   reload: () => Promise<void>;
@@ -28,14 +29,17 @@ const meta = (p: PageRow) => (p.props ?? {}) as Record<string, unknown>;
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const shortDate = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 
-// Na mesma lista: as pastas vêm logo depois das páginas soltas; criar e importar ficam no fim.
-const MERGE_CSS = `
-.subject-merged .subpages{display:flex;flex-direction:column}
-.subject-merged .subpages>.subject-add-topic{order:1}
-.subject-merged .subpages>.topic-import{order:2}
+// Uma lista só: as pastas de assunto ficam escondidas (nada é apagado) e o menu não oferece "Novo assunto".
+const LIST_CSS = `
+.subject-merged .subpages{display:none}
+.add-menu-pop button:nth-child(3){display:none}
+.dhub-new{display:flex;gap:8px;margin:12px 0 4px}
+.dhub-new button{flex:1;min-height:44px;border-radius:999px;background:var(--dh);color:#fff;font-weight:600}
 `;
 
-export default function DisciplineHub({ parent, grandparent, items, linkedIds, setItems, reload, onError }: Props) {
+export default function DisciplineHub({ parent, grandparent, items, setItems, reload, onError }: Props) {
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [moving, setMoving] = useState<PageRow | null>(null);
@@ -71,6 +75,19 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
     else onError("Não foi possível excluir. Tente de novo.");
   }
 
+  async function create(type: "lesson" | "page") {
+    if (creating) return;
+    setCreating(true);
+    onError(null);
+    const row = type === "lesson" ? { title: "Nova aula / tema", type, content: LESSON_TEMPLATE } : { title: "Nova página", type };
+    const { data, error } = await supabase.from("pages").insert({ ...row, parent_id: parent.id, position: items.length }).select("id").single();
+    if (error || !data) {
+      setCreating(false);
+      return onError("Não foi possível criar a página.");
+    }
+    router.push(`/p/${data.id}`);
+  }
+
   function rename(page: PageRow) {
     const name = window.prompt("Novo nome:", page.title);
     if (name !== null && name.trim() && name.trim() !== page.title) void save(page, { title: name.trim() });
@@ -81,9 +98,8 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
   const lastReview = items.map((c) => String(meta(c).reviewedAt ?? "")).sort().pop();
   const guide = items.find((c) => plain(c.title).startsWith("por onde comecar"));
   const browsing = filter === "all" && !query.trim();
-  // Na navegação normal, quem está em uma pasta aparece só dentro dela. Busca e filtros olham todas as páginas.
   const shown = items.filter((c) => {
-    if (browsing && (c.id === guide?.id || linkedIds?.includes(c.id))) return false;
+    if (browsing && c.id === guide?.id) return false;
     if (!plain(c.title).includes(plain(query.trim()))) return false;
     if (filter === "fav") return !!meta(c).favorite;
     if (filter === "todo") return !meta(c).done;
@@ -94,7 +110,7 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
 
   return (
     <section className="dhub" style={{ ["--dh" as string]: accent }}>
-      <style>{MERGE_CSS}</style>
+      <style>{LIST_CSS}</style>
       <dl className="dhub-stats">
         <div><dt>{items.length === 1 ? "página" : "páginas"}</dt><dd>{items.length}</dd></div>
         <div><dt>concluído</dt><dd>{items.length ? Math.round((done / items.length) * 100) : 0}%</dd></div>
@@ -118,6 +134,11 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
           <ArrowRight size={20} aria-hidden="true" />
         </Link>
       )}
+
+      <div className="dhub-new">
+        <button type="button" disabled={creating} onClick={() => void create("lesson")}>+ Nova aula</button>
+        <button type="button" disabled={creating} onClick={() => void create("page")}>+ Nova página</button>
+      </div>
 
       {items.length > 0 && (browsing || shown.length > 0) && <h2>{heading}</h2>}
       {shown.length > 0 && (
@@ -157,7 +178,7 @@ export default function DisciplineHub({ parent, grandparent, items, linkedIds, s
           })}
         </ul>
       )}
-      {items.length === 0 && <p className="muted">Toque em Adicionar para criar a primeira aula.</p>}
+      {items.length === 0 && <p className="muted">Toque em Nova aula ou Nova página para começar.</p>}
       {items.length > 0 && !browsing && shown.length === 0 && <p className="muted">Nada encontrado com essa busca ou filtro.</p>}
 
       {moving && (
