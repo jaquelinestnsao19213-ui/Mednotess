@@ -7,8 +7,10 @@ import { uploadFile } from "@/lib/upload";
 import Polaroid from "./Polaroid";
 import { SHAPE_CHOICES, ShapeIcon } from "./Shape";
 import { COLLECTIONS, ILLUSTRATED } from "./sticker-collections";
+import { PAPER_TEMPLATES, type TemplateId } from "./paper-templates";
 import "./notebook-stickers.css";
 import "./notebook-freeform.css";
+import "./paper-templates.css";
 import "./notebook-layers.css";
 import { emitContext, watchContext } from "./editor/context-switch";
 
@@ -19,7 +21,7 @@ type StickerItem = { id: string; emoji: string; label: string };
 export type StickerLayer = "front" | "behind" | "wrap";
 // size = largura da caixa; h = altura (só quando a forma foi esticada: sem h, a caixa é quadrada)
 export type PlacedSticker = { uid: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; layer?: StickerLayer; h?: number };
-export type PaperSetting = { style?: "plain" | "dots" | "grid" | "lines"; color?: string; bg?: string };
+export type PaperSetting = { style?: "plain" | "dots" | "grid" | "lines" | TemplateId; color?: string; bg?: string };
 // scope: "geral" (todos os cadernos) ou o nome do estilo (wellness, girly...) para aparecer só nos cadernos desse estilo
 // folder: pasta criada pela usuária (imagens com pasta aparecem na aba "Minhas pastas")
 type LibraryImage = { id: string; src: string; name: string; scope?: string; folder?: string };
@@ -50,6 +52,8 @@ const PAPER_STYLES: { id: NonNullable<PaperSetting["style"]>; label: string }[] 
   { id: "grid", label: "Quadriculado" },
   { id: "lines", label: "Pautado" },
 ];
+// Modelos de estudo (Cornell, margem, checklist...): ficam numa seção própria do seletor de papel.
+const TEMPLATE_STYLES: { id: NonNullable<PaperSetting["style"]>; label: string }[] = [...PAPER_TEMPLATES];
 const PAPER_BG = ["#ffffff", "#faf8f4", "#fdf1f4", "#f1f6fb", "#f5f1fb", "#f1f7f0"];
 const PAPER_INK = ["#8d9c8a", "#d49aaa", "#8fa8c8", "#c9b06a", "#a999c9", "#8a8a8a"];
 const LIBRARY_KEY = "mednotes:sticker-library";
@@ -627,6 +631,12 @@ export default function NotebookWorkspace({
     css["--paper-dot"] = "color-mix(in srgb, " + paper.color + " 80%, transparent)";
   }
   const patchPaper = (patch: PaperSetting) => onPaperChange?.({ ...paper, ...patch });
+  const paperButton = (option: { id: NonNullable<PaperSetting["style"]>; label: string }) => (
+    <button type="button" key={option.id} aria-pressed={paperStyle === option.id} onClick={() => patchPaper({ style: option.id })}>
+      <i className="nb-paper-swatch" data-paper={option.id} style={css as React.CSSProperties} />
+      {option.label}
+    </button>
+  );
   const nothingShown = emojiShown.length + imagesShown.length === 0;
   const emptyMessage = q
     ? "Nenhum adesivo encontrado."
@@ -669,12 +679,11 @@ export default function NotebookWorkspace({
         <section className="nb-paper-panel" aria-label="Tipo de página">
           <strong>Tipo de página</strong>
           <div className="nb-paper-styles">
-            {PAPER_STYLES.map((option) => (
-              <button type="button" key={option.id} aria-pressed={paperStyle === option.id} onClick={() => patchPaper({ style: option.id })}>
-                <i className="nb-paper-swatch" data-paper={option.id} style={css as React.CSSProperties} />
-                {option.label}
-              </button>
-            ))}
+            {PAPER_STYLES.map(paperButton)}
+          </div>
+          <strong>Modelos de estudo</strong>
+          <div className="nb-paper-styles">
+            {TEMPLATE_STYLES.map(paperButton)}
           </div>
           <strong>Cor do papel</strong>
           <div className="nb-paper-colors">
