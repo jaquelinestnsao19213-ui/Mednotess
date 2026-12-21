@@ -46,7 +46,8 @@ function read(): Prefs {
 
 // Carrega do Google Fonts só as famílias pedidas (um único <link>, atualizado quando a escolha muda).
 function loadFonts(ids: FontId[]) {
-  const families = Array.from(new Set(ids.map((id) => FONTS.find((f) => f.id === id)?.family).filter((f): f is string => !!f)));
+  const names: string[] = ids.map((id) => String(FONTS.find((f) => f.id === id)?.family ?? ""));
+  const families = Array.from(new Set(names.filter((name) => name !== "")));
   if (families.length === 0) return;
   const href = "https://fonts.googleapis.com/css2?" + families.map((f) => "family=" + f.replace(/ /g, "+") + ":wght@400;600").join("&") + "&display=swap";
   let link = document.getElementById("mednotes-fonts") as HTMLLinkElement | null;
