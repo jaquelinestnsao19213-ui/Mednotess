@@ -1,0 +1,34 @@
+/* Modelos de página de estudo. O fundo é só decoração; o texto e a escrita à mão continuam onde estavam. */
+.notebook-paper{--paper-rule:rgba(186,122,136,.5);--paper-label:rgba(110,104,96,.62)}
+
+/* Cornell: coluna de pistas à esquerda e faixa de resumo embaixo */
+.notebook-paper[data-paper="cornell"]{--tpl-pad:24%;padding-left:var(--tpl-pad);padding-bottom:150px;background-image:linear-gradient(to right,transparent calc(var(--tpl-pad) - 11px),var(--paper-rule) calc(var(--tpl-pad) - 11px),var(--paper-rule) calc(var(--tpl-pad) - 9px),transparent calc(var(--tpl-pad) - 9px)),linear-gradient(to top,transparent 148px,var(--paper-rule) 148px,var(--paper-rule) 150px,transparent 150px),linear-gradient(to bottom,transparent 27px,var(--paper-line) 28px);background-size:100% calc(100% - 150px),100% 100%,100% 28px;background-position:0 0,0 0,0 0;background-repeat:no-repeat,no-repeat,repeat}
+.notebook-paper[data-paper="cornell"]::before,.notebook-paper[data-paper="cornell"]::after{position:absolute;z-index:0;pointer-events:none;color:var(--paper-label);font-size:.6rem;font-weight:700;letter-spacing:.16em}
+.notebook-paper[data-paper="cornell"]::before{content:"PISTAS";left:14px;top:14px}
+.notebook-paper[data-paper="cornell"]::after{content:"RESUMO";left:14px;bottom:130px}
+
+/* Pautado com margem vermelha */
+.notebook-paper[data-paper="margin"]{--tpl-pad:52px;padding-left:var(--tpl-pad);background-image:linear-gradient(to right,transparent calc(var(--tpl-pad) - 13px),var(--paper-rule) calc(var(--tpl-pad) - 13px),var(--paper-rule) calc(var(--tpl-pad) - 11px),transparent calc(var(--tpl-pad) - 11px)),linear-gradient(to bottom,transparent 27px,var(--paper-line) 28px);background-size:100% 100%,100% 28px;background-position:0 0,0 0;background-repeat:no-repeat,repeat}
+
+/* Checklist: bolinha para marcar a cada duas linhas */
+.notebook-paper[data-paper="checklist"]{--tpl-pad:46px;padding-left:var(--tpl-pad);background-image:radial-gradient(circle at calc(var(--tpl-pad) - 24px) 14px,transparent 6px,var(--paper-rule) 6.5px,var(--paper-rule) 7.5px,transparent 8px),linear-gradient(to bottom,transparent 27px,var(--paper-line) 28px);background-size:var(--tpl-pad) 56px,100% 28px;background-position:0 0,0 0;background-repeat:repeat-y,repeat}
+
+/* Quadrícula grande, pontilhado fino e pautado largo (para letra maior) */
+.notebook-paper[data-paper="biggrid"]{background-image:linear-gradient(to right,var(--paper-line) 1px,transparent 1px),linear-gradient(to bottom,var(--paper-line) 1px,transparent 1px);background-size:36px 36px}
+.notebook-paper[data-paper="finedots"]{background-image:radial-gradient(var(--paper-dot) 1px,transparent 1.4px);background-size:12px 12px}
+.notebook-paper[data-paper="widelines"]{background-image:linear-gradient(to bottom,transparent 39px,var(--paper-line) 40px);background-size:100% 40px}
+
+@media(max-width:680px){
+ .notebook-paper[data-paper="cornell"]{--tpl-pad:27%}
+ .notebook-paper[data-paper="margin"]{--tpl-pad:40px}
+ .notebook-paper[data-paper="checklist"]{--tpl-pad:38px}
+ .notebook-paper[data-paper="biggrid"]{background-size:30px 30px}
+}
+
+/* Miniaturas do seletor de modelos */
+.nb-paper-swatch[data-paper="cornell"]{background-image:linear-gradient(to right,transparent 29%,var(--paper-rule) 29%,var(--paper-rule) 33%,transparent 33%),linear-gradient(to top,transparent 24%,var(--paper-rule) 24%,var(--paper-rule) 28%,transparent 28%),linear-gradient(to bottom,transparent 8px,var(--paper-line) 9px);background-size:100% 76%,100% 100%,100% 9px;background-position:0 0,0 0,0 0;background-repeat:no-repeat,no-repeat,repeat}
+.nb-paper-swatch[data-paper="margin"]{background-image:linear-gradient(to right,transparent 15%,var(--paper-rule) 15%,var(--paper-rule) 19%,transparent 19%),linear-gradient(to bottom,transparent 8px,var(--paper-line) 9px);background-size:100% 100%,100% 9px;background-repeat:no-repeat,repeat}
+.nb-paper-swatch[data-paper="checklist"]{background-image:radial-gradient(circle at 8px 5px,transparent 2px,var(--paper-rule) 2.5px,var(--paper-rule) 3.2px,transparent 3.6px),linear-gradient(to bottom,transparent 8px,var(--paper-line) 9px);background-size:16px 18px,100% 9px;background-repeat:repeat-y,repeat}
+.nb-paper-swatch[data-paper="biggrid"]{background-image:linear-gradient(to right,var(--paper-line) 1px,transparent 1px),linear-gradient(to bottom,var(--paper-line) 1px,transparent 1px);background-size:14px 14px}
+.nb-paper-swatch[data-paper="finedots"]{background-image:radial-gradient(var(--paper-dot) .8px,transparent 1.2px);background-size:6px 6px}
+.nb-paper-swatch[data-paper="widelines"]{background-image:linear-gradient(to bottom,transparent 13px,var(--paper-line) 14px);background-size:100% 14px}
