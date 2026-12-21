@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import AuthGate from "@/components/AuthGate";
-import SubjectTabs from "@/components/SubjectTabs";
 import { PageLayoutApply } from "@/components/editor/PageLayout";
 import "./globals.css";
 import "@xyflow/react/dist/style.css";
@@ -34,10 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR">
       <body>
         <PageLayoutApply />
-        <AuthGate>
-          {children}
-          <SubjectTabs />
-        </AuthGate>
+        <AuthGate>{children}</AuthGate>
       </body>
     </html>
   );
