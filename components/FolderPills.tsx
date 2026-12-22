@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BookOpen, FlaskConical, GraduationCap, Heart, Laptop, LayoutGrid, Search, Stethoscope } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import "./meus-cadernos.css";
+
+function iconFor(name: string) {
+  const n = name.toLowerCase();
+  if (/semestre|medicina/.test(n)) return Stethoscope;
+  if (/pesquisa/.test(n)) return Search;
+  if (/pessoal/.test(n)) return Heart;
+  if (/qu[ií]mica/.test(n)) return FlaskConical;
+  if (/\bif/.test(n)) return GraduationCap;
+  if (/projeto/.test(n)) return Laptop;
+  return BookOpen;
+}
 
 // Filtros das pastas principais. Usam o mesmo ?pasta= que o FolderLibrary já lê.
 export default function FolderPills() {
@@ -37,10 +50,13 @@ export default function FolderPills() {
   if (!folders.length) return null;
   return (
     <nav className="fl-pills" aria-label="Filtrar por pasta">
-      <button aria-pressed={!current} onClick={() => open(null)}>Todos</button>
-      {folders.map((f) => (
-        <button key={f.id} aria-pressed={current === f.id} onClick={() => open(f.id)}>{f.name}</button>
-      ))}
+      <button aria-pressed={!current} onClick={() => open(null)}><LayoutGrid size={16} aria-hidden="true" /> Todos</button>
+      {folders.map((f) => {
+        const Icon = iconFor(f.name);
+        return (
+          <button key={f.id} aria-pressed={current === f.id} onClick={() => open(f.id)}><Icon size={16} aria-hidden="true" /> {f.name}</button>
+        );
+      })}
     </nav>
   );
 }
