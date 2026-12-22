@@ -104,7 +104,7 @@ export default function Subjects() {
   return (
     <div className="fl-home">
       <div className="head">
-        <h1 className="display">Meus cadernos</h1>
+        <h1 className="display">Disciplinas</h1>
         {!creating && <button className="primary" onClick={() => setCreating(true)}>+ Nova disciplina</button>}
       </div>
       <p className="fl-sub">Organize seus estudos com propósito ♡</p>
