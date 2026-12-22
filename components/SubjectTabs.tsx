@@ -1,50 +1,56 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Subject } from "@/lib/types";
 import "./subject-tabs.css";
 
-type Tab = Pick<Subject, "id" | "name" | "color" | "icon" | "notebook_page_id">;
+type Tab = { id: string; name: string };
 
-// Como num planner: uma aba colorida na borda da tela para cada disciplina (até 12), na ordem da lista.
-const MAX_TABS = 12;
-
+// Como num planner: uma aba na borda da tela para cada pasta principal da biblioteca.
 export default function SubjectTabs() {
   const path = usePathname() ?? "";
   const [tabs, setTabs] = useState<Tab[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data } = await supabase.from("subjects").select("id,name,color,icon,notebook_page_id").order("position").order("created_at");
-      if (alive && data) setTabs((data as Tab[]).slice(0, MAX_TABS));
+      const { data } = await supabase.from("library_folders").select("id,name").is("parent_id", null).order("created_at");
+      if (alive && data) setTabs(data as Tab[]);
     })();
-    return () => { alive = false; };
+    const read = () => setCurrent(new URLSearchParams(window.location.search).get("pasta"));
+    read();
+    window.addEventListener("popstate", read);
+    return () => { alive = false; window.removeEventListener("popstate", read); };
   }, [path]);
 
-  // Link compartilhado (visitante) não tem as disciplinas da dona.
+  // Link compartilhado (visitante) não tem as pastas da dona.
   if (path === "/s" || path.startsWith("/s/") || tabs.length === 0) return null;
 
+  // Já em Cadernos, só troca a pasta na URL (o FolderLibrary escuta o popstate).
+  function open(event: MouseEvent, id: string) {
+    if (path !== "/cadernos") return;
+    event.preventDefault();
+    window.history.pushState(null, "", `?pasta=${id}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
   return (
-    <nav className="subject-tabs" aria-label="Disciplinas">
-      {tabs.map((tab, index) => {
-        const active = path === "/disciplinas/" + tab.id || (!!tab.notebook_page_id && path === "/p/" + tab.notebook_page_id);
+    <nav className="subject-tabs" aria-label="Pastas">
+      {tabs.map((tab) => {
+        const active = path === "/cadernos" && current === tab.id;
         return (
-          <Link
+          <a
             key={tab.id}
-            href={"/disciplinas/" + tab.id}
+            href={`/cadernos?pasta=${tab.id}`}
             className={"subject-tab" + (active ? " is-active" : "")}
-            style={{ "--tab-color": tab.color || "#526d62" } as CSSProperties}
-            data-name={tab.name}
             title={tab.name}
-            aria-label={tab.name}
             aria-current={active ? "page" : undefined}
+            onClick={(event) => open(event, tab.id)}
           >
-            <span>{tab.icon || index + 1}</span>
-          </Link>
+            <span>{tab.name}</span>
+          </a>
         );
       })}
     </nav>

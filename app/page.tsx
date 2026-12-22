@@ -24,6 +24,10 @@ function mondayOf(date: Date) {
   return monday;
 }
 
+// Cores dos eventos do Google Agenda: cada disciplina fica com a sua. Vermelho é só das avaliações.
+const EVENT_COLORS = ["#1a73e8", "#8e24aa", "#e67c73", "#d9660b", "#3f51b5", "#0b8043", "#ad1457", "#616161"];
+const EXAM_COLOR = "#d50000";
+
 export default function Dashboard() {
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [notebooks, setNotebooks] = useState<PageRow[]>([]);
@@ -114,6 +118,8 @@ export default function Dashboard() {
   const selectedDayExams = exams.filter((exam) => exam.exam_date === selectedCalendarDate);
   const upcomingExams = exams.filter((exam) => exam.exam_date >= today).slice(0, 4);
   const subjectNames = new Map((subjects ?? []).map((subject) => [subject.id, subject.name]));
+  const subjectColors = new Map((subjects ?? []).map((subject, index) => [subject.id, EVENT_COLORS[index % EVENT_COLORS.length]]));
+  const taskColor = (task: StudyTask) => subjectColors.get(task.subject_id ?? "") ?? EVENT_COLORS[0];
 
   return (
     <div className="dashboard-page">
@@ -151,16 +157,16 @@ export default function Dashboard() {
               const dayExams = exams.filter((exam) => exam.exam_date === day);
               const isToday = day === today;
               return <button type="button" role="gridcell" key={day} aria-pressed={selectedCalendarDate === day} aria-label={`${dayDate.getDate()} de ${new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(dayDate)}${dayTasks.length ? `, ${dayTasks.length} atividades` : ""}${dayExams.length ? `, ${dayExams.length} avaliações` : ""}`} className={`calendar-day${inMonth ? "" : " outside"}${isToday ? " today" : ""}${selectedCalendarDate === day ? " selected" : ""}`} onClick={() => { setSelectedCalendarDate(day); if (!inMonth) setCalendarMonth(monthStart(dayDate)); }}><span>{dayDate.getDate()}</span><i className="calendar-chips" aria-hidden="true">{[
-                ...dayExams.map((exam) => ({ id: exam.id, className: "calendar-chip exam", time: "", title: exam.title })),
-                ...[...dayTasks].sort((a, b) => a.time_label.localeCompare(b.time_label)).map((task) => ({ id: task.id, className: `calendar-chip${task.completed ? " done" : ""}`, time: task.time_label, title: task.title })),
-              ].slice(0, 3).map((item) => <b className={item.className} key={item.id}>{item.time && <small>{item.time}</small>}{item.title}</b>)}{dayTasks.length + dayExams.length > 3 && <em>+{dayTasks.length + dayExams.length - 3} mais</em>}</i></button>;
+                ...dayExams.map((exam) => ({ id: exam.id, className: "calendar-chip exam", time: "", title: exam.title, color: EXAM_COLOR })),
+                ...[...dayTasks].sort((a, b) => a.time_label.localeCompare(b.time_label)).map((task) => ({ id: task.id, className: `calendar-chip${task.completed ? " done" : ""}`, time: task.time_label, title: task.title, color: taskColor(task) })),
+              ].slice(0, 3).map((item) => <b className={item.className} style={{ background: item.color, color: "#fff" }} key={item.id}>{item.time && <small>{item.time}</small>}{item.title}</b>)}{dayTasks.length + dayExams.length > 3 && <em>+{dayTasks.length + dayExams.length - 3} mais</em>}</i></button>;
             })}
           </div>
-          <div className="calendar-legend"><span><i className="task-marker" /> Atividades</span><span><i className="exam-marker" /> Avaliações</span></div>
+          <div className="calendar-legend"><span><i style={{ background: EXAM_COLOR }} /> Avaliações</span><span>Atividades: uma cor por disciplina</span></div>
         </div>
         <aside className="calendar-side-panel">
           <div className="calendar-selected-heading"><span className="eyebrow">DIA SELECIONADO</span><h3>{new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedCalendarDate}T12:00:00`))}</h3></div>
-          {selectedDayTasks.length || selectedDayExams.length ? <ul className="calendar-event-list">{selectedDayExams.map((exam) => <li key={exam.id} className="calendar-event exam-event"><span className="event-kind">AVALIAÇÃO</span><strong>{exam.title}</strong><small>{exam.kind}</small></li>)}{selectedDayTasks.slice(0, 4).map((task) => <li key={task.id} className="calendar-event"><span className="event-kind">ATIVIDADE · {task.time_label}</span><strong>{task.title}</strong><small>{subjectNames.get(task.subject_id ?? "") ?? "Estudo"}</small></li>)}</ul> : <p className="calendar-no-events">Nenhum compromisso registrado neste dia.</p>}
+          {selectedDayTasks.length || selectedDayExams.length ? <ul className="calendar-event-list">{selectedDayExams.map((exam) => <li key={exam.id} className="calendar-event exam-event" style={{ borderLeftColor: EXAM_COLOR }}><span className="event-kind">AVALIAÇÃO</span><strong>{exam.title}</strong><small>{exam.kind}</small></li>)}{selectedDayTasks.slice(0, 4).map((task) => <li key={task.id} className="calendar-event" style={{ borderLeftColor: taskColor(task) }}><span className="event-kind">ATIVIDADE · {task.time_label}</span><strong>{task.title}</strong><small>{subjectNames.get(task.subject_id ?? "") ?? "Estudo"}</small></li>)}</ul> : <p className="calendar-no-events">Nenhum compromisso registrado neste dia.</p>}
           <Link href="/planejamento" className="calendar-open-planner">Abrir planejamento <span aria-hidden="true">→</span></Link>
           <div className="calendar-upcoming"><span className="eyebrow">PRÓXIMAS AVALIAÇÕES</span>{upcomingExams.length ? upcomingExams.map((exam) => <div className="upcoming-exam" key={exam.id}><span>{new Date(`${exam.exam_date}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</span><strong>{exam.title}</strong></div>) : <p>Nenhuma avaliação cadastrada neste mês.</p>}</div>
         </aside>
