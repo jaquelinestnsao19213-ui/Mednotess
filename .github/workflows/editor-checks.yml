@@ -1,0 +1,25 @@
+name: Editor regression checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'components/Editor.tsx'
+      - 'components/editor/**'
+      - 'components/NotebookWorkspace.tsx'
+      - 'components/notebook-stickers.css'
+      - 'tests/**'
+      - '.github/workflows/editor-checks.yml'
+  workflow_dispatch:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:mapas
+      - run: npx tsc --noEmit
+      - run: npm run build
