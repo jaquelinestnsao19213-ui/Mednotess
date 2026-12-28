@@ -244,3 +244,9 @@
 .nb-placed-sticker.is-editing {
   -webkit-touch-callout: none;
 }
+
+/* Shapes are a background for ink, not a pointer target while writing. */
+.nb-placed-sticker[data-solid]:not([data-shape-editing="true"]),
+.nb-placed-sticker[data-solid]:not([data-shape-editing="true"]) * {
+  pointer-events: none !important;
+}
