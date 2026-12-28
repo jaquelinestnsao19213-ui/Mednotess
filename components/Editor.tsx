@@ -580,7 +580,16 @@ export default function Editor({
     let raf = 0;
     let liveTimer = 0;
     let dead = false;
-    const onTransaction = ({ transaction }: { transaction: { docChanged: boolean } }) => {
+    const onTransaction = ({ transaction }: { transaction: { docChanged: boolean; getMeta: (key: string) => unknown } }) => {
+      if (transaction.getMeta("toggleVisibilityOnly")) {
+        // Recolher não é uma edição do conteúdo: nunca deslocar ou salvar a tinta.
+        cancelAnimationFrame(raf);
+        raf = 0;
+        window.clearTimeout(liveTimer);
+        baselineRef.current = measureBlocks(dom, wrap, false);
+        contentEndRef.current = contentEnd();
+        return;
+      }
       if (!transaction.docChanged) return;
       typingAtRef.current = performance.now();
       cancelAnimationFrame(raf);
@@ -590,7 +599,7 @@ export default function Editor({
         const now = contentEnd();
         contentEndRef.current = now;
         const dy = now - before;
-        if (!before || Math.abs(dy) < 2 || !layerRef.current.items.length) return;
+        if (!before || Math.abs(dy) < 2 || !layerRef.current.items.length || dom.querySelector('.toggle[data-open="false"]')) return;
         let y: number;
         try {
           y = editor.view.coordsAtPos(editor.state.selection.head).top - wrap.getBoundingClientRect().top;
@@ -610,7 +619,7 @@ export default function Editor({
       if (!map) return;
       const base = baselineRef.current;
       baselineRef.current = map;
-      if (!base || overlayOnRef.current || performance.now() - typingAtRef.current < 800) return;
+      if (!base || overlayOnRef.current || dom.querySelector('.toggle[data-open="false"]') || performance.now() - typingAtRef.current < 800) return;
       warpInk(base, map);
     };
     // Mudanças que não vêm de edição (imagem carregando, janela girando) só atualizam a referência do empurrão
@@ -656,7 +665,7 @@ export default function Editor({
       baselineRef.current = map;
       // Já escreveu ou digitou escrita antes de a medida ficar pronta: a escrita já está nesta tela.
       if (!startItems.length || layerRef.current.items !== startItems) return;
-      if (ref?.tops && ref.h) warpInk({ tops: ref.tops, h: ref.h, sigs: ref.sigs, w: ref.w }, map);
+      if (ref?.tops && ref.h && !editor.view.dom.querySelector('.toggle[data-open="false"]')) warpInk({ tops: ref.tops, h: ref.h, sigs: ref.sigs, w: ref.w }, map);
     }, 400);
     return () => window.clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
