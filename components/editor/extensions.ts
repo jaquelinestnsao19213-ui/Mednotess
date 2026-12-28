@@ -221,7 +221,7 @@ export const Toggle = Node.create({
         const pos = getPos();
         if (typeof pos !== "number") return;
         editor.view.dispatch(
-          editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, open: !current.attrs.open })
+          editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, open: !current.attrs.open }).setMeta("toggleVisibilityOnly", true)
         );
       });
       return {
