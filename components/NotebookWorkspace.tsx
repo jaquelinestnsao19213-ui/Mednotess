@@ -537,6 +537,7 @@ export default function NotebookWorkspace({
     const pointers = new Map<number, { x: number; y: number }>([[event.pointerId, { x: startX, y: startY }]]);
     let pinch: { dist: number; size: number; h?: number } | null = null;
     let latest: Partial<PlacedSticker> = {};
+    let frame = 0; // no máximo um redesenho por quadro da tela
 
     const spread = () => {
       const [a, b] = Array.from(pointers.values());
@@ -544,7 +545,10 @@ export default function NotebookWorkspace({
     };
     const apply = (patch: Partial<PlacedSticker>) => {
       latest = { ...latest, ...patch };
-      setPlaced((current) => current.map((entry) => (entry.uid === item.uid ? { ...entry, ...latest } : entry)));
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        setPlaced((current) => current.map((entry) => (entry.uid === item.uid ? { ...entry, ...latest } : entry)));
+      });
     };
 
     const move = (ev: PointerEvent) => {
@@ -608,6 +612,7 @@ export default function NotebookWorkspace({
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
       gestureRef.current = null;
+      cancelAnimationFrame(frame);
       commit(placedRef.current.map((entry) => (entry.uid === item.uid ? { ...entry, ...latest } : entry)));
     };
 
