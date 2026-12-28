@@ -28,3 +28,9 @@
 /* Biblioteca de adesivos (a mesma do caderno) aberta em cima da barra */
 .pdfsticker-sheet { position: absolute; left: 50%; bottom: calc(var(--dock-h, 88px) + env(safe-area-inset-bottom, 0px)); z-index: 30; transform: translateX(-50%); width: min(560px, calc(100vw - 28px)); max-width: 100%; max-height: min(46vh, 430px); overflow-y: auto; overscroll-behavior: contain; border-radius: 12px; }
 .pdfsticker-sheet .nb-sticker-drawer { margin: 0; box-shadow: none; }
+
+/* Alças das formas no PDF: área de toque grande, bolinha pequena. */
+.pdfpage .nb-sticker-handle.pdf-shape-handle { background: transparent; border: 0; box-shadow: none; color: inherit; }
+.pdf-shape-handle span { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 1.5px solid #6f8a6c; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+/* Fora da ferramenta Adesivos, a linha não rouba o toque da caneta. */
+.pdfpage .pdf-stickers:not(.is-editing-pdf) path { pointer-events: none !important; }

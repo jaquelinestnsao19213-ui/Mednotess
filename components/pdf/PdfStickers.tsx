@@ -22,6 +22,17 @@ type Props = {
 };
 
 type Mode = "move" | "resize" | "rotate";
+// [lado horizontal, lado vertical]: cantos e meios de cada lado, para alargar ou achatar as formas.
+const HANDLES: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]];
+
+function shapeOf(value: string): string {
+  if (!value.startsWith("polaroid:")) return "";
+  try { return (JSON.parse(value.slice("polaroid:".length)) as { shape?: string }).shape ?? ""; } catch { return ""; }
+}
+function drawnLine(value: string): boolean {
+  if (shapeOf(value) !== "arrow") return false;
+  try { return (JSON.parse(value.slice("polaroid:".length)) as { points?: unknown[] }).points!.length > 1; } catch { return false; }
+}
 
 export default function PdfStickers({ stickers, width, editing, selectedId, onSelect, onChange, onDuplicate, onDelete }: Props) {
   const layer = useRef<HTMLDivElement>(null);
@@ -29,7 +40,7 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
   const [live, setLive] = useState<{ id: string; patch: Partial<PdfSticker> } | null>(null);
   const gesture = useRef<{ id: string; addPointer: (id: number, x: number, y: number) => void } | null>(null);
 
-  function begin(event: ReactPointerEvent<HTMLElement>, item: PdfSticker, mode: Mode) {
+  function begin(event: ReactPointerEvent<HTMLElement>, item: PdfSticker, mode: Mode, handle?: [number, number]) {
     if (!editing || item.ro) return;
     const box = layer.current;
     if (!box) return;
@@ -51,7 +62,8 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
     const startY = event.clientY;
     const angleOffset = (Math.atan2(startY - cy, startX - cx) * 180) / Math.PI - item.rotate;
     const pointers = new Map<number, { x: number; y: number }>([[event.pointerId, { x: startX, y: startY }]]);
-    let pinch: { dist: number; size: number } | null = null;
+    let pinch: { dist: number; size: number; h?: number } | null = null;
+    let frame = 0; // no máximo um redesenho por quadro da tela (arrastar fica leve)
     let latest: Partial<PdfSticker> = {};
     let changed = false;
 
@@ -62,15 +74,16 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
     const apply = (patch: Partial<PdfSticker>) => {
       latest = { ...latest, ...patch };
       changed = true;
-      setLive({ id: item.id, patch: latest });
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; setLive({ id: item.id, patch: latest }); });
     };
 
     const move = (ev: PointerEvent) => {
       if (!pointers.has(ev.pointerId)) return;
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (pointers.size >= 2) {
-        if (!pinch) pinch = { dist: Math.max(1, spread()), size: latest.size ?? item.size };
-        apply({ size: clamp(pinch.size * (spread() / pinch.dist), STICKER_MIN, STICKER_MAX) });
+        if (!pinch) pinch = { dist: Math.max(1, spread()), size: latest.size ?? item.size, h: latest.h ?? item.h };
+        const k = spread() / pinch.dist;
+        apply({ size: clamp(pinch.size * k, STICKER_MIN, STICKER_MAX), ...(pinch.h ? { h: clamp(pinch.h * k, 0.02, 1.4) } : {}) });
         return;
       }
       if (pinch) return;
@@ -78,6 +91,25 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
         apply({
           x: clamp(item.x + (ev.clientX - startX) / rect.width, 0, 1),
           y: clamp(item.y + (ev.clientY - startY) / rect.height, 0, 1),
+        });
+      } else if (mode === "resize" && handle) {
+        // Estica só o lado puxado (mesmo com a forma girada); o lado oposto fica parado.
+        const rad = (item.rotate * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        const w0 = item.size * rect.width;
+        const h0 = (item.h ?? item.size) * rect.width;
+        const nw = handle[0] ? clamp(w0 + handle[0] * (dx * cos + dy * sin), STICKER_MIN * rect.width, STICKER_MAX * rect.width) : w0;
+        const nh = handle[1] ? clamp(h0 + handle[1] * (dy * cos - dx * sin), 0.02 * rect.width, 1.4 * rect.width) : h0;
+        const ox = (handle[0] * (nw - w0)) / 2;
+        const oy = (handle[1] * (nh - h0)) / 2;
+        apply({
+          size: nw / rect.width,
+          h: nh / rect.width,
+          x: clamp(item.x + (ox * cos - oy * sin) / rect.width, 0, 1),
+          y: clamp(item.y + (ox * sin + oy * cos) / rect.height, 0, 1),
         });
       } else if (mode === "resize") {
         // o canto está a (lado × √2 ÷ 2) do centro
@@ -94,6 +126,7 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
       gesture.current = null;
+      cancelAnimationFrame(frame);
       setLive(null);
       if (changed) onChange(item, { ...item, ...latest }, "gesture");
     };
@@ -102,7 +135,7 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
       id: item.id,
       addPointer: (id, x, y) => {
         pointers.set(id, { x, y });
-        if (pointers.size === 2) pinch = { dist: Math.max(1, spread()), size: latest.size ?? item.size };
+        if (pointers.size === 2) pinch = { dist: Math.max(1, spread()), size: latest.size ?? item.size, h: latest.h ?? item.h };
       },
     };
     window.addEventListener("pointermove", move);
@@ -112,12 +145,16 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
 
   return (
     // "nb-sticker-canvas": as formas (seta, círculo...) e a polaroide procuram este elemento para se posicionar.
-    <div ref={layer} className="nb-sticker-canvas pdf-stickers" aria-hidden={stickers.length === 0}>
+    <div ref={layer} className={"nb-sticker-canvas pdf-stickers" + (editing ? " is-editing-pdf" : "")} data-nopan={editing ? "" : undefined} aria-hidden={stickers.length === 0}>
       {stickers.map((base) => {
         const item = live && live.id === base.id ? { ...base, ...live.patch } : base;
         const px = item.size * width;
         const editable = editing && !item.ro;
         const selected = editable && selectedId === item.id;
+        const shape = shapeOf(item.value);
+        const line = shape === "arrow";
+        const solid = !!shape && !line;
+        const py = item.h ? item.h * width : px;
         return (
           <div
             key={item.id}
@@ -127,17 +164,23 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
               left: item.x * 100 + "%",
               top: item.y * 100 + "%",
               width: px,
-              height: px,
+              height: py,
               fontSize: px * 0.72,
               transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)",
+              // A linha desenhada se seleciona tocando nela; a caixa quadrada invisível só atrapalhava.
+              display: drawnLine(item.value) ? "none" : undefined,
             }}
-            onPointerDown={(event) => begin(event, item, "move")}
+            onPointerDown={(event) => { if (!line) begin(event, item, "move"); }}
           >
             {item.value.startsWith("polaroid:") ? (
               <Polaroid
                 value={item.value}
                 selected={selected}
                 onChange={(value) => onChange(base, { ...base, value }, "edit")}
+                onSelect={editable ? () => onSelect(item.id) : undefined}
+                onDelete={editable ? () => onDelete(item.id) : undefined}
+                onDone={() => onSelect(null)}
+                onDuplicate={() => onDuplicate(item.id)}
               />
             ) : item.kind === "image" ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -145,12 +188,20 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
             ) : (
               <span>{item.value}</span>
             )}
-            {selected && (
+            {selected && !line && (
               <>
-                <button type="button" className="nb-sticker-handle nb-sticker-resize" aria-label="Redimensionar adesivo" onPointerDown={(event) => begin(event, item, "resize")}><Move size={13} /></button>
+                {solid ? HANDLES.filter(([sx, sy]) => Math.min(px, py) >= 44 || (sx !== 0 && sy !== 0)).map(([sx, sy]) => (
+                  <button type="button" key={sx + "," + sy} className="nb-sticker-handle pdf-shape-handle" aria-label="Redimensionar forma"
+                    style={{ left: "calc(" + (sx + 1) * 50 + "% - 14px)", top: "calc(" + (sy + 1) * 50 + "% - 14px)" }}
+                    onPointerDown={(event) => begin(event, item, "resize", [sx, sy])}><span /></button>
+                )) : (
+                  <button type="button" className="nb-sticker-handle nb-sticker-resize" aria-label="Redimensionar adesivo" onPointerDown={(event) => begin(event, item, "resize")}><Move size={13} /></button>
+                )}
                 <button type="button" className="nb-sticker-handle nb-sticker-rotate" aria-label="Girar adesivo" onPointerDown={(event) => begin(event, item, "rotate")}><RotateCw size={13} /></button>
+                {!solid && <>
                 <button type="button" className="nb-sticker-handle" style={{ left: -14, bottom: -14 }} aria-label="Duplicar adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDuplicate(item.id)}><Copy size={13} /></button>
                 <button type="button" className="nb-sticker-handle nb-sticker-delete" aria-label="Remover adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDelete(item.id)}><X size={13} /></button>
+                </>}
               </>
             )}
           </div>

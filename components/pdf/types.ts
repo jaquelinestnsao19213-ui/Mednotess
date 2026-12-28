@@ -66,7 +66,7 @@ export function readAudios(value: unknown): NoteAudio[] {
 // x e y = centro do adesivo (0 a 1, fração da largura/altura da página); size = lado do adesivo (fração da LARGURA da página);
 // rotate = graus. Tudo em fração da página, então o adesivo fica no mesmo lugar em qualquer zoom ou tamanho de tela.
 // ro = adesivo da dona do caderno (link publicado) visto por um visitante (só leitura; nunca é salvo)
-export type PdfSticker = { id: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; ro?: boolean };
+export type PdfSticker = { id: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; h?: number; ro?: boolean }; // h = altura (só em formas esticadas), em fração da LARGURA da página
 
 export const STICKER_MIN = 0.04;
 export const STICKER_MAX = 0.9;
@@ -88,6 +88,7 @@ export function readStickers(value: unknown): PdfSticker[] {
       y: Math.min(1, Math.max(0, Number(r.y))),
       size: Number.isFinite(r.size) ? Math.min(STICKER_MAX, Math.max(STICKER_MIN, Number(r.size))) : 0.16,
       rotate: Number.isFinite(r.rotate) ? Number(r.rotate) : 0,
+      ...(Number.isFinite(r.h) ? { h: Math.min(1.4, Math.max(0.02, Number(r.h))) } : {}),
       ...(r.ro ? { ro: true } : {}),
     });
   }
