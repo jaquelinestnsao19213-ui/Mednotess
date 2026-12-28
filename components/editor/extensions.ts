@@ -183,6 +183,7 @@ export const Callout = Node.create({
 });
 
 // Lista recolhível (toggle): a primeira linha é o título; o resto some ao recolher.
+// Visibility changes are tagged so the ink layer does not treat them as text edits.
 export const Toggle = Node.create({
   name: "toggle",
   group: "block",
