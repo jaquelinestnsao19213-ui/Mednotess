@@ -875,7 +875,7 @@ export default function NotebookWorkspace({
               // Todos os adesivos (e as formas) se selecionam com um toque, sem precisar do modo "Editar adesivos".
               // A seta continua sendo selecionada tocando na própria linha.
               const selected = selectedId === item.uid;
-              const direct = !kind.arrow;
+              const direct = !kind.arrow && (!kind.solid || editStickers);
               const bw = boxWidth(item);
               const bh = boxHeight(item);
               const small = Math.min(bw, bh) < 70;
@@ -886,6 +886,7 @@ export default function NotebookWorkspace({
                   data-uid={item.uid}
                   data-layer={item.layer}
                   data-solid={kind.solid ? "" : undefined}
+                  data-shape-editing={kind.solid && editStickers ? "true" : undefined}
                   className={"nb-placed-sticker nb-free" + (editStickers ? " is-editing" : "") + (selected ? " is-selected" : "")}
                   style={{
                     left: item.x + "%",
@@ -902,7 +903,7 @@ export default function NotebookWorkspace({
                     // Selecionado: contorno fino e contínuo (no lugar do tracejado).
                     ...(direct ? { outline: selected ? "1px solid rgba(111,138,108,.6)" : "none", outlineOffset: 0 } : {}),
                   }}
-                  onPointerDown={(event) => begin(event, item, "move")}
+                  onPointerDown={(event) => { if (kind.solid && !editStickers) return; begin(event, item, "move"); }}
                 >
                   {item.value.startsWith("polaroid:")
   ? <Polaroid value={item.value} selected={selected} onChange={(value) => commit(placedRef.current.map((p) => (p.uid === item.uid ? { ...p, value } : p)))} onSelect={() => setSelectedId(item.uid)} onDelete={() => removeSticker(item.uid)} onDone={() => setSelectedId(null)} onDuplicate={() => duplicateSticker(item.uid)} />
