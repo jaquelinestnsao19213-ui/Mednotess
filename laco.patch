@@ -1,0 +1,138 @@
+diff --git a/components/editor/ink-geometry.ts b/components/editor/ink-geometry.ts
+--- a/components/editor/ink-geometry.ts
++++ b/components/editor/ink-geometry.ts
+@@ -73 +73,28 @@ export function pickedByLasso(it: Item, poly: number[]): boolean {
+ }
++
++// Linha de escrita que contém o traço tocado: junta os vizinhos na mesma altura. Medidas em unidades da largura da página.
++export function lineGroup(items: Item[], seed: string, w: number): string[] {
++  const pens = items.filter((it) => it.kind === "ink" && it.tool === "pen" && !(it as { shape?: boolean }).shape);
++  const first = pens.find((it) => idOf(it) === seed);
++  if (!first) return [seed];
++  const got = new Set([seed]);
++  let box = itemBox(first);
++  for (let grew = true; grew; ) {
++    grew = false;
++    for (const it of pens) {
++      if (got.has(idOf(it))) continue;
++      const b = itemBox(it);
++      const h = Math.max(box[3] - box[1], b[3] - b[1], 14 / w);
++      const gapX = Math.max(b[0] - box[2], box[0] - b[2], 0);
++      const gapY = Math.max(b[1] - box[3], box[1] - b[3], 0);
++      const overlap = Math.min(box[3], b[3]) - Math.max(box[1], b[1]);
++      const mark = Math.max(b[2] - b[0], b[3] - b[1]) < h * 0.45; // ponto, acento, cedilha
++      const sameRow = overlap >= 0.35 * Math.min(box[3] - box[1], b[3] - b[1]) || (mark && gapY <= 0.35 * h);
++      if (gapX > Math.max(24 / w, 0.9 * h) || !sameRow) continue;
++      got.add(idOf(it));
++      box = [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])];
++      grew = true;
++    }
++  }
++  return [...got];
++}
+diff --git a/components/pdf/PdfPageView.tsx b/components/pdf/PdfPageView.tsx
+--- a/components/pdf/PdfPageView.tsx
++++ b/components/pdf/PdfPageView.tsx
+@@ -13,3 +13,3 @@ import { recognizeInk, shapeIds, type Anchor } from "../editor/ink-recognize";
+ import { findMate, joinText } from "../editor/ink-merge";
+-import { boundsOf, pickedByLasso } from "../editor/ink-geometry";
++import { boundsOf, lineGroup, pickedByLasso } from "../editor/ink-geometry";
+ import { drawText, hitText, loadHandwritingFonts, textBounds, textFromLine, textInPoly, type TextItem } from "../editor/ink-text";
+@@ -65,3 +65,3 @@ type Session =
+   | { kind: "lasso"; pid: number; pts: number[] }
+-  | { kind: "drag"; pid: number; sx: number; sy: number; base: PageAnn; ids: Set<string>; moved: boolean }
++  | { kind: "drag"; pid: number; sx: number; sy: number; base: PageAnn; ids: Set<string>; moved: boolean; fresh?: boolean }
+   | { kind: "erase"; pid: number; cur: PageAnn; removed: Item[]; removedTexts: TextItem[] };
+@@ -191,2 +191,4 @@ function PdfPageView(p: PageProps) {
+   const [selIds, setSelIds] = useState<string[]>([]);
++  const [dragging, setDragging] = useState(false);
++  const [more, setMore] = useState(false);
+   const selRef = useRef<string[]>([]);
+@@ -513,2 +515,3 @@ function PdfPageView(p: PageProps) {
+       s.moved = true;
++      setDragging(true);
+       const r = height / width;
+@@ -569,4 +572,17 @@ function PdfPageView(p: PageProps) {
+       } else {
+-        if (!editIds) setSelIds([]);
+-        s = { kind: "lasso", pid: e.pointerId, pts: [x, y] };
++        if (editIds) closeEdit();
++        // Encostou num texto convertido ou numa escrita: já seleciona, e arrastando move no mesmo gesto.
++        const a = annRef.current;
++        const r = height / width;
++        const text = [...(a.texts ?? [])].reverse().find((t) => hitText(t, x, y * r, width, slack));
++        const ink = text ? undefined : [...a.items].reverse().find((it) => hitItem(it, x, y, width, height, slack));
++        if (text || ink) {
++          const ids = text ? [text.id] : ink!.kind === "ink" ? lineGroup(a.items.flatMap((it) => (it.kind === "ink" ? [toW(it, r)] : [])), ink!.id, width) : [ink!.id];
++          setSelIds(ids);
++          s = { kind: "drag", pid: e.pointerId, sx: x, sy: y, base: a, ids: new Set(ids), moved: false, fresh: true };
++          navigator.vibrate?.(8);
++        } else {
++          setSelIds([]);
++          s = { kind: "lasso", pid: e.pointerId, pts: [x, y] };
++        }
+       }
+@@ -616,2 +632,3 @@ function PdfPageView(p: PageProps) {
+     session.current = null;
++    setDragging(false);
+     const before = annRef.current;
+@@ -622,3 +639,3 @@ function PdfPageView(p: PageProps) {
+           p.onApply(n, s.base);
+-        } else if (!cancelled && s.ids.size === 1) {
++        } else if (!cancelled && !s.fresh && s.ids.size === 1) {
+           // Só um toque num texto convertido já selecionado: abre a correção das palavras.
+@@ -651,4 +668,3 @@ function PdfPageView(p: PageProps) {
+           const hit = [...(before.texts ?? [])].reverse().find((t) => hitText(t, x, y * r, width, 12));
+-          if (hit) openEdit([hit.id]);
+-          else setSelIds([]);
++          setSelIds(hit ? [hit.id] : []);
+         } else if (s.pts.length >= 6) {
+@@ -1115,2 +1131,14 @@ function PdfPageView(p: PageProps) {
+   const stop = (e: React.PointerEvent) => e.stopPropagation();
++  // Os botões ficam colados na seleção: acima dela (ou abaixo, se estiver no topo da página).
++  const sel = active && selIds.length ? selBox(p.ann, new Set(selIds), height / width, width) : null;
++  const floatAt = (below: boolean): React.CSSProperties => {
++    const under = below || !sel || sel.y0 * height < 60;
++    return {
++      position: "absolute",
++      zIndex: 26,
++      left: Math.max(8, Math.min((sel?.x0 ?? 0) * width, width - 280)),
++      top: sel ? (under ? sel.y1 * height + 12 : sel.y0 * height - 56) : 8,
++      maxWidth: "calc(100% - 16px)",
++    };
++  };
+   const chipBtn: React.CSSProperties = { fontWeight: 700 };
+@@ -1294,5 +1322,18 @@ function PdfPageView(p: PageProps) {
+ 
++      {/* Ações da seleção: um toque, ao lado do que foi escolhido */}
++      {sel && p.editable && p.tool === "lasso" && !editIds && !dragging && (
++        <div data-nopan="" onPointerDown={stop} role="toolbar" aria-label="Ações do trecho" style={{ ...floatAt(false), display: "flex", flexWrap: "wrap", gap: 6, padding: 6, borderRadius: 999, background: "#fff", color: "#1b2430", boxShadow: "0 8px 24px rgb(20 35 50 / .2)" }}>
++          {selHasPen && <button type="button" className="pdfnb-btn on" disabled={convBusy} onClick={convertNow}>✨ Converter</button>}
++          {selHasText && <button type="button" className={selHasPen ? "pdfnb-btn" : "pdfnb-btn on"} onClick={() => openEdit(selIds)}>✏ Editar</button>}
++          <button type="button" className="pdfnb-btn" aria-label="Excluir seleção" onClick={deleteSelection}>🗑</button>
++          {(selHasPen || selHasMarker) && <button type="button" className="pdfnb-btn" aria-label="Mais opções" aria-expanded={more} onClick={() => setMore((v) => !v)}>⋯</button>}
++          {more && selHasPen && <button type="button" className="pdfnb-btn" onClick={keepAsDrawing}>Manter como desenho</button>}
++          {more && selHasPen && <button type="button" className="pdfnb-btn" onClick={forceText}>Forçar texto</button>}
++          {more && selHasMarker && <button type="button" className="pdfnb-btn" onClick={organizeSelection}>Suavizar</button>}
++        </div>
++      )}
++
+       {/* Avisos, "Corrigir" e ações da seleção (canto de cima à esquerda) */}
+-      {active && p.editable && (msg || (lastConv.length > 0 && !editIds) || (p.tool === "lasso" && selIds.length > 0 && !editIds) || editIds) && (
+-        <div data-nopan="" onPointerDown={stop} style={{ position: "absolute", top: 8, left: 8, zIndex: 25, display: "grid", gap: 6, maxWidth: "min(360px, 80%)" }}>
++      {active && p.editable && (msg || (lastConv.length > 0 && !editIds) || editIds) && (
++        <div data-nopan="" onPointerDown={stop} style={{ ...(editIds ? floatAt(true) : { position: "absolute", top: 8, left: 8, zIndex: 25 }), display: "grid", gap: 6, width: editIds ? "min(360px, 90%)" : undefined }}>
+           {editIds ? (
+@@ -1342,12 +1383,2 @@ function PdfPageView(p: PageProps) {
+               )}
+-              {p.tool === "lasso" && selIds.length > 0 && (
+-                <div role="toolbar" aria-label="Ações da seleção" style={{ ...panel, gridAutoFlow: "row" }}>
+-                  {selHasText && <button type="button" className="pdfnb-btn on" style={chipBtn} onClick={() => openEdit(selIds)}>✏ Corrigir texto</button>}
+-                  {selHasPen && <button type="button" className="pdfnb-btn" onClick={keepAsDrawing}>Manter como desenho</button>}
+-                  {selHasPen && <button type="button" className="pdfnb-btn" onClick={forceText}>Converter como texto</button>}
+-                  {selHasMarker && <button type="button" className="pdfnb-btn on" style={chipBtn} onClick={organizeSelection}>Suavizar e organizar</button>}
+-                  <button type="button" className="pdfnb-btn" onClick={deleteSelection}>Excluir seleção</button>
+-                  <button type="button" className="pdfnb-btn" onClick={() => setSelIds([])}>Soltar</button>
+-                </div>
+-              )}
+             </>
