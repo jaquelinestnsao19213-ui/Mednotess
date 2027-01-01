@@ -34,3 +34,10 @@
 .pdf-shape-handle span { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 1.5px solid #6f8a6c; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 /* Fora da ferramenta Adesivos, a linha não rouba o toque da caneta. */
 .pdfpage .pdf-stickers:not(.is-editing-pdf) path { pointer-events: none !important; }
+
+/* Escrever em cima do adesivo: a tinta fica acima dos adesivos; só na ferramenta Adesivos eles voltam para a frente. */
+.pdfpage canvas.pdfpage-mark, .pdfpage canvas.pdfpage-ink, .pdfpage canvas.pdfpage-live { z-index: 2; }
+.pdfpage canvas.pdfpage-ink { pointer-events: none; }
+.pdfpage .pdf-stickers { z-index: 1; }
+.pdfpage .pdf-stickers.is-editing-pdf { z-index: auto; }
+.pdfpage .pdfpage-text { z-index: 1; }
