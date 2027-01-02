@@ -1,4 +1,7 @@
-import { Fragment, type ReactNode } from "react";
+"use client";
+
+import { Fragment, useContext, type ReactNode } from "react";
+import { linkCitations, Sources } from "./CiteSources";
 
 /**
  * Renderizador de Markdown pequeno e seguro (não usa HTML cru).
@@ -33,7 +36,8 @@ const isTableDivider = (line: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\
 const splitRow = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
 
 export default function Markdown({ text }: { text: string }) {
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const sources = useContext(Sources);
+  const lines = linkCitations(text, sources).replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
   let key = 0;
