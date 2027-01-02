@@ -41,6 +41,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   // Páginas compartilhadas (/s/…) abrem para qualquer pessoa com o link: sem login e sem o menu do app.
   if (pathname.startsWith("/s/")) return <main className="shell wide">{children}</main>;
 
+  // A Política de Privacidade é pública: o Google e qualquer visitante precisam abrir sem login.
+  if (pathname === "/privacidade") return <>{children}</>;
+
   if (!ready) return <main className="shell"><p className="muted">Carregando…</p></main>;
   if (!session) return <LoginForm />;
   if (recovering) return <NewPasswordForm onDone={() => { window.history.replaceState(null, "", "/"); setRecovering(false); }} />;
@@ -135,6 +138,9 @@ function LoginForm() {
       </div>
       <button className="secondary" onClick={google}>Entrar com Google</button>
       <button className="link-button" disabled={busy || !email} onClick={forgot}>Esqueci minha senha (preencha o e-mail)</button>
+      <p className="muted" style={{ margin: 0 }}>
+        <Link href="/privacidade">Política de Privacidade</Link>
+      </p>
     </main>
   );
 }
