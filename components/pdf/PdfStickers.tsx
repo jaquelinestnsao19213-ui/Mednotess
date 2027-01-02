@@ -37,8 +37,8 @@ function drawnLine(value: string): boolean {
   try { return (JSON.parse(value.slice("polaroid:".length)) as { points?: unknown[] }).points!.length > 1; } catch { return false; }
 }
 
-export default function PdfStickers({ stickers: all, layer, width, editing, selectedId, onSelect, onChange, onDuplicate, onDelete }: Props) {
-  const stickers = all.filter((s) => stickerLayer(s) === layer);
+export default function PdfStickers({ stickers: all, layer: layerKind, width, editing, selectedId, onSelect, onChange, onDuplicate, onDelete }: Props) {
+  const stickers = all.filter((s) => stickerLayer(s) === layerKind);
   const layer = useRef<HTMLDivElement>(null);
   // Durante o gesto o adesivo mexe só aqui (sem gravar a cada pixel); ao soltar vai uma única alteração para o histórico.
   const [live, setLive] = useState<{ id: string; patch: Partial<PdfSticker> } | null>(null);
@@ -211,12 +211,12 @@ export default function PdfStickers({ stickers: all, layer, width, editing, sele
                   onPointerDown={(event) => event.stopPropagation()}
                 >
                   <Layers size={13} aria-hidden="true" />
-                  <button type="button" aria-pressed={layer === "behind"} className={layer === "behind" ? "on" : undefined}
-                    onClick={() => { if (layer !== "behind") onChange(base, { ...base, layer: "behind" }, "gesture"); }}>
+                  <button type="button" aria-pressed={layerKind === "behind"} className={layerKind === "behind" ? "on" : undefined}
+                    onClick={() => { if (layerKind !== "behind") onChange(base, { ...base, layer: "behind" }, "gesture"); }}>
                     Atrás da escrita
                   </button>
-                  <button type="button" aria-pressed={layer === "front"} className={layer === "front" ? "on" : undefined}
-                    onClick={() => { if (layer !== "front") onChange(base, { ...base, layer: "front" }, "gesture"); }}>
+                  <button type="button" aria-pressed={layerKind === "front"} className={layerKind === "front" ? "on" : undefined}
+                    onClick={() => { if (layerKind !== "front") onChange(base, { ...base, layer: "front" }, "gesture"); }}>
                     Na frente
                   </button>
                 </div>
