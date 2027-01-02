@@ -1173,9 +1173,23 @@ function PdfPageView(p: PageProps) {
     >
       {active ? (
         <>
-          <canvas ref={pdfCanvas} className="pdfpage-pdf" />
+          {/* Ordem das camadas: PDF → marca-texto → adesivos ATRÁS (fita no papel) → escrita/texto → traço ao vivo
+              → adesivos NA FRENTE. Os canvas de baixo não recebem toque (quem desenha é o live), senão cobririam
+              os adesivos de trás e impediriam mover/redimensionar com a ferramenta Adesivos. */}
+          <canvas ref={pdfCanvas} className="pdfpage-pdf" style={{ pointerEvents: "none" }} />
           <canvas ref={markCanvas} className="pdfpage-mark" />
-          <canvas ref={baseCanvas} className="pdfpage-ink" />
+          <PdfStickers
+            stickers={p.ann.stickers ?? []}
+            layer="behind"
+            width={width}
+            editing={p.editable && p.tool === "sticker"}
+            selectedId={p.selectedStickerId}
+            onSelect={p.onSelectSticker}
+            onChange={(from, to, kind) => p.onStickerChange(n, from, to, kind)}
+            onDuplicate={(id) => p.onStickerDuplicate(n, id)}
+            onDelete={(id) => p.onStickerDelete(n, id)}
+          />
+          <canvas ref={baseCanvas} className="pdfpage-ink" style={{ pointerEvents: "none" }} />
           <canvas
             ref={liveCanvas}
             className="pdfpage-live"
@@ -1201,6 +1215,7 @@ function PdfPageView(p: PageProps) {
       {active && (
         <PdfStickers
           stickers={p.ann.stickers ?? []}
+          layer="front"
           width={width}
           editing={p.editable && p.tool === "sticker"}
           selectedId={p.selectedStickerId}
