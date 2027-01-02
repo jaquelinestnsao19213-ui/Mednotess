@@ -409,7 +409,8 @@ export default function NotebookWorkspace({
   // Adesivo novo: aparece no meio da tela, já selecionado (barra de ajustes e alças prontas), sem precisar do modo "Editar adesivos".
   function addSticker(kind: "emoji" | "image", value: string, ref?: StickerRef) {
     const count = placedRef.current.length;
-    const item: PlacedSticker = { uid: newUid(), kind, value, x: 50 + ((count % 4) - 1.5) * 10, y: visibleY(), size: kind === "image" ? 120 : 72, rotate: 0 };
+    // Nasce atrás do texto, como fita no papel: dá para escrever por cima sem ajustar nada (a barra de camadas muda).
+    const item: PlacedSticker = { uid: newUid(), kind, value, x: 50 + ((count % 4) - 1.5) * 10, y: visibleY(), size: kind === "image" ? 120 : 72, rotate: 0, layer: "behind" };
     commit([...placedRef.current, item].slice(-120));
     emitContext({ kind: "sticker" });
     setSelectedId(item.uid);

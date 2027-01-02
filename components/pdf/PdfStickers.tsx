@@ -3,13 +3,16 @@
 // Adesivos sobre UMA página do PDF. Mesma mecânica do caderno (arrastar, puxar o canto, girar, pinça com 2 dedos,
 // duplicar e apagar), mas tudo em fração da página: o adesivo acompanha a página em qualquer zoom.
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Move, RotateCw, Copy, X } from "lucide-react";
+import { Move, RotateCw, Copy, X, Layers } from "lucide-react";
 import Polaroid from "../Polaroid";
 import { OUTLINE, clamp } from "../StickerLibrary";
-import { STICKER_MAX, STICKER_MIN, type PdfSticker } from "./types";
+import { STICKER_MAX, STICKER_MIN, stickerLayer, type PdfSticker, type StickerLayer } from "./types";
 
 type Props = {
   stickers: PdfSticker[];
+  // Camada desta instância: "behind" renderiza atrás da escrita/texto (dá para escrever por cima do adesivo,
+  // como fita no papel); "front" renderiza na frente. A página monta uma instância de cada.
+  layer: StickerLayer;
   width: number; // largura da página na tela (px)
   editing: boolean; // ferramenta "Adesivos" ligada: dá para mexer nos adesivos
   selectedId: string | null;
@@ -34,7 +37,8 @@ function drawnLine(value: string): boolean {
   try { return (JSON.parse(value.slice("polaroid:".length)) as { points?: unknown[] }).points!.length > 1; } catch { return false; }
 }
 
-export default function PdfStickers({ stickers, width, editing, selectedId, onSelect, onChange, onDuplicate, onDelete }: Props) {
+export default function PdfStickers({ stickers: all, layer: layerKind, width, editing, selectedId, onSelect, onChange, onDuplicate, onDelete }: Props) {
+  const stickers = all.filter((s) => stickerLayer(s) === layerKind);
   const layer = useRef<HTMLDivElement>(null);
   // Durante o gesto o adesivo mexe só aqui (sem gravar a cada pixel); ao soltar vai uma única alteração para o histórico.
   const [live, setLive] = useState<{ id: string; patch: Partial<PdfSticker> } | null>(null);
@@ -198,6 +202,24 @@ export default function PdfStickers({ stickers, width, editing, selectedId, onSe
                   <button type="button" className="nb-sticker-handle nb-sticker-resize" aria-label="Redimensionar adesivo" onPointerDown={(event) => begin(event, item, "resize")}><Move size={13} /></button>
                 )}
                 <button type="button" className="nb-sticker-handle nb-sticker-rotate" aria-label="Girar adesivo" onPointerDown={(event) => begin(event, item, "rotate")}><RotateCw size={13} /></button>
+                {/* Camada: atrás da escrita (escrever por cima, como fita) ou na frente. Contra-gira para ficar legível. */}
+                <div
+                  className="pdf-sticker-layerbar"
+                  role="group"
+                  aria-label="Camada do adesivo"
+                  style={{ transform: `translateX(-50%) rotate(${-item.rotate}deg)` }}
+                  onPointerDown={(event) => event.stopPropagation()}
+                >
+                  <Layers size={13} aria-hidden="true" />
+                  <button type="button" aria-pressed={layerKind === "behind"} className={layerKind === "behind" ? "on" : undefined}
+                    onClick={() => { if (layerKind !== "behind") onChange(base, { ...base, layer: "behind" }, "gesture"); }}>
+                    Atrás da escrita
+                  </button>
+                  <button type="button" aria-pressed={layerKind === "front"} className={layerKind === "front" ? "on" : undefined}
+                    onClick={() => { if (layerKind !== "front") onChange(base, { ...base, layer: "front" }, "gesture"); }}>
+                    Na frente
+                  </button>
+                </div>
                 {!solid && <>
                 <button type="button" className="nb-sticker-handle" style={{ left: -14, bottom: -14 }} aria-label="Duplicar adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDuplicate(item.id)}><Copy size={13} /></button>
                 <button type="button" className="nb-sticker-handle nb-sticker-delete" aria-label="Remover adesivo" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDelete(item.id)}><X size={13} /></button>

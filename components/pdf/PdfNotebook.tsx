@@ -715,6 +715,9 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
       y: clamp(0.18 + (count % 4) * 0.06, 0.05, 0.95),
       size: kind === "image" ? 0.16 : 0.12,
       rotate: 0,
+      // Nasce atrás da escrita, como fita no papel: dá para escrever por cima sem ajustar nada.
+      // Na barra do adesivo selecionado dá para mandar para a frente.
+      layer: "behind",
     };
     apply(page, { ...a, stickers: [...(a.stickers ?? []), sticker] });
     record(opAddSticker(page, sticker));

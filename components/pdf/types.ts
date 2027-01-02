@@ -66,7 +66,14 @@ export function readAudios(value: unknown): NoteAudio[] {
 // x e y = centro do adesivo (0 a 1, fração da largura/altura da página); size = lado do adesivo (fração da LARGURA da página);
 // rotate = graus. Tudo em fração da página, então o adesivo fica no mesmo lugar em qualquer zoom ou tamanho de tela.
 // ro = adesivo da dona do caderno (link publicado) visto por um visitante (só leitura; nunca é salvo)
-export type PdfSticker = { id: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; h?: number; ro?: boolean }; // h = altura (só em formas esticadas), em fração da LARGURA da página
+// layer = camada em relação à escrita/texto: "behind" (atrás, como fita no papel: dá para escrever por cima) é o
+// padrão — inclusive para adesivos antigos, salvos sem o campo. "front" = na frente da escrita.
+export type StickerLayer = "front" | "behind";
+export type PdfSticker = { id: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; h?: number; ro?: boolean; layer?: StickerLayer }; // h = altura (só em formas esticadas), em fração da LARGURA da página
+
+export function stickerLayer(s: PdfSticker): StickerLayer {
+  return s.layer === "front" ? "front" : "behind";
+}
 
 export const STICKER_MIN = 0.04;
 export const STICKER_MAX = 0.9;
@@ -90,6 +97,7 @@ export function readStickers(value: unknown): PdfSticker[] {
       rotate: Number.isFinite(r.rotate) ? Number(r.rotate) : 0,
       ...(Number.isFinite(r.h) ? { h: Math.min(1.4, Math.max(0.02, Number(r.h))) } : {}),
       ...(r.ro ? { ro: true } : {}),
+      ...(r.layer === "front" || r.layer === "behind" ? { layer: r.layer } : {}),
     });
   }
   return out.slice(0, 200);

@@ -34,3 +34,16 @@
 .pdf-shape-handle span { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 1.5px solid #6f8a6c; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 /* Fora da ferramenta Adesivos, a linha não rouba o toque da caneta. */
 .pdfpage .pdf-stickers:not(.is-editing-pdf) path { pointer-events: none !important; }
+
+/* Barra de camada do adesivo selecionado no PDF: atrás da escrita (escrever por cima) ou na frente. */
+.pdf-sticker-layerbar {
+  position: absolute; left: 50%; top: calc(100% + 18px); z-index: 8;
+  display: flex; align-items: center; gap: 4px; padding: 4px 6px; width: max-content;
+  border-radius: 999px; background: #fff; color: #3b2b30;
+  box-shadow: 0 6px 24px rgba(0,0,0,.2); pointer-events: auto; touch-action: none;
+}
+.pdf-sticker-layerbar button {
+  padding: 6px 10px; border: 1px solid #e4d5d8; border-radius: 999px; background: #fff;
+  color: inherit; font: inherit; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap;
+}
+.pdf-sticker-layerbar button.on { border-color: #6f8a6c; background: #f1f6f0; font-weight: 700; }
