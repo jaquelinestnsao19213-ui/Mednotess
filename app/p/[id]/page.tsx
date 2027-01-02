@@ -138,6 +138,11 @@ function PageView({ id }: { id: string }) {
   function withBlockMap(doc: JSONContent): JSONContent {
     // Editor já fechado (saindo da página): não dá para medir, mantém o que já estava.
     if (!document.querySelector(".editor .tiptap")) return doc;
+    // Com um recolhível fechado, os blocos de baixo estão deslocados para cima: medir agora gravaria
+    // um mapa recolhido e a escrita seria deslocada ao reabrir. Mantém a referência anterior.
+    if (document.querySelector('.editor .toggle[data-open="false"]')) {
+      return inkRefRef.current ? { ...doc, inkRef: inkRefRef.current } : doc;
+    }
     const base = inkRefRef.current ?? measureInkRef();
     if (!base) return doc;
     const ref: InkRef = { w: base.w, pg: base.pg };

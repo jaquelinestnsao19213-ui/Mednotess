@@ -29,6 +29,7 @@ import { CONTEXT_EVENT, type ContextDetail } from "./editor/context-switch";
 import { AllSelection, NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import InkOverlay, { readInkLayer, type InkLayer, type InkReflow } from "./editor/InkOverlay";
 import { buildAnchors, measureBlocks, parseInkRef, warpItemsTo, type Anchors, type BlockMap } from "@/lib/ink-anchors";
+import { measureClosedToggleRanges, sameRanges, type HiddenRange } from "@/lib/toggle-ranges";
 import { PasteEnhancer } from "./editor/paste-enhancer";
 import AudioRecorder, { type RecordingData } from "./editor/AudioRecorder";
 import TranscribeRecorder from "./editor/TranscribeRecorder";
@@ -191,6 +192,11 @@ export default function Editor({
   const [inkKey, setInkKey] = useState(0);
   const baselineRef = useRef<BlockMap | null>(null);
   const typingAtRef = useRef(0);
+  // Recolher/reabrir um bloco NÃO é mudança de layout para a escrita acompanhar: a escrita fica onde está
+  // (o que está dentro do bloco só some da tela). Sem esta trava, o ResizeObserver media a folha já
+  // recolhida como referência e, ao reabrir, "levava" a escrita para baixo de novo — deslocando tudo.
+  const toggleAtRef = useRef(0);
+  const [hiddenRanges, setHiddenRanges] = useState<HiddenRange[]>([]);
 
   const slashRef = useRef(slash);
   slashRef.current = slash;
@@ -583,11 +589,19 @@ export default function Editor({
     const onTransaction = ({ transaction }: { transaction: { docChanged: boolean; getMeta: (key: string) => unknown } }) => {
       if (transaction.getMeta("toggleVisibilityOnly")) {
         // Recolher não é uma edição do conteúdo: nunca deslocar ou salvar a tinta.
+        // A referência só é remedida depois que a tela assentou (dois quadros), e por um instante
+        // nenhuma mudança de layout desloca a escrita — era isso que bagunçava tudo ao reabrir.
+        toggleAtRef.current = performance.now();
         cancelAnimationFrame(raf);
         raf = 0;
         window.clearTimeout(liveTimer);
-        baselineRef.current = measureBlocks(dom, wrap, false);
-        contentEndRef.current = contentEnd();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (dead) return;
+          baselineRef.current = measureBlocks(dom, wrap, false);
+          contentEndRef.current = contentEnd();
+          const ranges = measureClosedToggleRanges(dom, wrap);
+          setHiddenRanges((cur) => (sameRanges(cur, ranges) ? cur : ranges));
+        }));
         return;
       }
       if (!transaction.docChanged) return;
@@ -600,6 +614,7 @@ export default function Editor({
         contentEndRef.current = now;
         const dy = now - before;
         if (!before || Math.abs(dy) < 2 || !layerRef.current.items.length || dom.querySelector('.toggle[data-open="false"]')) return;
+        if (performance.now() - toggleAtRef.current < 900) return; // logo depois de recolher/reabrir: nada se desloca
         let y: number;
         try {
           y = editor.view.coordsAtPos(editor.state.selection.head).top - wrap.getBoundingClientRect().top;
@@ -619,7 +634,10 @@ export default function Editor({
       if (!map) return;
       const base = baselineRef.current;
       baselineRef.current = map;
+      const ranges = measureClosedToggleRanges(dom, wrap);
+      setHiddenRanges((cur) => (sameRanges(cur, ranges) ? cur : ranges));
       if (!base || overlayOnRef.current || dom.querySelector('.toggle[data-open="false"]') || performance.now() - typingAtRef.current < 800) return;
+      if (performance.now() - toggleAtRef.current < 900) return; // recolher/reabrir nunca desloca a escrita
       warpInk(base, map);
     };
     // Mudanças que não vêm de edição (imagem carregando, janela girando) só atualizam a referência do empurrão
@@ -663,6 +681,7 @@ export default function Editor({
       window.clearInterval(iv);
       if (!map) return;
       baselineRef.current = map;
+      if (wrap) setHiddenRanges(measureClosedToggleRanges(editor.view.dom as HTMLElement, wrap));
       // Já escreveu ou digitou escrita antes de a medida ficar pronta: a escrita já está nesta tela.
       if (!startItems.length || layerRef.current.items !== startItems) return;
       if (ref?.tops && ref.h && !editor.view.dom.querySelector('.toggle[data-open="false"]')) warpInk({ tops: ref.tops, h: ref.h, sigs: ref.sigs, w: ref.w }, map);
@@ -1045,6 +1064,7 @@ export default function Editor({
           auto={penAuto}
           onAutoChange={changePenAuto}
           reflow={reflow}
+          hiddenRanges={hiddenRanges}
         />
       </div>
       <TableGrip editor={editor} />

@@ -14,6 +14,7 @@ import { findMate, joinText } from "./ink-merge";
 import { tidyItems } from "./ink-tidy";
 import { drawInkItem, scaleLayerItem, strokePressure, type PenInk } from "./ink-pressure";
 import { drawText, hitText, isInkLike, loadHandwritingFonts, textBounds, textFromLine, textInPoly, unionBox, type LayerItem, type TextItem } from "./ink-text";
+import { inHiddenRange, type HiddenRange } from "@/lib/toggle-ranges";
 
 // Camada de escrita sobre a página inteira. Fica separada do texto (o conteúdo não muda) e é guardada
 // junto com a página na chave "inkLayer". Posições: x e y divididos pela LARGURA da página; y conta a partir do topo.
@@ -140,6 +141,7 @@ export default function InkOverlay({
   auto = false,
   onAutoChange,
   reflow = null,
+  hiddenRanges = [],
 }: {
   layer: InkLayer;
   onChange: (next: InkLayer) => void;
@@ -149,6 +151,9 @@ export default function InkOverlay({
   auto?: boolean;
   onAutoChange?: (v: boolean) => void;
   reflow?: InkReflow | null;
+  // Faixas escondidas por blocos recolhíveis fechados (px do topo da folha): a escrita de dentro some
+  // da tela junto com o texto, sem sair do lugar — reabrir mostra tudo exatamente onde estava.
+  hiddenRanges?: HiddenRange[];
 }) {
   // Duas camadas de desenho: "canvasRef" guarda tudo o que já está pronto; "liveRef" recebe só o traço
   // que está sendo escrito (desenhado aos poucos, sem redesenhar a página inteira a cada movimento).
@@ -407,7 +412,12 @@ export default function InkOverlay({
     }
 
     // Tudo é desenhado opaco: sem transição de fade e sem a "letra clarinha" atrás do texto convertido.
+    // Escrita dentro de um recolhível fechado não é desenhada (continua guardada, no mesmo lugar).
     for (const it of itemsRef.current) {
+      if (hiddenRanges.length) {
+        const b = unionBox([it], new Set([it.id]), w);
+        if (b && inHiddenRange(((b[1] + b[3]) / 2) * w, hiddenRanges)) continue;
+      }
       if (it.kind === "text") {
         drawText(ctx, it, w);
       } else {
@@ -441,7 +451,7 @@ export default function InkOverlay({
       ctx.strokeRect(x, y, (box[2] - box[0]) * w + pad * 2, (box[3] - box[1]) * w + pad * 2);
       ctx.restore();
     }
-  }, [size, smooth]);
+  }, [size, smooth, hiddenRanges]);
 
   const paintRef = useRef(paint);
   paintRef.current = paint;
