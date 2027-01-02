@@ -22,7 +22,7 @@ export default function PdfPostIts({ url, children }: { url: string; children: R
     const scan = () => {
       const found = Array.from(el.querySelectorAll<HTMLElement>("[data-pdfpage]"));
       setPages((old) => (old.length === found.length && old.every((p, i) => p === found[i]) ? old : found));
-      setHead(el.querySelector(".pdfnb-tools-head"));
+      setHead(el.querySelector(".pdfnb-tools-head") ?? el.querySelector(".pdfdock-row"));
     };
     scan();
     const mo = new MutationObserver(scan);
@@ -57,10 +57,16 @@ export default function PdfPostIts({ url, children }: { url: string; children: R
     <div ref={root}>
       {children}
       {head &&
-        ann.loaded &&
-        !ann.loadError &&
         createPortal(
-          <button type="button" className="pdfnb-btn postit-add" onClick={add}>＋ Post-it</button>,
+          ann.loadError ? (
+            <button type="button" className="pdfnb-btn postit-add" onClick={ann.reload} title="Não foi possível carregar os post-its. Toque para tentar de novo.">
+              Post-it: tentar de novo
+            </button>
+          ) : (
+            <button type="button" className="pdfnb-btn postit-add" onClick={add} disabled={!ann.loaded}>
+              {ann.loaded ? "＋ Post-it" : "Post-it…"}
+            </button>
+          ),
           head
         )}
       {pages.map((el) => {

@@ -55,3 +55,9 @@
   color: inherit; font: inherit; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap;
 }
 .pdf-sticker-layerbar button.on { border-color: #6f8a6c; background: #f1f6f0; font-weight: 700; }
+
+/* Comentário acima de tudo na página: adesivo "na frente" (z 6) não pode cobrir o emblema nem o cartão. */
+.pdfpage .pdfnote-pin { z-index: 8; }
+.pdfpage .pdfnote-card { z-index: 9; }
+.pdfnb-tools-head { display: inline-flex; align-items: center; }
+.pdfnb-tools-head:empty { display: none; }
