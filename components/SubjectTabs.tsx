@@ -25,8 +25,8 @@ export default function SubjectTabs() {
     return () => { alive = false; window.removeEventListener("popstate", read); };
   }, [path]);
 
-  // Link compartilhado (visitante) não tem as pastas da dona.
-  if (path === "/s" || path.startsWith("/s/") || tabs.length === 0) return null;
+  // Link compartilhado (visitante) não tem as pastas da dona. A página pública de privacidade também não.
+  if (path === "/s" || path.startsWith("/s/") || path === "/privacidade" || tabs.length === 0) return null;
 
   // Já em Cadernos, só troca a pasta na URL (o FolderLibrary escuta o popstate).
   function open(event: MouseEvent, id: string) {
