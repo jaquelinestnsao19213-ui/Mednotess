@@ -190,7 +190,9 @@ export const Toggle = Node.create({
   content: "block+",
   defining: true,
   addAttributes() {
-    return { open: { default: true, rendered: false } };
+    // hiddenH: altura (px) do conteúdo escondido, medida ao recolher. É ela que permite esconder também a
+    // escrita à mão e os adesivos que estão dentro do bloco, sem deslocar nada ao reabrir.
+    return { open: { default: true, rendered: false }, hiddenH: { default: 0, rendered: false } };
   },
   parseHTML() {
     return [{ tag: "div[data-toggle]", contentElement: ".toggle-content" }];
@@ -209,20 +211,41 @@ export const Toggle = Node.create({
       btn.setAttribute("aria-label", "Abrir ou recolher");
       const contentDOM = document.createElement("div");
       contentDOM.className = "toggle-content";
-      dom.append(btn, contentDOM);
+      // Selo discreto do que está escondido (quantos blocos), visível só com o recolhível fechado.
+      const chip = document.createElement("span");
+      chip.className = "toggle-count";
+      chip.contentEditable = "false";
+      chip.setAttribute("aria-hidden", "true");
+      dom.append(btn, contentDOM, chip);
 
       let current = node;
       const paint = () => {
-        dom.dataset.open = String(current.attrs.open);
-        btn.textContent = current.attrs.open ? "▾" : "▸";
+        const open = !!current.attrs.open;
+        dom.dataset.open = String(open);
+        dom.dataset.hiddenH = String(Math.round(Number(current.attrs.hiddenH) || 0));
+        btn.textContent = "▾";
+        btn.setAttribute("aria-expanded", String(open));
+        btn.setAttribute("aria-label", open ? "Recolher" : "Abrir");
+        const hidden = Math.max(0, current.childCount - 1);
+        chip.textContent = !open && hidden > 0 ? `${hidden} ${hidden === 1 ? "bloco" : "blocos"} escondido${hidden === 1 ? "" : "s"}` : "";
+        chip.style.display = chip.textContent ? "" : "none";
       };
       paint();
       btn.addEventListener("mousedown", (e) => e.preventDefault());
       btn.addEventListener("click", () => {
         const pos = getPos();
         if (typeof pos !== "number") return;
+        const open = !!current.attrs.open;
+        let hiddenH = Number(current.attrs.hiddenH) || 0;
+        if (open) {
+          // Mede o que vai sumir ANTES de recolher (a altura do conteúdo abaixo do título).
+          const first = contentDOM.firstElementChild as HTMLElement | null;
+          const bottom = contentDOM.getBoundingClientRect().bottom;
+          const titleBottom = first ? first.getBoundingClientRect().bottom : bottom;
+          hiddenH = Math.max(0, Math.round(bottom - titleBottom));
+        }
         editor.view.dispatch(
-          editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, open: !current.attrs.open }).setMeta("toggleVisibilityOnly", true)
+          editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, open: !open, hiddenH }).setMeta("toggleVisibilityOnly", true)
         );
       });
       return {

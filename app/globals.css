@@ -158,10 +158,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .callout::before { content: attr(data-icon); font-size: 1.2rem; line-height: 1.7; }
 .callout-body { flex: 1; min-width: 0; }
 .callout-body > * + * { margin-top: 0.4em; }
-.toggle { position: relative; padding-left: 24px; }
-.toggle-btn { position: absolute; left: 0; top: 0.25em; background: none; border: 0; padding: 0 6px; color: var(--muted); font-size: 1rem; }
+/* Recolhível: título sempre visível; fechado vira uma linha discreta com selo do que está escondido. */
+.toggle { position: relative; padding-left: 28px; border-radius: 10px; transition: background .18s ease; }
+.toggle[data-open="false"] { background: color-mix(in srgb, var(--accent) 5%, transparent); padding-top: 2px; padding-bottom: 2px; }
+.toggle-btn { position: absolute; left: 0; top: 0; width: 28px; height: 28px; display: grid; place-items: center; background: none; border: 0; padding: 0; color: var(--muted); font-size: 1rem; cursor: pointer; transition: transform .18s ease, color .18s ease; }
+.toggle-btn:hover { color: var(--accent); }
+.toggle[data-open="false"] .toggle-btn { transform: rotate(-90deg); }
 .toggle-content > :first-child { font-weight: 600; }
 .toggle[data-open="false"] .toggle-content > :not(:first-child) { display: none; }
+.toggle-count { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--muted); font-size: .72rem; font-weight: 600; pointer-events: none; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .toggle, .toggle-btn { transition: none; } }
 .img-wrap { display: block; }
 .img-box { position: relative; display: inline-block; max-width: 100%; }
 .img-box img { display: block; width: 100%; height: auto; border-radius: 8px; }

@@ -13,6 +13,7 @@ import "./notebook-freeform.css";
 import "./paper-templates.css";
 import "./notebook-layers.css";
 import { emitContext, watchContext } from "./editor/context-switch";
+import { inHiddenRange, measureClosedToggleRanges, sameRanges, type HiddenRange } from "@/lib/toggle-ranges";
 
 type NotebookChild = { id: string; title: string | null };
 type StickerItem = { id: string; emoji: string; label: string };
@@ -20,7 +21,9 @@ type StickerItem = { id: string; emoji: string; label: string };
 // layer: "front" (padrão, na frente do texto), "behind" (atrás do texto) ou "wrap" (o texto contorna o adesivo)
 export type StickerLayer = "front" | "behind" | "wrap";
 // size = largura da caixa; h = altura (só quando a forma foi esticada: sem h, a caixa é quadrada)
-export type PlacedSticker = { uid: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; layer?: StickerLayer; h?: number };
+// refH: altura da folha (px) quando o adesivo foi colocado/movido. Com ele, o topo é absoluto
+// (y% de refH) e recolher um bloco não arrasta o adesivo junto; sem ele (adesivos antigos), vale o % atual.
+export type PlacedSticker = { uid: string; kind: "emoji" | "image"; value: string; x: number; y: number; size: number; rotate: number; layer?: StickerLayer; h?: number; refH?: number };
 export type PaperSetting = { style?: "plain" | "dots" | "grid" | "lines" | TemplateId; color?: string; bg?: string };
 // scope: "geral" (todos os cadernos) ou o nome do estilo (wellness, girly...) para aparecer só nos cadernos desse estilo
 // folder: pasta criada pela usuária (imagens com pasta aparecem na aba "Minhas pastas")
@@ -199,7 +202,8 @@ function sanitizePlaced(raw: unknown): PlacedSticker[] {
     if (typeof r.uid === "string" && typeof r.value === "string" && (r.kind === "emoji" || r.kind === "image")) {
       const layer: StickerLayer | undefined = r.layer === "behind" || r.layer === "wrap" ? r.layer : undefined;
       const h = Number.isFinite(r.h) ? clamp(Number(r.h), 24, SHAPE_MAX) : undefined;
-      out.push({ uid: r.uid, kind: r.kind, value: r.value, x, y, rotate, size: Number.isFinite(r.size) ? clamp(Number(r.size), 24, SHAPE_MAX) : 72, ...(layer ? { layer } : {}), ...(h ? { h } : {}) });
+      const refH = Number.isFinite(r.refH) && Number(r.refH) > 100 ? Math.round(Number(r.refH)) : undefined;
+      out.push({ uid: r.uid, kind: r.kind, value: r.value, x, y, rotate, size: Number.isFinite(r.size) ? clamp(Number(r.size), 24, SHAPE_MAX) : 72, ...(layer ? { layer } : {}), ...(h ? { h } : {}), ...(refH ? { refH } : {}) });
     } else if (typeof r.id === "string") {
       const found = all.find((item) => item.id === r.id);
       if (found) out.push({ uid: newUid(), kind: "emoji", value: found.emoji, x, y, rotate, size: 56 });
@@ -284,6 +288,7 @@ export default function NotebookWorkspace({
   const [uploading, setUploading] = useState(false);
   const [stickerError, setStickerError] = useState<string | null>(null);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
+  const [hiddenRanges, setHiddenRanges] = useState<HiddenRange[]>([]);
   const canvasRef = useRef<HTMLDivElement>(null);
   const placedRef = useRef(placed);
   placedRef.current = placed;
@@ -393,7 +398,29 @@ export default function NotebookWorkspace({
     return () => observer.disconnect();
   }, []);
 
+  // Faixas escondidas por recolhíveis fechados: adesivo de dentro some junto, sem sair do lugar.
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const read = () => {
+      const ranges = measureClosedToggleRanges(el, el);
+      setHiddenRanges((cur) => (sameRanges(cur, ranges) ? cur : ranges));
+    };
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(el, { subtree: true, attributes: true, attributeFilter: ["data-open", "data-hidden-h"] });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(read) : null;
+    ro?.observe(el);
+    return () => { mo.disconnect(); ro?.disconnect(); };
+  }, []);
+
   function commit(next: PlacedSticker[]) {
+    // Carimba a altura de referência nos adesivos que ainda não têm (só com tudo aberto: recolhido, a altura não é a real).
+    const canvas = canvasRef.current;
+    if (canvas && canvas.clientHeight > 100 && !canvas.querySelector('.toggle[data-open="false"]')) {
+      const refH = Math.round(canvas.clientHeight);
+      next = next.map((item) => (item.refH ? item : { ...item, refH }));
+    }
     setPlaced(next);
     notifyRef.current?.(next);
   }
@@ -531,7 +558,7 @@ export default function NotebookWorkspace({
 
     const rect = canvas.getBoundingClientRect();
     const cx = rect.left + (item.x / 100) * rect.width;
-    const cy = rect.top + (item.y / 100) * rect.height;
+    const cy = rect.top + (item.refH ? (item.y / 100) * item.refH : (item.y / 100) * rect.height);
     const startX = event.clientX;
     const startY = event.clientY;
     const angleOffset = (Math.atan2(startY - cy, startX - cx) * 180) / Math.PI - item.rotate;
@@ -568,7 +595,7 @@ export default function NotebookWorkspace({
       if (mode === "move") {
         apply({
           x: clamp(item.x + ((ev.clientX - startX) / rect.width) * 100, 0, 100),
-          y: clamp(item.y + ((ev.clientY - startY) / rect.height) * 100, 0, 100),
+          y: clamp(item.y + ((ev.clientY - startY) / (item.refH ?? rect.height)) * 100, 0, 100),
         });
       } else if (mode === "resize" && handle) {
         // Redimensiona só pelo lado puxado, no sentido da própria forma (mesmo girada); o lado oposto não sai do lugar.
@@ -597,7 +624,7 @@ export default function NotebookWorkspace({
           size: Math.round(nw),
           h: Math.round(nh),
           x: clamp(item.x + (gx / rect.width) * 100, 0, 100),
-          y: clamp(item.y + (gy / rect.height) * 100, 0, 100),
+          y: clamp(item.y + (gy / (item.refH ?? rect.height)) * 100, 0, 100),
         });
       } else if (mode === "resize") {
         apply({ size: Math.round(clamp(Math.hypot(ev.clientX - cx, ev.clientY - cy) * Math.SQRT2, 28, 500)) });
@@ -891,13 +918,13 @@ export default function NotebookWorkspace({
                   className={"nb-placed-sticker nb-free" + (editStickers ? " is-editing" : "") + (selected ? " is-selected" : "")}
                   style={{
                     left: item.x + "%",
-                    top: item.y + "%",
+                    top: item.refH ? Math.round((item.y / 100) * item.refH) : item.y + "%",
                     width: bw,
                     height: bh,
                     fontSize: item.size * 0.72,
                     transform: "translate(-50%,-50%) rotate(" + item.rotate + "deg)",
                     zIndex: item.layer === "behind" && !selected ? -1 : undefined,
-                    display: kind.drawn ? "none" : undefined,
+                    display: kind.drawn || (!selected && item.refH && inHiddenRange((item.y / 100) * item.refH, hiddenRanges)) ? "none" : undefined,
                     // As formas só respondem ao toque no próprio desenho (veja Shape); os demais adesivos, na caixa toda.
                     ...(direct ? { pointerEvents: "auto" as const } : {}),
                     ...(direct && selected ? { touchAction: "none" as const } : {}),
