@@ -25,6 +25,14 @@
 
 /* Adesivos sobre a página do PDF: a camada cobre a página inteira e só os adesivos recebem toque (com a ferramenta Adesivos ligada) */
 .pdfpage .pdf-stickers { position: absolute; inset: 0; min-height: 0; pointer-events: none; }
+/* Ordem explícita das camadas da página. Sem isto, o z-index:4 global do .nb-placed-sticker
+   (CSS do caderno) furava a ordem do DOM e o adesivo "atrás" cobria a escrita. */
+.pdfpage canvas.pdfpage-pdf { z-index: 0; }
+.pdfpage canvas.pdfpage-mark { z-index: 1; }
+.pdfpage .pdf-stickers[data-layer="behind"] { z-index: 2; }
+.pdfpage canvas.pdfpage-ink { z-index: 3; }
+.pdfpage canvas.pdfpage-live { z-index: 4; }
+.pdfpage .pdf-stickers[data-layer="front"] { z-index: 6; }
 /* Biblioteca de adesivos (a mesma do caderno) aberta em cima da barra */
 .pdfsticker-sheet { position: absolute; left: 50%; bottom: calc(var(--dock-h, 88px) + env(safe-area-inset-bottom, 0px)); z-index: 30; transform: translateX(-50%); width: min(560px, calc(100vw - 28px)); max-width: 100%; max-height: min(46vh, 430px); overflow-y: auto; overscroll-behavior: contain; border-radius: 12px; }
 .pdfsticker-sheet .nb-sticker-drawer { margin: 0; box-shadow: none; }

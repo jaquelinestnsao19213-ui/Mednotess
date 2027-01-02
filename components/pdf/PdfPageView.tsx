@@ -825,7 +825,9 @@ function PdfPageView(p: PageProps) {
       } else if (failed) {
         say(`${failed} ${failed === 1 ? "linha não foi reconhecida" : "linhas não foram reconhecidas"}.`);
       } else if (fresh.length || updated.size) {
-        setLastConv([...fresh.map((t) => t.id), ...Array.from(updated.keys())]);
+        const ids = [...fresh.map((t) => t.id), ...Array.from(updated.keys())];
+        setLastConv(ids);
+        if (manual) setSelIds(ids); // já fica selecionado: alça "Mover" e menu aparecem sem precisar do laço
         say("Convertido.");
       } else {
         say(null);
@@ -970,7 +972,8 @@ function PdfPageView(p: PageProps) {
     }
     setGhost(null);
     setEditIds(null);
-    setSelIds([]);
+    // Mantém o texto selecionado ao fechar a correção: a alça "Mover" aparece e dá para arrastar.
+    setSelIds(final.map((t) => t.id));
   }
 
   function patchNote(id: string, patch: Partial<Note>) {
@@ -1225,6 +1228,55 @@ function PdfPageView(p: PageProps) {
           onDelete={(id) => p.onStickerDelete(n, id)}
         />
       )}
+
+      {/* Alça para arrastar a seleção (texto corrigido/convertido, traços) em qualquer ferramenta:
+          sem ela, depois de corrigir o texto não havia como mover — o arrasto só existia dentro do laço. */}
+      {active && p.editable && !editIds && selIds.length > 0 && (() => {
+        const box = selBox(p.ann, new Set(selIds), height / width, width);
+        if (!box) return null;
+        return (
+          <button
+            type="button"
+            data-nopan=""
+            aria-label="Mover seleção (arraste)"
+            title="Arraste para mover"
+            style={{
+              position: "absolute",
+              left: `${box.x0 * 100}%`,
+              top: `${box.y0 * 100}%`,
+              transform: "translate(-50%, -130%)",
+              zIndex: 30,
+              touchAction: "none",
+              cursor: "grab",
+              padding: "6px 12px",
+              borderRadius: 999,
+              border: "1px solid #c7d2e0",
+              background: "#fff",
+              color: "#172b36",
+              fontSize: 13,
+              fontWeight: 700,
+              boxShadow: "0 4px 14px rgba(0,0,0,.18)",
+            }}
+            onPointerDown={(e) => {
+              if (e.pointerType === "mouse" && e.button !== 0) return;
+              e.stopPropagation();
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const [x, y] = toPage(e.clientX, e.clientY);
+              session.current = { kind: "drag", pid: e.pointerId, sx: x, sy: y, base: annRef.current, ids: new Set(selIds), moved: false };
+            }}
+            onPointerMove={(e) => {
+              const s = session.current;
+              if (!s || s.pid !== e.pointerId) return;
+              move(s, e.clientX, e.clientY);
+            }}
+            onPointerUp={(e) => finish(e as unknown as React.PointerEvent<HTMLCanvasElement>, false)}
+            onPointerCancel={(e) => finish(e as unknown as React.PointerEvent<HTMLCanvasElement>, true)}
+          >
+            ⠿ Mover
+          </button>
+        );
+      })()}
 
       {active && p.tool === "clip" && (
         <div
