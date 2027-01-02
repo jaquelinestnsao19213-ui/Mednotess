@@ -850,6 +850,7 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
   if (pasteMode) statusText = "Toque na página onde quer colar o comentário";
   else if (tool === "clip") statusText = "Arraste sobre a imagem que quer copiar";
   else if (tool === "select") statusText = "Selecione o texto (segure e arraste) e use Copiar";
+  else if (tool === "note" && !pasteMode) statusText = "Toque na página para criar um comentário";
   if (toast) statusText = toast;
   else if (tool === "sticker") statusText = "Escolha um adesivo e arraste para fixá-lo";
 
@@ -938,6 +939,10 @@ export default function PdfNotebook({ url, name, onRemove }: { url: string; name
               )}
             </span>
             <div className="pdfdock-row">
+            {/* Slot do botão "＋ Post-it" (components/pdf/PostIts.tsx injeta aqui via portal).
+                Sem este elemento o botão nunca aparece: ele procurava .pdfnb-tools-head,
+                que sumiu quando a barra virou a dock flutuante. */}
+            <span className="pdfnb-tools-head" />
             {colorKey && (
               <>
                 <span className="pdfnb-sep" />
