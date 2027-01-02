@@ -1,5 +1,7 @@
 // Organiza a barra da seleção sem mexer no InkOverlay: ações principais à vista, o resto em "Mais".
-const ROW = '[aria-label="Ações da seleção"]';
+// Só a barra do caderno (.ink-bar): a do PDF tem o mesmo aria-label, mas já nasce organizada;
+// mexer nela duplicava rótulos (via CSS) e injetava um "Mais" que não escondia nada.
+const ROW = '.ink-bar [aria-label="Ações da seleção"]';
 const KEYS: [string, string][] = [["Corrigir texto", "edit"], ["Duplicar", "copy"], ["Excluir", "del"]];
 const DONE: Record<string, string> = { copy: "Duplicado", del: "Excluído · ↶ desfaz" };
 

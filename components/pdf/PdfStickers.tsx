@@ -149,7 +149,7 @@ export default function PdfStickers({ stickers: all, layer: layerKind, width, ed
 
   return (
     // "nb-sticker-canvas": as formas (seta, círculo...) e a polaroide procuram este elemento para se posicionar.
-    <div ref={layer} className={"nb-sticker-canvas pdf-stickers" + (editing ? " is-editing-pdf" : "")} data-nopan={editing ? "" : undefined} aria-hidden={stickers.length === 0}>
+    <div ref={layer} className={"nb-sticker-canvas pdf-stickers" + (editing ? " is-editing-pdf" : "")} data-layer={layerKind} data-nopan={editing ? "" : undefined} aria-hidden={stickers.length === 0}>
       {stickers.map((base) => {
         const item = live && live.id === base.id ? { ...base, ...live.patch } : base;
         const px = item.size * width;
