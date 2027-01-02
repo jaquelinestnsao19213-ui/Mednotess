@@ -171,8 +171,9 @@ export function compactLineSpacing(items: Item[], pageW: number): Item[] {
     for (const l of lines) { const d = cy < l.top ? l.top - cy : cy > l.bottom ? cy - l.bottom : 0; if (d < bestD) { bestD = d; best = l; } }
     if (bestD <= medH * 1.5) shift.set(it.id, shift.get(best.items[0].id) ?? 0);
   }
-  return items.map((it) => {
-    const dy = it.kind === "ink" ? shift.get(it.id) : undefined;
+  return items.map((it): Item => {
+    if (it.kind !== "ink") return it;
+    const dy = shift.get(it.id);
     return dy ? { ...it, pts: it.pts.map((v, i) => (i % 2 ? v + dy : v)) } : it;
   });
 }
