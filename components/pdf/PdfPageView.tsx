@@ -11,6 +11,8 @@ import ReadOnlyNote from "./ReadOnlyNote";
 import { CONV_FONTS, setConvPrefs, useConvPrefs } from "./conv";
 import { recognizeInk, shapeIds, type Anchor } from "../editor/ink-recognize";
 import { findMate, joinText } from "../editor/ink-merge";
+import { tidyItems, compactLineSpacing } from "../editor/ink-tidy";
+import { smoothItem } from "../editor/ink-smooth";
 import { boundsOf, pickedByLasso } from "../editor/ink-geometry";
 import { drawText, hitText, loadHandwritingFonts, textBounds, textFromLine, textInPoly, type TextItem } from "../editor/ink-text";
 import {
@@ -741,7 +743,8 @@ function PdfPageView(p: PageProps) {
   async function runConv(only: Set<string> | null, manual: boolean) {
     if (busy.current) {
       if (only) only.forEach((id) => pending.current.add(id));
-      armAuto(false);
+      // Não perde o pedido manual: tenta de novo quando a conversão atual terminar.
+      window.setTimeout(() => runRef.current(only, manual), 900);
       return;
     }
     const ids = only ?? new Set(pending.current);
@@ -889,20 +892,50 @@ function PdfPageView(p: PageProps) {
     setSelIds([]);
   }
 
-  // Organiza somente os marca-textos escolhidos: une sobreposições/pequenos intervalos
-  // na mesma linha e preserva a cor, a espessura e o histórico de desfazer.
+  // "Suavizar e organizar" da seleção: caneta ganha traço suavizado, linhas alinhadas e
+  // espaço entre linhas mais justo; texto convertido aproxima as linhas; marca-texto une faixas.
+  // Tudo entra no histórico (↶ desfaz) e os ids não mudam.
   function organizeSelection() {
     const picked = new Set(selIds);
     const before = annRef.current;
-    const oldMarkers = before.items.filter(
-      (it): it is InkItem => it.kind === "ink" && it.tool === "highlighter" && picked.has(it.id)
-    );
-    if (!oldMarkers.length) return;
-    const organized = organizeHighlights(oldMarkers, height / width);
-    if (!organized.length) return;
-    const oldIds = new Set(oldMarkers.map((it) => it.id));
-    commitOp(opTextChange(n, { rmItems: oldMarkers, addItems: organized, rmTexts: [], addTexts: [] }));
-    setSelIds([...selIds.filter((id) => !oldIds.has(id)), ...organized.map((it) => it.id)]);
+    const r = height / width;
+    const oldItems = before.items.filter((it) => picked.has(it.id));
+    const oldTexts = (before.texts ?? []).filter((x) => picked.has(x.id));
+    if (!oldItems.length && !oldTexts.length) return;
+    const pens = oldItems.filter((it): it is InkItem => it.kind === "ink" && it.tool === "pen");
+    const markers = oldItems.filter((it): it is InkItem => it.kind === "ink" && it.tool === "highlighter");
+    const others = oldItems.filter((it) => !pens.includes(it as InkItem) && !markers.includes(it as InkItem));
+    let newPens: Item[] = pens;
+    if (pens.length) {
+      const inW = pens.map((it) => toW(it, r));
+      const tidied = tidyItems(inW, width, 0.85);
+      const smoothed = tidied.map((it) => smoothItem(it, 0.55));
+      const compacted = compactLineSpacing(smoothed, width);
+      newPens = compacted.map((it) => (it.kind === "ink" ? { ...it, pts: it.pts.map((v, i) => (i % 2 ? v / r : v)) } : it));
+    }
+    const newMarkers = markers.length ? organizeHighlights(markers, r) : [];
+    let newTexts = oldTexts;
+    if (oldTexts.length >= 2) {
+      const sorted = [...oldTexts].sort((a, b) => a.y - b.y || a.x - b.x);
+      const dy = new Map<string, number>();
+      let cursor = sorted[0].y;
+      sorted.forEach((x, i) => {
+        if (i === 0) { dy.set(x.id, 0); return; }
+        const wanted = cursor + Math.max(x.size, sorted[i - 1].size) * 1.18;
+        const d = Math.min(0, wanted - x.y);
+        dy.set(x.id, d);
+        cursor = x.y + d;
+      });
+      newTexts = oldTexts.map((x) => ({ ...x, y: x.y + (dy.get(x.id) ?? 0) }));
+    }
+    const addItems = [...newPens, ...newMarkers, ...others];
+    if (JSON.stringify(addItems) === JSON.stringify(oldItems) && JSON.stringify(newTexts) === JSON.stringify(oldTexts)) {
+      say("Já está organizado: linhas próximas e traços suaves.");
+      return;
+    }
+    commitOp(opTextChange(n, { rmItems: oldItems, addItems, rmTexts: oldTexts, addTexts: newTexts }));
+    setSelIds([...addItems.map((it) => it.id), ...newTexts.map((x) => x.id)]);
+    say("Organizado: linhas mais próximas e traços suavizados. ↶ desfaz.");
   }
 
   // ---------- Corrigir o texto convertido, direto no lugar ----------
@@ -1111,7 +1144,7 @@ function PdfPageView(p: PageProps) {
   const selHasText = selIds.some((id) => texts.some((t) => t.id === id));
   const selHasPen = selIds.some((id) => p.ann.items.some((it) => it.kind === "ink" && it.tool === "pen" && it.id === id));
   const selHasMarker = selIds.some((id) => p.ann.items.some((it) => it.kind === "ink" && it.tool === "highlighter" && it.id === id));
-  const showConv = active && p.editable && (p.tool === "pen" || p.tool === "lasso") && (hasPen || convOpen || prefs.autoOn);
+  const showConv = active && p.editable && (p.tool === "pen" || p.tool === "lasso") && (hasPen || convOpen || prefs.autoOn || selIds.length > 0);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   const chipBtn: React.CSSProperties = { fontWeight: 700 };
   const panel: React.CSSProperties = {
@@ -1345,7 +1378,7 @@ function PdfPageView(p: PageProps) {
                   {selHasText && <button type="button" className="pdfnb-btn on" style={chipBtn} onClick={() => openEdit(selIds)}>✏ Corrigir texto</button>}
                   {selHasPen && <button type="button" className="pdfnb-btn" onClick={keepAsDrawing}>Manter como desenho</button>}
                   {selHasPen && <button type="button" className="pdfnb-btn" onClick={forceText}>Converter como texto</button>}
-                  {selHasMarker && <button type="button" className="pdfnb-btn on" style={chipBtn} onClick={organizeSelection}>Suavizar e organizar</button>}
+                  {(selHasPen || selHasMarker || selHasText) && <button type="button" className="pdfnb-btn on" style={chipBtn} onClick={organizeSelection}>Suavizar e organizar</button>}
                   <button type="button" className="pdfnb-btn" onClick={deleteSelection}>Excluir seleção</button>
                   <button type="button" className="pdfnb-btn" onClick={() => setSelIds([])}>Soltar</button>
                 </div>

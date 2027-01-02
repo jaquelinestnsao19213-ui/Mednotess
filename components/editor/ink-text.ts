@@ -27,7 +27,7 @@ export function textWidth(text: string, px: number, font: string | null): number
 }
 
 // A barra vertical "|" no texto quebra a linha: o que vem depois desce para baixo.
-const LINE_GAP = 1.3;
+const LINE_GAP = 1.15;
 export const textLines = (text: string): string[] => text.split("|").map((s) => s.trim());
 
 export function drawText(ctx: CanvasRenderingContext2D, t: TextItem, w: number) {
@@ -92,7 +92,7 @@ export function unionBox(items: LayerItem[], sel: Set<string>, w: number): numbe
 export function textFromLine(l: { text: string; left: number; top: number; bottom: number; color: string }, w: number, font: string | null): TextItem {
   const h = Math.max(1, l.bottom - l.top);
   // Um pouco menor que a caixa bruta (ascender/descender), para não "estourar" a linha.
-  let px = Math.max(14, Math.min(64, h * 0.88));
+  let px = Math.max(12, Math.min(56, h * 0.8));
   const width = textWidth(l.text, px, font);
   const room = w * 0.97 - l.left;
   if (width > room && width > 0 && room > 20) px = Math.max(10, (px * room) / width);

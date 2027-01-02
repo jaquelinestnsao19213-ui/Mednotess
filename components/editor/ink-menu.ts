@@ -17,7 +17,9 @@ function organize() {
   if (!row.querySelector('[data-mn="more"]')) {
     const more = extra("more", "Mais");
     more.setAttribute("aria-expanded", "false");
-    row.append(more, extra("tune", "Suavizar e organizar"));
+    row.append(more);
+    // No PDF não há painel "Aperfeiçoar escrita": lá o botão real fica na barra da seleção.
+    if (document.querySelector('.ink-bar [aria-label="Aperfeiçoar escrita"]')) row.append(extra("tune", "Suavizar e organizar"));
   }
   row.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
     if (b.dataset.mn === "more" || b.dataset.mn === "tune") return;

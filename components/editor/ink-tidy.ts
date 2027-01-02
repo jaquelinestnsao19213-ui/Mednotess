@@ -144,3 +144,36 @@ export function tidyItems(items: Item[], pageW: number, amount: number): Item[] 
 
   return items.map((it) => (it.kind === "ink" && out.has(it.id) ? { ...it, pts: out.get(it.id)! } : it));
 }
+
+// Aproxima as linhas selecionadas: reduz só o espaço vertical excessivo entre linhas,
+// sem mexer na ordem, no tamanho das letras nem na primeira linha. Posições pela largura.
+export function compactLineSpacing(items: Item[], pageW: number): Item[] {
+  const lines = groupIntoLines(items, pageW);
+  if (lines.length < 2 || !pageW) return items;
+  const heights = lines.map((l) => l.bottom - l.top).sort((a, b) => a - b);
+  const medH = Math.max(10, heights[Math.floor(heights.length / 2)]);
+  const wantedGap = medH * 0.28; // respiro curto entre linhas, como caderno pautado justo
+  const shift = new Map<string, number>();
+  let cursor = lines[0].bottom;
+  lines.forEach((line, i) => {
+    if (i === 0) { line.items.forEach((it) => shift.set(it.id, 0)); return; }
+    const dy = Math.min(0, cursor + wantedGap - line.top);
+    line.items.forEach((it) => shift.set(it.id, dy / pageW));
+    cursor = line.bottom + dy;
+  });
+  // Traços fora das linhas (sublinhado, seta) acompanham a linha mais próxima.
+  for (const it of items) {
+    if (it.kind !== "ink" || shift.has(it.id)) continue;
+    const ys = it.pts.filter((_, i) => i % 2 === 1).map((v) => v * pageW);
+    if (!ys.length) continue;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    let best = lines[0]; let bestD = Infinity;
+    for (const l of lines) { const d = cy < l.top ? l.top - cy : cy > l.bottom ? cy - l.bottom : 0; if (d < bestD) { bestD = d; best = l; } }
+    if (bestD <= medH * 1.5) shift.set(it.id, shift.get(best.items[0].id) ?? 0);
+  }
+  return items.map((it): Item => {
+    if (it.kind !== "ink") return it;
+    const dy = shift.get(it.id);
+    return dy ? { ...it, pts: it.pts.map((v, i) => (i % 2 ? v + dy : v)) } : it;
+  });
+}
